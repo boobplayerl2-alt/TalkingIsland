@@ -29,15 +29,33 @@ function spawnDrop(kind, pos, payload) {
   G.drops.push({ kind, payload, obj: g, spin: m, t: 0 });
 }
 function pickUp(d) {
-  if (d.kind === 'coins') { P.coins += d.payload; floatAt(P.pos, 2.8, `+${d.payload} монет`, 'gold'); sfx.play('coin'); }
-  else if (d.kind === 'potion') { if (d.payload === 'hp') P.hpPotions++; else P.mpPotions++; ui.log(`Подобрано: зелье ${d.payload === 'hp' ? 'здоровья' : 'маны'}`); sfx.play('pick'); }
-  else if (d.kind === 'mat') { addMat(d.payload.id, d.payload.n); ui.log(`Трофей: ${MATS[d.payload.id].name}${d.payload.n > 1 ? ` ×${d.payload.n}` : ''}`); sfx.play('pick'); }
+  if (d.kind === 'coins') {
+    P.coins += d.payload;
+    floatAt(P.pos, 2.8, `+${d.payload} монет`, 'gold');
+    ui.showLoot('coins', 'Монеты', d.payload);
+    sfx.play('coin');
+  } else if (d.kind === 'potion') {
+    const hp = d.payload === 'hp';
+    const name = hp ? 'Зелье здоровья' : 'Зелье маны';
+    if (hp) P.hpPotions++; else P.mpPotions++;
+    ui.log(`Подобрано: ${name.toLowerCase()}`);
+    ui.showLoot(d.payload, name, 1);
+    sfx.play('pick');
+  } else if (d.kind === 'mat') {
+    const { id, n } = d.payload;
+    const { name } = MATS[id];
+    addMat(id, n);
+    ui.log(`Трофей: ${name}${n > 1 ? ` ×${n}` : ''}`);
+    ui.showLoot(id, name, n);
+    sfx.play('pick');
+  }
   else {
     if (P.bag.length >= CONFIG.bagSize) {
       if (!d.warned) { d.warned = true; ui.log('<span class="bad">Сумка полна.</span> Продай лишнее кузнецу.'); }
       return false;
     }
     P.bag.push(d.payload);
+    ui.showLoot(d.payload.base, d.payload.name, 1, d.payload);
     ui.log(`Добыча босса: <span style="color:#ff9d42">${d.payload.name}</span>`);
     sfx.play('quest');
   }

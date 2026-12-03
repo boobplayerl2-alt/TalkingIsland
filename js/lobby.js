@@ -17,6 +17,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { CLASSES, SKILLS } from './data.js';
+import { art, skillArt } from './icons.js';
 import { FILES, loadProp, Actor } from './assets.js';
 
 const ROSTER_KEY = 'talking-island-roster-v1';
@@ -353,7 +354,7 @@ function runLobby(resolve) {
       b.className = 'lob-card' + (i === pick ? ' on' : '');
       b.style.setProperty('--c', lookOf(h.cls).color);
       b.setAttribute('aria-pressed', i === pick);
-      b.innerHTML = `<b>${esc(h.name)}</b><span>${esc(heroSub(h))}</span>`;
+      b.innerHTML = `<b>${esc(h.name)}</b><span class="lob-caption">${esc(heroSub(h))}</span>${art('class-' + h.cls, 'flat crest-icon')}`;
       b.addEventListener('click', () => { if (setPick(i)) drawSelect(); });
       b.addEventListener('dblclick', enter);
       el.list.appendChild(b);
@@ -362,7 +363,7 @@ function runLobby(resolve) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'lob-card new';
-      b.innerHTML = '<b>Создать героя</b><span>Свободное место</span>';
+      b.innerHTML = `<b>Создать героя</b><span class="lob-caption">Свободное место</span>${art('class-' + cls, 'flat crest-icon')}`;
       b.addEventListener('click', () => show('create'));
       el.list.appendChild(b);
     }
@@ -379,7 +380,7 @@ function runLobby(resolve) {
       b.className = 'lob-card' + (c.id === cls ? ' on' : '');
       b.style.setProperty('--c', lookOf(c.id).color);
       b.setAttribute('aria-pressed', c.id === cls);
-      b.innerHTML = `<b>${esc(c.name)}</b><span>${esc(lookOf(c.id).role)}</span>`;
+      b.innerHTML = `<b>${esc(c.name)}</b><span class="lob-caption">${esc(lookOf(c.id).role)}</span>${art('class-' + c.id, 'flat crest-icon')}`;
       b.addEventListener('click', () => pickClass(c.id));
       el.classes.appendChild(b);
     }
@@ -388,7 +389,7 @@ function runLobby(resolve) {
     el.detail.style.setProperty('--c', lookOf(cls).color);
     el.detail.innerHTML = `<h3>${esc(c.name)}</h3><em>${esc(lookOf(cls).role)}</em><p>${esc(c.desc)}</p>
       ${bar('Здоровье', c.base.hp, STAT_MAX.hp)}${bar('Мана', c.base.mp, STAT_MAX.mp)}${bar('Урон', c.base.atk, STAT_MAX.atk)}${bar('Защита', c.base.def, STAT_MAX.def)}${bar('Дальность', c.base.range, STAT_MAX.range)}
-      <h5>Умения</h5><ul>${c.slots.map((id) => `<li><b>${esc(SKILLS[id].name)}</b>${esc(SKILLS[id].desc ?? '')}</li>`).join('')}</ul>`;
+      <h5>Умения</h5><ul>${c.slots.map((id) => `<li>${skillArt(id)}<div><b>${esc(SKILLS[id].name)}</b>${esc(SKILLS[id].desc ?? '')}</div></li>`).join('')}</ul>`;
     el.make.textContent = `Создать: ${c.name}`;
     el.name.placeholder = `Имя героя, например ${c.name}`;
   }

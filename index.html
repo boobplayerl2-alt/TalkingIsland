@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Говорящий Остров</title>
+<link rel="icon" type="image/png" href="art/icons/favicon.png">
 <link rel="stylesheet" href="css/login.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Forum&family=Sofia+Sans+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -322,6 +323,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 }
 </style>
 <link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/game-icons.css">
 </head>
 <body>
 <main id="login" aria-labelledby="login-title">
@@ -343,7 +345,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
   <div id="banner"></div>
   <div id="plates">
     <div id="np" class="hidden"></div>
-    <div id="prompt" class="hidden"><b id="prompt-name"></b><kbd id="prompt-key">F</kbd><span id="prompt-text"></span></div>
+    <div id="prompt" class="hidden"><span id="prompt-icon"></span><b id="prompt-name"></b><kbd id="prompt-key">F</kbd><span id="prompt-text"></span></div>
     <div id="objective-marker" class="hidden" aria-hidden="true"></div>
   </div>
 
@@ -351,7 +353,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
     <section id="pf" aria-label="Герой">
       <div id="portrait">
         <canvas id="portrait-art" width="160" height="160" aria-hidden="true" hidden></canvas>
-        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 64c0-13 8-21 20-21s20 8 20 21z" fill="#7b3f2c"/><path d="M20 46l12 9 12-9 4 6-16 12-16-12z" fill="#a9a393"/><circle cx="32" cy="27" r="12" fill="#d7a585"/><path d="M19 26c0-10 6-16 13-16s13 6 13 16l-4-5H23z" fill="#8b8f97"/><path d="M30 9h4v16h-4z" fill="#c9cdd3"/><path d="M22 30c2 12 6 17 10 17s8-5 10-17c-3 4-6 5-10 5s-7-1-10-5z" fill="#6a3d22"/></svg>
+        <span id="portrait-fallback" class="portrait-fallback" aria-hidden="true"></span>
         <b id="pf-level">1</b>
       </div>
       <div id="pf-info">
@@ -363,7 +365,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
     </section>
 
     <section id="tf" class="hidden" aria-label="Босс">
-      <header class="sh"><span id="tf-name"></span><small id="tf-level"></small></header>
+      <header class="sh"><span id="tf-emblem" aria-hidden="true"></span><span id="tf-name"></span><small id="tf-level"></small><span id="tf-vulnerable" aria-hidden="true"></span></header>
       <div class="bar hp"><i id="tf-fill"></i><span id="tf-text"></span></div>
     </section>
 
@@ -389,10 +391,10 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
     </section>
 
     <section id="corner">
-      <span class="coin sh" id="coins" title="Монеты">0</span>
-      <button class="ibtn" id="btn-tp" type="button" aria-label="Телепорт" title="Телепорт"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l2.2 5.3L20 9l-4.3 3.8L17 19l-5-3.1L7 19l1.3-6.2L4 9l5.8-.7z"/></svg></button>
-      <button class="ibtn" id="btn-bag" type="button" aria-label="Рюкзак, клавиша I"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M7 8c0-3 2-5 5-5s5 2 5 5M5 10a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8.5 14h7v4h-7zM10 3.5V7M14 3.5V7"/></svg><kbd>I</kbd></button>
-      <button class="ibtn" id="btn-menu" type="button" aria-label="Меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+      <span class="coin sh" title="Монеты"><span id="coins">0</span></span>
+      <button class="ibtn" id="btn-tp" type="button" aria-label="Телепорт" title="Телепорт"></button>
+      <button class="ibtn" id="btn-bag" type="button" aria-label="Рюкзак, клавиша I"><kbd>I</kbd></button>
+      <button class="ibtn" id="btn-menu" type="button" aria-label="Меню"></button>
     </section>
     <nav id="tpmenu" class="hidden" aria-label="Телепорт">
       <button type="button" data-tp="city">Площадь города</button>
@@ -440,7 +442,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
     <header><h3>Говорящий Остров</h3><button class="x" type="button" data-close="map" aria-label="Закрыть карту">×</button></header>
     <div class="body">
       <canvas id="mapcanvas" width="640" height="640"></canvas>
-      <p>Белая точка: герой. Квадраты: ворота города. Оранжевые точки: костры. Красные ромбы: логова мировых боссов.</p>
+      <div id="map-legend" class="map-legend" aria-label="Обозначения карты"></div>
     </div>
   </section>
 

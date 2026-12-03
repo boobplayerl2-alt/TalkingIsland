@@ -36,7 +36,7 @@ function updateCursor() {
   else for (const h of raycaster.intersectObjects(hitboxes, false)) {
     if (h.object.userData.enemy.state !== 'dead') { G.hover = h.object.userData.enemy; break; }
   }
-  canvas.style.cursor = G.hoverNpc ? 'pointer' : G.hover ? 'crosshair' : 'default';
+  canvas.dataset.gameCursor = G.hoverNpc ? 'talk' : G.hover ? 'attack' : 'walk';
 }
 canvas.addEventListener('pointermove', setPointer);
 canvas.addEventListener('pointerdown', (ev) => {
