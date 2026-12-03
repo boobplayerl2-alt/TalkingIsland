@@ -582,6 +582,8 @@ export class UI {
       else box.appendChild(el('p', 'muted', st.s === 'done' ? 'Ты уже бывал в городе. Костёр рядом: отдохни, если нужно.' : n.lines[1]));
     } else if (n.role === 'dungeon') {
       row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень.</span>', 'Спуститься', () => actions.enterDungeon());
+    } else if (n.role === 'cartographer') {
+      row('<b>Карта острова</b><br><span class="small">Дороги, районы охоты и их уровни</span>', 'Открыть карту', () => { this.closeDialog(); this.openWin('map'); });
     } else if (n.role === 'alchemist') {
       purse();
       row(`<b>Зелье здоровья</b> <span class="muted">в сумке: ${P.hpPotions}</span><br><span class="small">Клавиша Z. Восстанавливает ${Math.round(CONFIG.potion.hp.heal * 100)}% здоровья.</span>`, `${SHOP.alchemist.hp} монет`, () => actions.buyPotion('hp'), P.coins < SHOP.alchemist.hp);

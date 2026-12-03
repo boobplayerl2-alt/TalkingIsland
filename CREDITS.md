@@ -55,3 +55,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 - `beast_fox` — лисица.
 - `beast_badger` — барсук.
 - Модели, атлас и анимации созданы для «Говорящего Острова» в Blender.
+
+## Городской картограф
+
+- `npc_savva`: персонаж на основе Lorekeeper из KayKit Mystery Monthly 6, карты из RPG Tools Bits (Kay Lousberg, CC0). Расцветка костюма, шляпа и значок созданы для «Говорящего Острова».

@@ -73,6 +73,7 @@ const LOCAL_ONLY = [
   'w_sword', 'w_sword2', 'w_axe', 'w_axe2', 'w_hammer', 'w_hammer2', 'w_staff', 'w_bow', 'w_dagger', 'w_shield', 'w_spear', 'w_wand',
   'beast_pup', 'beast_boarlet', 'beast_forest_wolf', 'beast_circus_wolf',
   'beast_fox', 'beast_badger',
+  'npc_savva',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -194,6 +195,7 @@ export const MANIFEST = {
   hammerer: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x4a3a34, trim: 0xb8722a, beard: 0x1c1410, scale: 1.05 }, ...K('Engineer', A_2H, { scale: 0.9, tint: 0xd8a070, attach: [hand('w_hammer2')] }) },
   gnome_lord: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x34363e, trim: 0xd8a83a, beard: 0xd8d2c8, scale: 2.05, stride: 7 }, ...K('Hoarder', A_2H, { scale: 1.9, attach: [hand('w_hammer2')] }) },
   circuswolf: { model: FILES.beast_circus_wolf ?? FILES.m_wolf, scale: FILES.beast_circus_wolf ? 1 : 1.35, animations: BEAST_ANIM, build: { ...WOLF, scale: 1 } },
+  npc_savva: { model: FILES.npc_savva, rig: 'medium', animations: { idle: 'Idle_B' }, build: villager(0x304865, 0x4b3b32) },
 };
 
 const BUILDERS = { humanoid: buildHumanoid, quadruped: buildQuadruped, wisp: buildWisp, spider: buildSpider };
