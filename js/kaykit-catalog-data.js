@@ -98,6 +98,22 @@ const packs = [
 ];
 
 export const collection = 'The Complete KayKit Collection v8';
+export const projectPack = 'Говорящий Остров';
+
+// Модели проекта хранятся отдельно от индекса оригинальных файлов KayKit.
+export const projectModels = [
+  ['catalog/winged_guard', 'Крылатый страж', 'person', 'герой щит рассвет прототип'],
+  ['catalog/winged_archer', 'Крылатая лучница', 'person', 'героиня лук следопыт прототип'],
+  ['beast_pup', 'Волчонок', 'animal', 'звери стартовые поля'],
+  ['beast_boarlet', 'Кабанчик', 'animal', 'звери кабан стартовые поля'],
+  ['beast_forest_wolf', 'Лесной волк', 'animal', 'звери стартовые поля'],
+  ['beast_circus_wolf', 'Дрессированный волк', 'animal', 'звери цирк ошейник'],
+  ['beast_fox', 'Лисица', 'animal', 'звери лиса сады берёзовая опушка'],
+  ['beast_badger', 'Барсук', 'animal', 'звери сады'],
+].map(([key, name, kind, terms]) => {
+  const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
+  return { filename, path, url: './' + path, name, kind, terms, pack: projectPack };
+});
 
 export function collectionUrl(path) {
   return './' + [collection, ...path.split('/')].map(encodeURIComponent).join('/');

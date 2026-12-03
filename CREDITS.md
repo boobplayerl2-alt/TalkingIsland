@@ -59,3 +59,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Городской картограф
 
 - `npc_savva`: персонаж на основе Lorekeeper из KayKit Mystery Monthly 6, карты из RPG Tools Bits (Kay Lousberg, CC0). Расцветка костюма, шляпа и значок созданы для «Говорящего Острова».
+
+## Крылатые герои
+
+- `models/catalog/winged_guard.glb` и `models/catalog/winged_archer.glb` — оригинальные прототипы «Говорящего Острова» для каталога. Модели, материалы и анимации собраны в Blender по концепту.

@@ -1,5 +1,5 @@
 import { AnimationMixer } from 'three';
-import { collectionUrl, models as namedModels } from './kaykit-catalog-data.js';
+import { collectionUrl, models as namedModels, projectModels, projectPack } from './kaykit-catalog-data.js';
 import { categories, modelName, searchAliases } from './kaykit-model-categories.js';
 import { compatibleClips, createView, disposeModel, idleIndex, loadModel } from './kaykit-preview.js';
 
@@ -12,6 +12,7 @@ const formats = byId('source-format'), kindFilter = byId('kind-filter');
 const previous = byId('previous-page'), next = byId('next-page');
 const cardByEntry = new Map(), entryByCard = new WeakMap(), thumbnails = new Map();
 const pageSize = 24;
+const projectClipNames = { Idle: 'Ожидание', Run: 'Бег', Bite: 'Укус', Death: 'Гибель', Attack: 'Атака', Wing_Flap: 'Взмах крыла' };
 let entries = [], page = 1;
 let active, current, mixer, clips = [], paused = false, autoRotate = false, pointer;
 let selection = 0;
@@ -64,7 +65,7 @@ async function drawThumbnails() {
         const entry = entryByCard.get(button);
         loaded = await loadModel(entry);
         if (!button.isConnected) continue;
-        if (['person', 'monster', 'dummy'].includes(entry.kind)) {
+        if (['person', 'monster', 'animal', 'dummy'].includes(entry.kind)) {
           const available = await compatibleClips(loaded);
           const idle = available[idleIndex(available)];
           if (idle) {
@@ -170,7 +171,7 @@ async function selectModel(entry) {
   byId('model-name').textContent = entry.name;
   byId('model-pack').textContent = entry.pack;
   formats.replaceChildren(...entry.sources.map((file, index) =>
-    new Option(file.path.split('/').slice(1).join('/'), index)
+    new Option(entry.pack === projectPack ? file.path : file.path.split('/').slice(1).join('/'), index)
   ));
   formats.disabled = entry.sources.length < 2;
   updateSource();
@@ -215,7 +216,9 @@ async function selectModel(entry) {
     mixer = new AnimationMixer(loaded.model);
     animation.replaceChildren(
       new Option('Исходная поза', '-1'),
-      ...clips.map((clip, index) => new Option(clip.name.replace(/_/g, ' '), index))
+      ...clips.map((clip, index) => new Option(
+        (entry.pack === projectPack && projectClipNames[clip.name]) || clip.name.replace(/_/g, ' '), index
+      ))
     );
     const idle = loaded.isClipPack ? Math.max(0, idleIndex(clips)) : idleIndex(clips);
     animation.value = String(idle);
@@ -228,7 +231,9 @@ async function selectModel(entry) {
       resetAnimation('Анимации недоступны');
       return;
     }
-    message.textContent = 'Файл модели недоступен. Проверьте папку The Complete KayKit Collection v8 рядом с игрой.';
+    message.textContent = entry.pack === projectPack
+      ? 'Файл модели проекта недоступен. Проверьте путь под названием модели.'
+      : 'Файл модели недоступен. Проверьте папку The Complete KayKit Collection v8 рядом с игрой.';
     resetAnimation('Модель недоступна');
   }
 }
@@ -372,11 +377,17 @@ try {
   const examples = ['Knight.glb', 'building_A.gltf', 'Tree_1_A_Color1.gltf', 'sword_A.gltf',
     'bench.gltf', 'car_hatchback.gltf', 'road_straight.gltf', 'OrcRaider.glb'];
   const featured = examples.map(filename => entries.find(entry => entry.filename === filename)).filter(Boolean);
-  entries = [...featured, ...entries.filter(entry => !featured.includes(entry))];
+  const local = projectModels.map(entry => ({
+    ...entry, sources: [entry],
+    searchText: searchable([entry.name, entry.path, entry.pack, categories[entry.kind], entry.terms].join(' '))
+  }));
+  entries = [...featured, ...local, ...entries.filter(entry => !featured.includes(entry))];
   const packNames = [...new Set(entries.map(entry => entry.pack))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   for (const pack of packNames) packs.add(new Option(pack, pack));
+  if (new URLSearchParams(location.search).get('pack') === 'project') packs.value = projectPack;
   filter();
-  if (entries.length) void selectModel(entries[0]);
+  const first = cardByEntry.keys().next().value;
+  if (first) void selectModel(first);
 } catch {
   message.textContent = 'Не удалось прочитать индекс моделей.';
 }
