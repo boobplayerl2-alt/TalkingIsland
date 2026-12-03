@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Текстуры KayKit — Говорящий Остров</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/kaykit-catalog.css">
+  <link rel="stylesheet" href="./css/kaykit-textures.css">
+  <script type="module" src="./js/kaykit-textures.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./kaykit.html" aria-label="Каталог KayKit">
+        <span class="brand-mark" aria-hidden="true">K</span>
+        <span>KayKit <small>Collection v8</small></span>
+      </a>
+      <nav class="catalog-nav" aria-label="Разделы каталога">
+        <a href="./kaykit.html">Модели</a>
+        <a href="./kaykit-textures.html" aria-current="page">Текстуры</a>
+      </nav>
+      <a class="back" href="./">Говорящий Остров <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="collection-name">THE COMPLETE KAYKIT COLLECTION V8</p>
+      <h1>Текстуры</h1>
+    </div>
+    <div class="layout texture-layout">
+      <section class="viewer" aria-label="Предпросмотр текстуры">
+        <div class="texture-stage">
+          <div class="texture-scroll checker" id="texture-scroll" tabindex="0" aria-label="Область предпросмотра">
+            <div class="texture-image" id="texture-image"></div>
+          </div>
+          <span class="stage-label">ПРОСМОТР ТЕКСТУРЫ</span>
+          <p id="texture-message" role="status">Загружаем каталог…</p>
+          <div class="texture-controls" aria-label="Масштаб текстуры">
+            <button type="button" id="texture-out" aria-label="Уменьшить" disabled>−</button>
+            <button type="button" id="texture-in" aria-label="Увеличить" disabled>+</button>
+            <button type="button" id="texture-fit" disabled>Вписать</button>
+            <button type="button" id="texture-native" disabled>1:1</button>
+          </div>
+        </div>
+        <div class="model-details texture-details">
+          <div class="model-title">
+            <p id="texture-pack"></p>
+            <h2 id="texture-name">Выберите текстуру</h2>
+          </div>
+          <p id="texture-resolution" aria-live="polite"></p>
+          <div class="texture-source">
+            <div>
+              <label for="texture-files">Источник</label>
+              <select id="texture-files" disabled><option>Выберите текстуру</option></select>
+            </div>
+            <div class="texture-actions">
+              <a id="texture-download" hidden>Скачать</a>
+              <button type="button" id="texture-copy" disabled>Копировать путь</button>
+              <span id="texture-copy-status" role="status" class="visually-hidden"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="catalog texture-catalog" aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <h2 id="catalog-title">Каталог</h2>
+          <span id="texture-count" role="status"></span>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <span aria-hidden="true">⌕</span>
+            <input id="texture-search" type="search" placeholder="Поиск текстур" aria-label="Поиск текстур" autocomplete="off">
+          </label>
+          <select id="texture-pack-filter" aria-label="Набор"><option value="">Все наборы</option></select>
+        </div>
+        <div id="texture-kinds" class="kinds" role="group" aria-label="Категория текстуры"></div>
+        <div class="catalog-scroll">
+          <div id="texture-cards" class="cards"></div>
+          <p id="texture-empty" class="empty" hidden>По вашему запросу ничего не найдено.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Текстуры — Kay Lousberg · CC0</footer>
+</body>
+</html>
