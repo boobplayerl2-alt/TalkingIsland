@@ -6,7 +6,6 @@ import { loadProp, FILES } from '../assets.js';
 import { PI } from './paint.js';
 import { CITY_LEVELS, dress, windAmp } from '../terrain.js';
 import { addPropInstances } from './instances.js';
-import { makeMasonryMaterial } from './masonry.js';
 
 export function buildTown(W) {
   const { scene, obst, city, lights, emitters, fires, winGlow } = W;
@@ -220,7 +219,6 @@ export function buildTown(W) {
   Promise.all([loadProp(FILES.m_town), loadProp(FILES.m_camp), loadProp(FILES.m_kaykit)]).then((libs) => {
     libs.forEach((l) => l.scene.updateMatrixWorld(true));
     const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), hinge = new THREE.Matrix4();
-    const masonry = makeMasonryMaterial();
     const swayMats = new Map(), sway = (m, name) => { const a = windAmp(name); if (!a) return m; const k = m.uuid + a; if (!swayMats.has(k)) swayMats.set(k, dress(m, true, false, a)); return swayMats.get(k); };      // деревья, флаги и шары качаются на ветру
     const flatMats = new Map(), flatMat = (m) => { if (!flatMats.has(m)) { const c = m.clone(); c.defines = { ...(c.defines || {}), NO_TERRAIN: '' }; flatMats.set(m, c); } return flatMats.get(m); };
     for (const [key, list] of jobs) {
@@ -233,8 +231,7 @@ export function buildTown(W) {
         rel.multiplyMatrices(inv, o.matrixWorld);
         const door = name === 'wall_straight_gate' && o.name.includes('_door_');
         if (door) rel.multiply(hinge.makeRotationY(o.name.includes('_left') ? -PI / 2 : PI / 2));
-        const wall = !door && (name === 'wall_straight' || name === 'wall_straight_gate');
-        const material = wall ? masonry(o.material) : flat ? flatMat(o.material) : sway(o.material, name);
+        const material = flat ? flatMat(o.material) : sway(o.material, name);
         addPropInstances(scene, door ? o.name : name, o.geometry, material, list, rel);
       });
     }
