@@ -1,0 +1,30 @@
+#audio-settings {
+  margin: 0.15em 0;
+  padding: 0 0.55em 0.15em;
+  border-block: 1px solid var(--edge2);
+}
+
+#audio-settings summary {
+  padding: 0.32em 0;
+  cursor: pointer;
+  color: var(--gold);
+}
+
+#audio-settings .volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 0.14em 0.4em;
+  margin: 0.3em 0 0.48em;
+  font-size: 0.9em;
+}
+
+#audio-settings output {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+#audio-settings input { accent-color: var(--gold); }
+#audio-settings input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; }
+#audio-settings .mute { display: flex; align-items: center; gap: 0.25em; font-size: 0.89em; padding: 0.25em 0 0.4em; }
+#audio-settings summary:focus-visible, #audio-settings input:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }

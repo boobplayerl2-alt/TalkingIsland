@@ -137,6 +137,9 @@ THREE.ShaderChunk.common += GLSL + /* glsl */`
 #ifdef WIND
 	uniform float uWind;
 #endif
+#ifdef TRAMPLE
+	uniform vec4 uTrample[ 8 ];
+#endif
 `;
 // Кроны, которые заслоняют героя от камеры, становятся прозрачными: в середине совсем, по краю через точку
 THREE.ShaderChunk.alphatest_fragment += /* glsl */`
@@ -150,12 +153,20 @@ THREE.ShaderChunk.alphatest_fragment += /* glsl */`
 `;
 export const heroU = { value: new THREE.Vector3(0, -1000, 0) };
 export const windU = { value: 0 };
+// Кто приминает траву: до восьми точек [x, z, радиус, сила 0–1]. Заполняет js/feel.js: герой, его след, лошадь, враги рядом.
+export const trampleU = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) };
 // Материал растения: wind — качается на ветру, fade — становится прозрачным, когда заслоняет героя
 export function dress(mat, wind, fade) {
   const m = mat.clone();
+<<<<<<< Updated upstream
   m.defines = { ...(m.defines || {}), ...(wind ? { WIND: 1 } : {}), ...(fade ? { TREE_FADE: 1 } : {}) };
   m.onBeforeCompile = (shader) => { shader.uniforms.uHero = heroU; shader.uniforms.uWind = windU; };
   m.customProgramCacheKey = () => `dress${wind ? 'w' : ''}${fade ? 'f' : ''}`;
+=======
+  m.defines = { ...(m.defines || {}), ...(wind ? { WIND: 1 } : {}), ...(wind && amp !== 1 ? { WIND_AMP: amp.toFixed(2) } : {}), ...(fade ? { TREE_FADE: 1 } : {}) };
+  m.onBeforeCompile = (shader) => { shader.uniforms.uHero = heroU; shader.uniforms.uWind = windU; shader.uniforms.uTrample = trampleU; };
+  m.customProgramCacheKey = () => `dress${wind ? 'w' + amp : ''}${fade ? 'f' : ''}${m.defines?.TRAMPLE ? 't' : ''}`;
+>>>>>>> Stashed changes
   return m;
 }
 export function fadeNearHero(mat) {
@@ -177,6 +188,18 @@ mvPosition = modelMatrix * mvPosition;
 	{ float wk = max( transformed.y, 0.0 );      // ветер: чем выше вершина над корнем, тем сильнее качается
 	mvPosition.x += sin( uWind * 1.7 + mvPosition.x * 0.31 + mvPosition.z * 0.23 ) * 0.04 * wk;
 	mvPosition.z += cos( uWind * 1.3 + mvPosition.x * 0.19 - mvPosition.z * 0.29 ) * 0.03 * wk; }
+#endif
+#ifdef TRAMPLE
+	{ float th = max( transformed.y, 0.0 );                     // трава приминается от того, кто идёт: верхушки отходят в стороны и вниз
+	for ( int i = 0; i < 8; i ++ ) {
+		vec4 tp = uTrample[ i ];
+		if ( tp.w <= 0.0 ) continue;
+		vec2 d = mvPosition.xz - tp.xy; float L = length( d );
+		float k = ( 1.0 - smoothstep( tp.z * 0.3, tp.z, L ) ) * tp.w;
+		if ( k <= 0.0 ) continue;
+		vec2 dir = L > 0.001 ? d / L : vec2( 0.0, 1.0 );
+		mvPosition.xz += dir * k * th * 0.85; mvPosition.y -= k * th * 0.6;
+	} }
 #endif
 #ifndef NO_TERRAIN
 	mvPosition.y += terrainH( mvPosition.xz );

@@ -1,0 +1,77 @@
+/* Изображения центрированы по альфа-каналу при сборке атласа. */
+.game-icon {
+  --icon-hi: #44474d;
+  --icon-low: #1a202a;
+  display: inline-block;
+  width: 1.65em;
+  aspect-ratio: 1;
+  position: relative;
+  flex: none;
+  vertical-align: middle;
+  overflow: hidden;
+  border-radius: .16em;
+  background: radial-gradient(ellipse at 50% 40%,var(--icon-hi),var(--icon-low) 76%);
+}
+.game-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(../art/icons/kaykit.png) no-repeat var(--ix) var(--iy) / var(--iw) var(--ih);
+  filter: drop-shadow(0 .07em .105em #09111bb0);
+}
+.game-icon[data-tone=red] { --icon-hi: #663a35; --icon-low: #302333; }
+.game-icon[data-tone=blue] { --icon-hi: #405c79; --icon-low: #202b40; }
+.game-icon[data-tone=green] { --icon-hi: #476041; --icon-low: #24332b; }
+.game-icon[data-tone=violet] { --icon-hi: #584268; --icon-low: #2b253a; }
+.game-icon[data-tone=gold] { --icon-hi: #6c5138; --icon-low: #352b29; }
+.game-icon[data-tone=brown] { --icon-hi: #635641; --icon-low: #312e2b; }
+.game-icon.flat { background: none; }
+.game-icon.empty-art { background: none; opacity: .46; filter: saturate(.35); }
+.slot .game-icon, .cell .game-icon, .srow .ic .game-icon, .asg .game-icon, .buff .game-icon { display: block; width: 100%; height: 100%; }
+.cell .game-icon.empty-art { transform: scale(.85); }
+.cell .lbl { display: grid; align-items: end; padding: 0 .11em .2em; font-weight: 700; text-shadow: 0 1px 3px #000; }
+.item-picture .game-icon { width: 3em; display: block; margin-bottom: .38em; border: 1px solid var(--edge); }
+#dialog h3 .game-icon { width: 1.25em; margin-right: .26em; }
+.dialog-art { float: left; width: 2.45em; margin-right: .42em; }
+.dialog-inline { margin-right: .26em; width: 1.35em; }
+.loot-row .game-icon { width: 100%; }
+.srow .locked-art { width: 1.06em; margin-left: .35em; }
+#portrait .portrait-fallback { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+#portrait-art:not([hidden]) + .portrait-fallback { display: none; }
+#tf-emblem { width: 2em; align-self: center; }
+#tf .game-icon { width: 100%; display: block; }
+#tf-vulnerable:empty { display: none; }
+#tf-vulnerable { width: 1.3em; align-self: center; }
+#corner .coin::before { display: none; }
+.coin .game-icon { width: 1.35em; margin-right: .18em; }
+.ibtn .game-icon { display: block; width: 100%; height: 100%; }
+#menu button .game-icon, #tpmenu button .game-icon { margin-right: .4em; width: 1.35em; order: -1; }
+#menu button .game-icon ~ kbd { margin-left: auto; }
+#menu button { justify-content: flex-start; align-items: center; }
+#inv-tabs button { display: grid; justify-items: center; gap: .16em; }
+#inv-tabs .game-icon { width: 1.34em; }
+.x { display: grid; place-items: center; padding: 0; }
+.x .game-icon { width: .9em; }
+.x .game-icon::before {
+  background: linear-gradient(#f4e4bc, #d5bd8c);
+  clip-path: polygon(0 14%, 14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%);
+  filter: none;
+}
+.map-legend { display: flex; flex-wrap: wrap; gap: .3em .85em; justify-content: center; margin: .5em 0; }
+.map-legend .game-icon { margin-right: .23em; width: 1.24em; }
+#objective-marker::before { display: none; }
+#objective-marker .game-icon { width: 100%; filter: drop-shadow(0 0 .25em #eac266); }
+#tracker .game-icon { grid-column: 1; grid-row: 1; width: 1.05em; padding: 0; }
+#tracker .tracker-progress { display: block; }
+#prompt-icon { display: inline-grid; margin-right: .21em; vertical-align: middle; }
+#prompt-icon .game-icon { width: 1.1em; }
+#np .game-icon { width: 1em; margin-right: .25em; }
+.lob-card .crest-icon { width: 2.45em; float: right; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.lob-card:has(.crest-icon) { grid-template-columns: minmax(0,1fr) auto; align-items: start; column-gap: .35em; }
+.lob-card:has(.crest-icon) b, .lob-card:has(.crest-icon) .lob-caption { grid-column: 1; }
+.lob-card .lob-caption { grid-row: 2; }
+#lobby-detail li { display: flex; align-items: flex-start; gap: .45em; }
+#lobby-detail li .game-icon { width: 1.85em; }
+canvas[data-game-cursor=walk] { cursor: url(../art/icons/cursor.png) 16 3, default; }
+canvas[data-game-cursor=attack] { cursor: url(../art/icons/cursor-attack.png) 16 16, crosshair; }
+canvas[data-game-cursor=talk] { cursor: url(../art/icons/cursor-talk.png) 16 16, pointer; }

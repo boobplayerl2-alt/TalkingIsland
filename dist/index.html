@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="talking-island-static-build" content="pages">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Говорящий Остров</title>
+<link rel="icon" type="image/png" href="art/icons/favicon.png">
+<link rel="stylesheet" href="css/login.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Forum&family=Sofia+Sans+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.min.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+<style>
+:root {
+  /* Графитовые полупрозрачные подложки, тонкие металлические кромки, тёплый белый текст.
+     Цвет отдан иконкам умений и предметов. Все размеры HUD заданы в em и масштабируются от ширины экрана (--s). */
+  color-scheme: dark;
+  --s: 1;
+  --bg: #0e1416;
+  --panel: rgba(17, 19, 23, 0.9);
+  --glass: rgba(14, 16, 20, 0.55);
+  --edge: rgba(196, 188, 170, 0.3);
+  --edge2: rgba(255, 255, 255, 0.08);
+  --line: rgba(196, 188, 170, 0.3);
+  --gold: #d2b47a;
+  --text: #f1ece0;
+  --muted: #a4a59f;
+  --hp: #c5483c;
+  --mp: #3e7fcf;
+  --danger: #ff5a48;
+  --good: #8fd47a;
+  --display: 'Forum', 'Times New Roman', serif;
+  --body: 'Sofia Sans Semi Condensed', 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+#game { position: relative; height: 100%; min-height: 380px; user-select: none; -webkit-user-select: none; font: calc(16px * var(--s)) / 1.35 var(--body); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 0.82em; }
+.good { color: var(--good); }
+.bad { color: var(--danger); }
+p { margin: 0 0 0.5em; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.sh { text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.9); }
+
+/* Слой HUD не ловит клики: пустые места пропускают их в игровой мир */
+#hud, #plates { position: absolute; inset: 0; pointer-events: none; }
+#hud > *, .win { pointer-events: auto; }
+
+.bar { position: relative; background: rgba(8, 9, 11, 0.78); border: 1px solid rgba(0, 0, 0, 0.75); box-shadow: 0 0 0 1px var(--edge2); overflow: hidden; }
+.bar > i { position: absolute; inset: 0 auto 0 0; width: 100%; transition: width 0.12s linear; }
+.bar > span { position: relative; display: block; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.bar.hp > i { background: linear-gradient(#e86a57, #c23e32 50%, #8a251e); }
+.bar.mp > i { background: linear-gradient(#6aa8ee, #3273c4 50%, #1f4a88); }
+
+/* ---- герой: слева сверху, около 17% ширины ---- */
+#pf { position: absolute; left: 1.1em; top: 1em; width: 20.4em; display: flex; gap: 0.7em; align-items: flex-start; pointer-events: none !important; }
+#portrait { position: relative; flex: none; width: 4.9em; height: 4.9em; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #5c6672, #1b2027 75%); border: 2px solid #b9ad92; box-shadow: 0 0 0 1px #0a0b0d, 0 0 0 3px rgba(20, 22, 26, 0.7), 0 3px 10px rgba(0, 0, 0, 0.6); }
+#portrait svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+#pf-level { position: absolute; left: 50%; bottom: -0.55em; transform: translateX(-50%); min-width: 1.9em; padding: 0 0.35em; text-align: center; font-weight: 700; font-size: 0.86em; line-height: 1.45; background: #14161a; border: 1px solid #b9ad92; border-radius: 0.8em; color: var(--gold); }
+#pf-info { flex: 1; min-width: 0; display: grid; gap: 0.22em; padding-top: 0.25em; }
+#pf-info header { display: flex; align-items: baseline; gap: 0.5em; }
+#pf-name { font-weight: 600; font-size: 1.02em; letter-spacing: 0.02em; }
+#pf-state { color: var(--good); font-size: 0.8em; margin-left: auto; white-space: nowrap; }
+#pf .bar { height: 1.02em; }
+#pf .bar.mp { height: 0.86em; }
+#pf .bar > span { font-size: 0.74em; line-height: 1.3; }
+#pf .bar.mp > span { font-size: 0.68em; line-height: 1.2; }
+#buffs { display: flex; gap: 0.2em; min-height: 1.5em; margin-top: 0.1em; }
+.buff { position: relative; width: 1.5em; height: 1.5em; border: 1px solid var(--edge); background: #1a1d22; }
+.buff svg { width: 100%; height: 100%; display: block; }
+.buff b { position: absolute; right: 0; bottom: -0.25em; font-size: 0.62em; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+
+/* ---- босс: сверху по центру, только в бою с ним ---- */
+#tf { position: absolute; top: 1.1em; left: 50%; transform: translateX(-50%); width: 34em; display: grid; gap: 0.25em; pointer-events: none !important; }
+#tf header { display: flex; justify-content: center; align-items: baseline; gap: 0.6em; }
+#tf-name { font: 1.5em/1.1 var(--display); letter-spacing: 0.05em; color: #ffd9c8; }
+#tf-level { font-size: 0.85em; }
+#tf .bar { height: 1.15em; border-color: #000; box-shadow: 0 0 0 1px rgba(255, 120, 96, 0.45), 0 0 14px rgba(200, 50, 30, 0.35); }
+#tf .bar > span { font-size: 0.78em; line-height: 1.38; }
+#tf.open .bar { box-shadow: 0 0 0 1px var(--good), 0 0 14px rgba(120, 220, 110, 0.5); }
+
+/* ---- мини-карта и задания: справа сверху, около 14% ширины ---- */
+#mmwrap { position: absolute; right: 1.1em; top: 0.8em; width: 16.8em; display: grid; gap: 0.3em; pointer-events: none !important; }
+#zone { text-align: right; font-weight: 600; font-size: 0.92em; letter-spacing: 0.03em; }
+#zone small { color: #f3dfb0; font-weight: 500; margin-left: 0.4em; }
+#mm { border: 1px solid #000; box-shadow: 0 0 0 1px var(--edge), 0 4px 14px rgba(0, 0, 0, 0.5); line-height: 0; pointer-events: auto; cursor: pointer; }
+#minimap { width: 100%; height: auto; aspect-ratio: 270 / 196; display: block; }
+#tracker { display: grid; gap: 0.55em; margin-top: 0.5em; }
+#tracker div { display: grid; grid-template-columns: 0.9em 1fr; column-gap: 0.4em; }
+#tracker i { width: 0.62em; height: 0.62em; margin-top: 0.38em; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 0 1px #000; }
+#tracker .ready i { background: var(--good); }
+#tracker .boss i { background: #e2533f; }
+#tracker b { font-weight: 600; font-size: 0.9em; }
+#tracker span { grid-column: 2; padding-left: 0.7em; font-size: 0.8em; line-height: 1.25; color: #dcd7ca; }
+#tracker .ready span { color: var(--good); }
+
+/* ---- боевая группа: снизу по центру, 38–40% ширины ---- */
+#combat { position: absolute; left: 50%; bottom: 1.15em; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.35em; pointer-events: none !important; }
+#quick { display: flex; gap: 0.19em; margin-left: 7.3em; pointer-events: auto; }
+#mainrow { display: flex; align-items: flex-end; gap: 0.75em; pointer-events: auto; }
+#side { display: flex; gap: 0.19em; }
+#slots { display: flex; gap: 0.19em; padding: 0.19em; background: var(--glass); border: 1px solid rgba(0, 0, 0, 0.6); box-shadow: 0 0 0 1px var(--edge2); }
+#side, #quick { padding: 0.19em; background: var(--glass); border: 1px solid rgba(0, 0, 0, 0.6); box-shadow: 0 0 0 1px var(--edge2); }
+.slot { position: relative; width: 3em; height: 3em; padding: 0; border: 1px solid #5d5a52; background: #101216; cursor: pointer; overflow: hidden; }
+#quick .slot { width: 2.5em; height: 2.5em; }
+.slot:hover { border-color: #e9dcc0; }
+.slot .ico { position: absolute; inset: 0; }
+.slot .ico svg, .cell svg, .srow .ic svg, .asg svg { width: 100%; height: 100%; display: block; }
+.slot::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0.5em 0.6em -0.5em rgba(255, 255, 255, 0.28); pointer-events: none; }
+.slot .cd { position: absolute; inset: 0; background: conic-gradient(transparent calc(360deg - var(--a, 0deg)), rgba(4, 5, 7, 0.78) 0); pointer-events: none; }
+.slot .cdn { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.15em; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 4px #000; font-variant-numeric: tabular-nums; pointer-events: none; }
+.slot .key { position: absolute; left: 0.22em; top: 0; font-size: 0.68em; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; z-index: 1; }
+.slot .key.w { font-size: 0.56em; left: 0.15em; }
+.slot .cnt { position: absolute; right: 0.22em; bottom: -0.05em; font-size: 0.78em; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; z-index: 1; }
+.slot.dim .ico { filter: saturate(0.25) brightness(0.5); }
+.slot.locked .ico { filter: grayscale(1) brightness(0.35); }
+.slot.empty { cursor: default; background: rgba(16, 18, 22, 0.6); border-color: #3b3a36; }
+.slot.active { border-color: #ff8a5a; box-shadow: 0 0 0.7em #ff5a3a; }
+.slot.pulse { animation: pulse 0.25s ease-out; }
+@keyframes pulse { from { filter: brightness(2.2); transform: scale(0.94); } to { filter: none; transform: none; } }
+#xp { position: absolute; left: 0; right: 0; bottom: 0; height: 0.34em; background: rgba(6, 7, 9, 0.85); border-top: 1px solid rgba(196, 188, 170, 0.25); pointer-events: none !important; }
+#xp > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8c6b2a, #ecd197); box-shadow: 0 0 6px rgba(236, 209, 151, 0.6); transition: width 0.2s; }
+#xp-text { position: absolute; left: 50%; bottom: 0.45em; transform: translateX(-50%); font-size: 0.68em; color: #cfc9ba; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+#fps { position: absolute; right: 1.2em; bottom: 3.9em; font-size: 0.7em; color: #cfc9ba; font-variant-numeric: tabular-nums; pointer-events: none !important; }
+/* ---- чат и журнал событий: слева снизу ---- */
+#chat { position: absolute; left: 1.1em; bottom: 1.2em; width: 23em; padding: 0.35em 0.5em; border: 1px solid transparent; transition: background 0.15s; pointer-events: none !important; }
+#chat.on { background: rgba(12, 14, 17, 0.82); border-color: var(--edge); pointer-events: auto !important; }
+#log { display: grid; gap: 0.12em; font-size: 0.86em; text-shadow: 0 1px 2px #000, 0 0 5px #000; }
+#log > div { transition: opacity 1.5s; }
+#log > div.old { opacity: 0.62; }
+#chat.on #log > div.old { opacity: 1; }
+#log .who { color: #9fd0ff; font-weight: 600; }
+#chatform { display: none; margin-top: 0.35em; }
+#chat.on #chatform { display: flex; gap: 0.4em; align-items: center; }
+#chatform span { color: var(--gold); font-size: 0.8em; }
+#chatinput { flex: 1; min-width: 0; padding: 0.25em 0.45em; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--edge); color: var(--text); font: inherit; font-size: 0.9em; outline: none; user-select: text; -webkit-user-select: text; }
+#chatinput:focus { border-color: var(--gold); }
+
+/* ---- рюкзак и меню: справа снизу ---- */
+#corner { position: absolute; right: 1.1em; bottom: 1.2em; display: flex; align-items: center; gap: 0.3em; }
+#corner .coin { margin-right: 0.5em; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+#corner .coin::before { content: ''; display: inline-block; width: 0.65em; height: 0.65em; margin-right: 0.35em; border-radius: 50%; background: var(--gold); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.3); }
+.ibtn { position: relative; width: 2.35em; height: 2.35em; padding: 0.42em; background: var(--glass); border: 1px solid rgba(0, 0, 0, 0.6); box-shadow: 0 0 0 1px var(--edge); cursor: pointer; color: #e6dfcf; }
+.ibtn:hover { color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.ibtn svg { width: 100%; height: 100%; display: block; }
+.ibtn kbd { position: absolute; right: 0.1em; bottom: -0.1em; font: 600 0.58em var(--body); color: #fff; text-shadow: 0 1px 2px #000; }
+#tpmenu { position: absolute; right: 4.6em; bottom: 4.1em; width: 12em; padding: 0.3em; display: grid; gap: 1px; background: var(--panel); border: 1px solid #000; box-shadow: 0 0 0 1px var(--edge), 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+#tpmenu button { padding: 0.38em 0.6em; background: none; border: 0; cursor: pointer; text-align: left; }
+#tpmenu button:hover { background: rgba(210, 180, 122, 0.16); color: var(--gold); }
+#menu { position: absolute; right: 1.1em; bottom: 4.1em; width: 13em; padding: 0.3em; display: grid; gap: 1px; background: var(--panel); border: 1px solid #000; box-shadow: 0 0 0 1px var(--edge), 0 8px 24px rgba(0, 0, 0, 0.55); z-index: 9; }
+#menu button { display: flex; justify-content: space-between; padding: 0.38em 0.6em; background: none; border: 0; cursor: pointer; text-align: left; }
+#menu button:hover { background: rgba(210, 180, 122, 0.16); color: var(--gold); }
+#menu kbd { font: inherit; color: var(--muted); }
+#menu hr { width: 100%; border: 0; border-top: 1px solid var(--edge2); margin: 0.15em 0; }
+
+/* ---- подписи в мире: цель и подсказка взаимодействия ---- */
+#np, #prompt, #objective-marker { position: absolute; left: 0; top: 0; will-change: transform; }
+#np { font-weight: 600; font-size: 0.9em; text-shadow: 0 1px 2px #000, 0 0 5px #000; }
+#np small { margin-left: 0.35em; font-weight: 500; }
+#np, #prompt { white-space: nowrap; }
+#prompt { display: flex; align-items: center; gap: 0.45em; max-width: 23em; padding: 0.28em 0.55em; color: #f5dfb2; background: #171d2df0; border: 1px solid #cbb38591; border-radius: 0.2em; box-shadow: 0 2px 6px #10152391; font-size: 0.95em; }
+#prompt-name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+#prompt kbd { padding: 0.12em 0.32em; font: 700 0.85em var(--body); color: #171d2d; background: #f5dfb2; border-radius: 2px; }
+#prompt-text { color: #d7d9de; font-size: 0.9em; }
+#objective-marker { display: grid; place-items: center; width: 1.5em; height: 1.5em; }
+#objective-marker::before { content: ''; width: 0.65em; height: 0.65em; transform: rotate(45deg); border: 2px solid #ffe6a8; background: #765325; box-shadow: 0 0 0 1px #211a11, 0 0 0.55em #ffe18d94; }
+
+/* ---- окна ---- */
+.win { position: absolute; display: flex; flex-direction: column; background: var(--panel); border: 1px solid #000; box-shadow: 0 0 0 1px var(--edge), 0 14px 40px rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); z-index: 6; }
+.win > header { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 0.6em; padding: 0.5em 0.6em 0.45em 0.9em; border-bottom: 1px solid var(--edge2); background: linear-gradient(rgba(255, 255, 255, 0.05), transparent); }
+.win h3 { margin: 0; font: 1.5em/1.05 var(--display); letter-spacing: 0.04em; color: #efe6d0; }
+.win h5 { margin: 0 0 0.4em; font-weight: 600; font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.win .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8em 0.9em; }
+.x { flex: none; width: 1.7em; height: 1.7em; border: 1px solid var(--edge); background: none; color: var(--text); font-size: 1em; line-height: 1; cursor: pointer; }
+.x:hover { border-color: var(--gold); color: var(--gold); }
+.btn { padding: 0.36em 0.8em; border: 1px solid var(--edge); background: rgba(255, 255, 255, 0.06); color: var(--text); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.gold { border-color: var(--gold); background: rgba(210, 180, 122, 0.16); color: #f6e7c4; }
+.tabs { flex: none; display: flex; gap: 1px; padding: 0 0.9em; border-bottom: 1px solid var(--edge2); }
+.tabs button { flex: 1; padding: 0.45em 0.2em; white-space: nowrap; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; }
+.tabs button.on { color: var(--gold); border-color: var(--gold); }
+.cell { --rar: #8d8a82; position: relative; aspect-ratio: 1; padding: 0; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(0, 0, 0, 0.35); cursor: default; min-width: 0; overflow: hidden; }
+.cell.has { cursor: pointer; border-color: var(--rar); }
+.cell.has::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -0.9em 0.8em -0.6em var(--rar); opacity: 0.55; pointer-events: none; }
+.cell.sel { outline: 2px solid var(--gold); outline-offset: -1px; }
+.cell .n { position: absolute; right: 0.2em; bottom: -0.05em; font-size: 0.76em; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; z-index: 1; }
+.cell .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.72em; color: var(--muted); text-align: center; }
+
+/* рюкзак: справа поверх мира */
+#inv { right: 1.1em; top: 0.8em; bottom: 4.6em; width: 22.4em; }
+#inv-fill { font-size: 0.82em; color: var(--muted); font-variant-numeric: tabular-nums; }
+#bag { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+#inv-detail { flex: none; min-height: 7.2em; padding: 0.7em 0.9em; border-top: 1px solid var(--edge2); background: rgba(0, 0, 0, 0.25); }
+#inv-detail h4, #char-detail h4, #sk-detail h4 { margin: 0 0 0.1em; font: 1.2em/1.15 var(--display); letter-spacing: 0.02em; }
+.acts { display: flex; gap: 0.4em; margin-top: 0.45em; }
+
+/* персонаж: герой в полный рост, ячейки по сторонам, характеристики справа */
+#char { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(58em, calc(100% - 2em)); height: min(40em, calc(100% - 6em)); }
+#char .body { display: grid; grid-template-columns: 3.5em 1fr 3.5em 17em; gap: 0.8em; overflow: hidden; }
+.eqcol { display: grid; align-content: center; gap: 0.3em; }
+.eqcol .cell { width: 3.5em; }
+.eqcol .lbl { font-size: 0.55em; line-height: 1.1; }
+#herobox { position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 62%, rgba(150, 165, 190, 0.22), transparent 68%); border: 1px solid var(--edge2); }
+#herocanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#herobox .cap { position: absolute; left: 0; right: 0; bottom: 0.6em; text-align: center; }
+#herobox .cap b { display: block; font: 1.5em/1.1 var(--display); letter-spacing: 0.04em; }
+#charside { display: flex; flex-direction: column; gap: 0.8em; min-height: 0; overflow-y: auto; padding-left: 0.9em; border-left: 1px solid var(--edge2); }
+#stats { display: grid; gap: 0.18em; }
+#stats div { display: flex; justify-content: space-between; padding: 0.14em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+#stats span { color: var(--muted); }
+#stats b { font-variant-numeric: tabular-nums; }
+#stats .hd { border: 0; margin-top: 0.5em; font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+
+/* создание персонажа и экран загрузки */
+#create, #loading { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 1.1em; padding: 1.5em; background: radial-gradient(ellipse at 50% 30%, #26313a, #0c1014 75%); overflow-y: auto; }
+#create h2, #loading h2 { margin: 0; font: 2.6em/1 var(--display); letter-spacing: 0.06em; color: #efe6d0; text-align: center; }
+#create > p { margin: 0; color: var(--muted); text-align: center; }
+#create-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 16em)); justify-content: center; gap: 0.8em; }
+.ccard { display: grid; align-content: start; gap: 0.45em; padding: 1em; text-align: left; background: rgba(17, 19, 23, 0.9); border: 1px solid var(--edge); cursor: pointer; }
+.ccard:hover { border-color: #e9dcc0; }
+.ccard.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 1.6em rgba(210, 180, 122, 0.35); background: rgba(40, 34, 20, 0.92); }
+.ccard h4 { margin: 0; font: 1.7em/1 var(--display); letter-spacing: 0.04em; color: var(--gold); }
+.ccard p { margin: 0; min-height: 5.4em; font-size: 0.9em; }
+.ccard small { color: var(--muted); line-height: 1.3; }
+.cstat { display: grid; grid-template-columns: 5.6em 1fr; align-items: center; gap: 0.5em; font-size: 0.82em; color: var(--muted); }
+.cstat i { height: 0.5em; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.08); }
+.cstat b { display: block; height: 100%; background: linear-gradient(90deg, #8c6b2a, #ecd197); }
+#create-row { display: flex; gap: 0.6em; align-items: center; }
+#create-name { width: 14em; padding: 0.5em 0.7em; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--edge); color: var(--text); font: inherit; outline: none; user-select: text; -webkit-user-select: text; }
+#create-name:focus { border-color: var(--gold); }
+#create-go { padding: 0.55em 1.4em; font-size: 1.1em; }
+@media (max-width: 900px) { #create-cards { grid-template-columns: repeat(2, minmax(0, 16em)); } }
+
+/* умения */
+#skillwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(46em, calc(100% - 2em)); height: min(32em, calc(100% - 6em)); }
+#skillwin .body { display: grid; grid-template-columns: 1fr 1.15fr; gap: 0.9em; overflow: hidden; }
+#sk-list { overflow-y: auto; display: grid; align-content: start; gap: 2px; }
+.srow { display: grid; grid-template-columns: 2.6em 1fr; gap: 0.6em; align-items: center; padding: 0.3em; border: 1px solid transparent; background: rgba(0, 0, 0, 0.25); cursor: pointer; text-align: left; }
+.srow:hover { border-color: var(--edge); }
+.srow.on { border-color: var(--gold); background: rgba(210, 180, 122, 0.1); }
+.srow .ic { width: 2.6em; height: 2.6em; border: 1px solid #5d5a52; }
+.srow.no .ic { filter: grayscale(1) brightness(0.5); }
+.srow b { display: block; font-weight: 600; }
+.srow small { color: var(--muted); }
+#sk-detail { overflow-y: auto; padding-left: 0.9em; border-left: 1px solid var(--edge2); }
+#sk-assign { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 0.4em; }
+.asg { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid #5d5a52; background: rgba(0, 0, 0, 0.35); cursor: pointer; overflow: hidden; }
+.asg:hover { border-color: var(--gold); }
+.asg.cur { outline: 2px solid var(--gold); outline-offset: -1px; }
+.asg kbd { position: absolute; left: 0.2em; top: 0; font: 600 0.7em var(--body); text-shadow: 0 1px 2px #000, 0 0 3px #000; z-index: 1; }
+
+/* карта, журнал, разговор, справка */
+#bigmap { left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: calc(100% - 1.5em); }
+#bigmap .body { display: grid; gap: 0.5em; overflow: hidden; }
+#map-stage { position: relative; justify-self: start; max-width: 100%; }
+#mapcanvas { width: min(74em, calc(100vw - 4em), calc((100vh - 11em) * 1.3125)); height: auto; aspect-ratio: 21 / 16; display: block; }
+#map-point-tip { position: absolute; z-index: 1; pointer-events: none; max-width: calc(100% - 1em); padding: .45em .7em; border: 1px solid #ba9b62; border-radius: .28em; background: #12282bf5; color: #fff0d0; box-shadow: 0 .25em .8em #09171abb; white-space: normal; }
+#map-point-tip strong, #map-point-tip small { display: block; }
+#map-point-tip small { margin-top: .12em; color: #d7be92; }
+#map-point-tip small:empty { display: none; }
+#bigmap p { font-size: 0.8em; color: var(--muted); margin: 0; max-width: 50em; }
+#questlog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(32em, calc(100% - 2em)); max-height: calc(100% - 6em); }
+#questlog-body { display: grid; gap: 0.4em; }
+#questlog .q { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 0.7em; padding: 0.5em 0.65em; border: 1px solid var(--edge2); background: rgba(0, 0, 0, 0.25); }
+#questlog .q b { font-weight: 600; font-size: 1.05em; color: #efe6d0; }
+#questlog .q i { font-style: normal; font-size: 0.8em; color: var(--muted); }
+#questlog .q.ready i { color: var(--good); }
+#questlog .q.done { opacity: 0.55; }
+#questlog .q p { grid-column: 1; margin: 0; font-size: 0.86em; }
+#questlog .q .btn { grid-column: 2; grid-row: 2 / span 2; align-self: center; font-size: 0.82em; }
+#dialog { left: 1.1em; top: 7.6em; max-height: calc(100% - 17em); width: min(27em, calc(100% - 2em)); padding: 0.85em; overflow-y: auto; gap: 0.55em; }
+#dialog > * { flex: none; }
+#dialog > header { padding: 0 0 0.4em; background: none; align-items: flex-start; }
+#dialog h5 { margin: 0.4em 0 0; }
+.say { font-style: italic; color: #d8d2c0; border-left: 2px solid var(--line); padding-left: 0.6em; }
+.row2 { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; padding: 0.5em 0.65em; border: 1px solid var(--edge2); background: rgba(0, 0, 0, 0.25); }
+.row2 > div { min-width: 0; }
+.row2 .btn { flex: none; }
+#help { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(30em, calc(100% - 2em)); }
+#help dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.3em 0.9em; }
+#help dt { color: var(--gold); white-space: nowrap; font-weight: 600; }
+#help dd { margin: 0; }
+
+/* ---- общая подсказка ---- */
+#tip { position: absolute; left: 0; top: 0; z-index: 20; width: 16em; padding: 0.55em 0.7em; background: rgba(12, 14, 17, 0.96); border: 1px solid #000; box-shadow: 0 0 0 1px var(--edge), 0 8px 22px rgba(0, 0, 0, 0.6); font-size: 0.86em; pointer-events: none; }
+#tip b { display: block; font: 1.3em/1.15 var(--display); letter-spacing: 0.02em; }
+#tip i { display: block; font-style: normal; color: var(--muted); margin-bottom: 0.3em; }
+#tip u { display: block; text-decoration: none; margin-top: 0.3em; color: var(--danger); }
+
+/* ---- всплывающие числа, баннер, смерть ---- */
+#floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.float { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 1.1em; color: #fff; text-shadow: 0 1px 0 #000, 0 0 5px #000; white-space: nowrap; animation: rise 0.85s ease-out forwards; }
+.float.crit { font-size: 1.6em; color: #ffd45a; }
+.float.hurt { color: var(--danger); font-size: 1.2em; }
+.float.heal { color: var(--good); }
+.float.gold { color: var(--gold); font-size: 0.9em; }
+.float.xp { color: #cfd6ff; font-size: 0.85em; font-weight: 500; }
+@keyframes rise { from { opacity: 1; margin-top: 0; } 70% { opacity: 1; } to { opacity: 0; margin-top: -3.4em; } }
+#vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 140px 30px rgba(200, 30, 20, 0.75); }
+#vignette.on { animation: hurt 0.45s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+#banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font: 2.7em/1.1 var(--display); letter-spacing: 0.08em; color: #ffe6a8; text-shadow: 0 2px 0 #000, 0 0 6px #000, 0 0 28px rgba(0, 0, 0, 0.95); opacity: 0; pointer-events: none; text-wrap: balance; }
+#banner.on { animation: banner 2.4s ease-out; }
+@keyframes banner { 0% { opacity: 0; letter-spacing: 0.3em; } 15%, 70% { opacity: 1; letter-spacing: 0.08em; } 100% { opacity: 0; } }
+#death { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 0.5em; background: rgba(30, 4, 4, 0.55); pointer-events: none; z-index: 8; }
+#death b { font: 3.2em/1 var(--display); color: #ffb9a8; letter-spacing: 0.06em; }
+
+/* Узкий экран: сначала убираем второстепенные строки чата и заданий, умения остаются читаемыми */
+@media (max-width: 1100px), (max-height: 620px) {
+  #log > div:nth-last-child(n+5) { display: none; }
+  #tracker div:nth-child(n+3) { display: none; }
+}
+@media (max-width: 760px) {
+  #chat, #tracker, #xp-text { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #banner.on, #vignette.on, .slot.pulse { animation-duration: 0.01s; }
+}
+</style>
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/game-icons.css">
+<link rel="stylesheet" href="css/skin.css">
+<link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/trials.css">
+</head>
+<body>
+<main id="login" aria-labelledby="login-title">
+  <canvas id="login-scene" aria-hidden="true"></canvas>
+  <form id="login-form" method="post">
+    <header class="login-brand">
+      <div class="login-brand-ornament" aria-hidden="true"><span></span></div>
+      <h1 id="login-title"><span>Говорящий</span> <strong>Остров</strong></h1>
+      <p class="login-brand-credit"><span>by <b>BOOB</b></span></p>
+    </header>
+    <label for="login-name">Логин</label>
+    <input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="login-password">Пароль</label>
+    <input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" required>
+    <p id="login-error" role="alert"></p>
+    <button type="submit" disabled>Войти в игру</button>
+  </form>
+</main>
+<div id="game" class="hidden">
+  <canvas id="scene" aria-label="Игровое поле"></canvas>
+  <div id="floaters"></div>
+  <div id="vignette"></div>
+  <div id="banner"></div>
+  <div id="plates">
+    <div id="np" class="hidden"></div>
+    <div id="prompt" class="hidden"><span id="prompt-icon"></span><b id="prompt-name"></b><kbd id="prompt-key">F</kbd><span id="prompt-text"></span></div>
+    <div id="objective-marker" class="hidden" aria-hidden="true"></div>
+  </div>
+
+  <div id="hud">
+    <section id="pf" aria-label="Герой">
+      <div id="portrait">
+        <canvas id="portrait-art" width="160" height="160" aria-hidden="true" hidden></canvas>
+        <span id="portrait-fallback" class="portrait-fallback" aria-hidden="true"></span>
+        <b id="pf-level">1</b>
+      </div>
+      <div id="pf-info">
+        <header class="sh"><span id="pf-name">Берсерк</span><small id="pf-state"></small></header>
+        <div class="bar hp"><i id="hp-fill"></i><span id="hp-text"></span></div>
+        <div class="bar mp"><i id="mp-fill"></i><span id="mp-text"></span></div>
+        <div id="buffs"></div>
+      </div>
+    </section>
+
+    <section id="tf" class="hidden" aria-label="Босс">
+      <header class="sh"><span id="tf-emblem" aria-hidden="true"></span><span id="tf-name"></span><small id="tf-level"></small><span id="tf-vulnerable" aria-hidden="true"></span></header>
+      <div class="bar hp"><i id="tf-fill"></i><span id="tf-text"></span></div>
+    </section>
+
+    <section id="mmwrap" aria-label="Мини-карта">
+      <button id="mm" type="button" title="Открыть карту (M)" aria-label="Открыть карту">
+        <canvas id="minimap" width="240" height="240" aria-hidden="true"></canvas>
+        <span class="compass" aria-hidden="true"><i>С</i><i>В</i><i>Ю</i><i>З</i></span>
+      </button>
+      <div id="zone" class="sh"></div>
+    </section>
+
+    <section id="tracker" class="sh" aria-label="Отслеживаемые задания"></section>
+    <div id="loot-feed" aria-hidden="true"></div>
+
+    <section id="chat" aria-label="Чат и события">
+      <div id="log" aria-live="polite"></div>
+      <form id="chatform" autocomplete="off"><span>Общий</span><input id="chatinput" maxlength="120" placeholder="Сообщение, Enter отправить, Esc закрыть" aria-label="Сообщение в чат"></form>
+    </section>
+
+    <section id="combat" aria-label="Умения">
+      <div id="quick"></div>
+      <div id="mainrow"><div id="side"></div><div id="slots"></div></div>
+    </section>
+
+    <section id="corner">
+      <span class="coin sh" title="Монеты"><span id="coins">0</span></span>
+      <button class="ibtn" id="btn-tp" type="button" aria-label="Телепорт" title="Телепорт"></button>
+      <button class="ibtn" id="btn-bag" type="button" aria-label="Рюкзак, клавиша I"><kbd>I</kbd></button>
+      <button class="ibtn" id="btn-menu" type="button" aria-label="Меню"></button>
+    </section>
+    <nav id="tpmenu" class="hidden" aria-label="Телепорт">
+      <button type="button" data-tp="city">Площадь города</button>
+      <button type="button" data-tp="camp">Стартовый лагерь</button>
+    </nav>
+    <nav id="menu" class="hidden" aria-label="Меню">
+      <button type="button" data-win="char">Персонаж <kbd>P</kbd></button>
+      <button type="button" data-win="inv">Рюкзак <kbd>I</kbd></button>
+      <button type="button" data-win="skills">Умения <kbd>K</kbd></button>
+      <button type="button" data-win="map">Карта <kbd>M</kbd></button>
+      <button type="button" data-win="quests">Журнал <kbd>J</kbd></button>
+      <hr>
+      <button type="button" id="quality">Графика: высокое <kbd>сменить</kbd></button>
+      <button type="button" data-win="help">Управление</button>
+      <button type="button" id="reset">Начать заново</button>
+    </nav>
+
+    <div id="fps" class="sh"></div>
+    <div id="xp"><i id="xp-fill"></i><span id="xp-text" class="sh"></span></div>
+  </div>
+
+  <aside id="inv" class="win hidden" aria-label="Рюкзак">
+    <header><h3>Рюкзак</h3><span id="inv-fill"></span><button class="x" type="button" data-close="inv" aria-label="Закрыть">×</button></header>
+    <div class="tabs" id="inv-tabs"></div>
+    <div class="body"><div id="bag"></div></div>
+    <div id="inv-detail"></div>
+  </aside>
+
+  <section id="char" class="win hidden" aria-label="Персонаж">
+    <header><h3>Персонаж</h3><button class="x" type="button" data-close="char" aria-label="Закрыть">×</button></header>
+    <div class="body">
+      <div class="eqcol" id="eq-left"></div>
+      <div id="herobox"><canvas id="herocanvas"></canvas><div class="cap sh"><b id="char-name"></b><span id="char-sub" class="muted"></span></div></div>
+      <div class="eqcol" id="eq-right"></div>
+      <div id="charside"><div id="stats"></div><div id="char-detail"></div></div>
+    </div>
+  </section>
+
+  <section id="skillwin" class="win hidden" aria-label="Умения">
+    <header><h3>Умения</h3><span id="sk-sp" class="muted small"></span><button class="x" type="button" data-close="skills" aria-label="Закрыть">×</button></header>
+    <div class="body"><div id="sk-list"></div><div id="sk-detail"></div></div>
+  </section>
+
+  <section id="bigmap" class="win hidden" aria-label="Карта острова">
+    <header><h3>Говорящий Остров</h3><button class="x" type="button" data-close="map" aria-label="Закрыть карту">×</button></header>
+    <div class="body">
+      <div id="map-stage">
+        <canvas id="mapcanvas" width="840" height="640" aria-label="Карта Говорящего Острова. Наведите курсор на метку или коснитесь её, чтобы узнать название."></canvas>
+        <div id="map-point-tip" role="tooltip" hidden><strong></strong><small></small></div>
+      </div>
+      <div id="map-legend" class="map-legend" aria-label="Обозначения карты"></div>
+    </div>
+  </section>
+
+  <section id="questlog" class="win hidden" aria-label="Журнал">
+    <header><h3>Журнал</h3><button class="x" type="button" data-close="quests" aria-label="Закрыть">×</button></header>
+    <div class="body"><div id="questlog-body"></div></div>
+  </section>
+
+  <section id="dialog" class="win hidden" aria-label="Разговор"></section>
+
+  <section id="help" class="win hidden" aria-label="Управление">
+    <header><h3>Управление</h3><button class="x" type="button" data-close="help" aria-label="Закрыть">×</button></header>
+    <div class="body"><dl>
+      <dt>Мышь</dt><dd>по земле: идти; по врагу: выбрать и атаковать; по жителю или костру: подойти</dd>
+      <dt>1–9, 0, -, =</dt><dd>умения из быстрых слотов, бьют в сторону курсора (Q W E R дублируют первые четыре)</dd>
+      <dt>Z и X</dt><dd>зелье здоровья и зелье маны</dd>
+      <dt>Пробел</dt><dd>перекат с неуязвимостью</dd>
+      <dt>F</dt><dd>заговорить, отдохнуть у костра, открыть доску</dd>
+      <dt>I · P · K</dt><dd>рюкзак · персонаж · умения</dd>
+      <dt>M · J</dt><dd>карта острова · журнал заданий</dd>
+      <dt>Enter · Esc</dt><dd>чат · закрыть верхнее окно</dd>
+      <dt>Колесо</dt><dd>приблизить или отдалить камеру</dd>
+    </dl></div>
+  </section>
+
+  <section id="create" class="hidden" aria-label="Создание персонажа">
+    <h2>Создание героя</h2>
+    <p>Выберите класс. Его нельзя сменить без нового героя.</p>
+    <div id="create-cards"></div>
+    <div id="create-row"><input id="create-name" maxlength="16" placeholder="Имя героя" aria-label="Имя героя"><button id="create-go" class="btn gold" type="button">Начать игру</button></div>
+  </section>
+  <div id="loading" class="hidden"><h2>Мир загружается</h2></div>
+
+  <div id="tip" class="hidden"></div>
+  <div id="death" class="hidden"><b>Вы пали</b><span>Возрождение у костра через <span id="death-count">4</span> с</span></div>
+</div>
+<script type="module" src="js/login.js"></script>
+</body>
+</html>
