@@ -110,6 +110,9 @@ export const projectModels = [
   ['beast_circus_wolf', 'Дрессированный волк', 'animal', 'звери цирк ошейник'],
   ['beast_fox', 'Лисица', 'animal', 'звери лиса сады берёзовая опушка'],
   ['beast_badger', 'Барсук', 'animal', 'звери сады'],
+  ['catalog/mine_warden', 'Шахтный страж', 'monster', 'Старые выработки KayKit FrostGolem руда голем', true],
+  ['catalog/ore_crawler', 'Рудный ползун', 'monster', 'Старые выработки KayKit PlantWarrior ползание руда', true],
+  ['catalog/corrupted_miner', 'Порченый рудокоп', 'monster', 'Старые выработки KayKit Engineer кирка руда', true],
 ].map(([key, name, kind, terms, embeddedClips = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
   return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };

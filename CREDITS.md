@@ -63,3 +63,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Крылатые герои
 
 - `models/catalog/winged_guard.glb` и `models/catalog/winged_archer.glb` собраны на основе Knight, Ranger и Rogue, щита и лука из Adventurers 2.0 и клипов Character Animations 1.1 (Kay Lousberg, CC0). Расцветки, крылья и анимация взмаха созданы для «Говорящего Острова» в Blender.
+
+## Противники Старых выработок
+
+- `models/catalog/mine_warden.glb`, `ore_crawler.glb` и `corrupted_miner.glb` используют исходные FrostGolem из Mystery Monthly 5, PlantWarrior из Mystery Monthly 6 и Engineer из Adventurers 2.0. Кирка и фонарь из RPG Tools Bits 1.0, движения из Character Animations 1.1. Автор оригиналов — Kay Lousberg, CC0. Для «Говорящего Острова» подготовлены оттенки материалов и крепления инструментов.
