@@ -34,6 +34,8 @@ try {
   await enter.waitFor({ state: 'detached' });
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.waitForFunction(() => window.__game.world.cover.length > 50, null, { timeout: 120000 });   // природа расставлена, значит, библиотеки моделей загрузились
+  await page.locator('#objective-marker').waitFor({ timeout: 60000 });
+  await page.locator('#prompt-name').filter({ hasText: /\S/ }).waitFor({ timeout: 60000 });
   await page.waitForTimeout(4000);
   fs.mkdirSync(path.join(ROOT, 'shots'), { recursive: true });
   await page.screenshot({ path: path.join(ROOT, 'shots/smoke.png') });

@@ -63,6 +63,7 @@ const INTERACTIONS = {
   fire: { height: 1.45, name: (o) => o.fire.name, action: () => 'Отдохнуть' },
   board: { height: 3.1, name: () => 'Доска поручений', action: () => 'Открыть' },
   node: { height: 1.65, name: (o) => CRAFTS[o.node.type].node, action: (o) => o.label },
+  portal: { height: 3.4, name: () => 'Выход из чертогов', action: () => 'Вернуться в город' },
 };
 
 export class UI {
