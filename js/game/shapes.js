@@ -65,5 +65,7 @@ const tmpV = new THREE.Vector3();
 function floatAt(pos, h, text, clsName) {
   tmpV.set(pos.x, h + groundH(pos.x, pos.z), pos.z).project(camera);
   ui.float((tmpV.x * 0.5 + 0.5) * canvas.clientWidth, (-tmpV.y * 0.5 + 0.5) * canvas.clientHeight, text, clsName);
+  const f = document.getElementById('floaters')?.lastElementChild;      // цифра разлетается в свою сторону (css/juice.css)
+  if (f) f.style.setProperty('--dx', `${((Math.random() - 0.5) * 5).toFixed(2)}em`);
 }
 }

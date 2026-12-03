@@ -1,7 +1,9 @@
 // Враги и боссы: создание, поведение, атаки, гибель
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
+import { forgeProc } from '../forge.js';
 import * as THREE from 'three';
+import { rollElite } from '../elites.js';
 import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, ITEMS, MATS, LAIRS, MAX_LEVEL, xpToNext, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
 import { Actor } from '../assets.js';
 
@@ -23,6 +25,7 @@ function makeEnemy(type, level, x, z, zone, extra = {}) {
     state: 'idle', cd: rand(0, 1), windT: 0, wanderT: rand(1, 6), wander: null, stun: 0, deadT: 0, actor: null,
     skillT: 3, cycleI: 0, castT: 0, dir: new THREE.Vector3(0, 0, 1), vulnerable: false, ...extra };
   e.hp = e.st.hp;
+  rollElite(e, extra);                                      // редкий враг рождается элитным: js/elites.js
   G.enemies.push(e);
   return e;
 }
@@ -83,8 +86,19 @@ function damageEnemy(e, mult, opts = {}) {
   vfx.ring(e.pos, crit ? 0xffe08a : 0xffffff, 0.3, crit ? 3.4 : 1.9, 0.2);
   if (crit) { vfx.kick(0.22); vfx.flashAt(e.pos, 0xffd27a, 26); vfx.burst(e.pos, { n: 10, y: e.tpl.height * 0.55, color: [2.6, 2.0, 0.8], speed: 7, up: 4, life: 0.35, size: 0.3, grav: 9 }); }
   sfx.play(crit ? 'crit' : 'hit');
-  floatAt(e.pos, e.tpl.height + 0.4, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
+  floatAt(e.pos, e.tpl.height + 0.4, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : dmg >= e.st.hp * 0.25 ? 'dmg big' : 'dmg');
+  W.juice?.hit(e, dmg, crit);                                // задержка кадра на сильном ударе: js/juice.js
   if (opts.stun && !e.boss) e.stun = Math.max(e.stun, opts.stun);
+  if (!opts.forge) {                                        // заточенное оружие: удар стихией по цели и, на +10, по врагам рядом
+    const pr = forgeProc(P.equip.weapon);
+    if (pr) {
+      vfx.ring(e.pos, pr.color, 0.4, pr.splash || 2.2, 0.3); vfx.burst(e.pos, { n: 12, y: e.tpl.height * 0.5, color: [((pr.color >> 16) & 255) / 90, ((pr.color >> 8) & 255) / 90, (pr.color & 255) / 90], speed: 5, up: 3, life: 0.4, size: 0.3, grav: 6 });
+      floatAt(e.pos, e.tpl.height + 1.1, pr.text, 'xp');
+      const hit = pr.splash ? G.enemies.filter((m) => m.state !== 'dead' && m.actor && Math.hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) <= pr.splash) : [e];
+      for (const m of hit) if (m.hp > 0) damageEnemy(m, mult * pr.power, { forge: true, stun: pr.stun });
+      if (e.state === 'dead') return;                         // добит ударом стихии
+    }
+  }
   if (e.state === 'idle' || e.state === 'return') e.state = 'chase';
   P.combatT = 5; P.resting = null;
   if (!P.target || P.target.state === 'dead') P.target = e;
@@ -92,6 +106,10 @@ function damageEnemy(e, mult, opts = {}) {
 }
 
 function killEnemy(e) {
+  W.juice?.kill(e);                                         // душа, кости, пыль: js/juice.js
+  if (e.elite) ui.log(`Повержен элитный враг: <span style="color:${e.elite.color}">${e.tpl.name}</span>`);
+  W.daily?.track('kill', 1);
+  if (e.boss && !e.dng) W.daily?.track('boss', 1);
   if (e.dng) W.dungeon.onKill(e);
   if (e.castle) W.castle?.onKill(e);
   const st = e.st;
@@ -103,11 +121,12 @@ function killEnemy(e) {
   if (P.target === e) P.target = null;
   if (P.attackTarget === e) P.attackTarget = null;
   // добыча
-  W.spawnDrop('coins', e.pos, Math.round(rand(st.coins[0], st.coins[1])));
+  const T = e.tier;                                           // ступень сложности испытания (js/trials.js): больше монет, чаще и лучше вещи
+  W.spawnDrop('coins', e.pos, Math.round(rand(st.coins[0], st.coins[1]) * (T?.coins ?? 1)));
   if (e.tpl.trophy && Math.random() < MATS[e.tpl.trophy].chance) W.spawnDrop('mat', e.pos, { id: e.tpl.trophy, n: 1 });
   if (!e.tpl.noRespawn && Math.random() < MATS.shard.chance) W.spawnDrop('mat', e.pos, { id: 'shard', n: 1 });
   if (!e.boss && !e.tpl.noRespawn && Math.random() < 0.1) W.spawnDrop('potion', e.pos, Math.random() < 0.7 ? 'hp' : 'mp');
-  if (!e.boss && !e.tpl.noRespawn && Math.random() < CONFIG.gearDrop) { const g = rollGear(e.level, cls.id); if (g) W.spawnDrop('item', e.pos, makeItem(g.id, g.q)); }
+  if (!e.boss && !e.tpl.noRespawn && Math.random() < CONFIG.gearDrop * (T?.gear ?? 1)) { const g = rollGear(Math.min(e.level, 10), cls.id); if (g) W.spawnDrop('item', e.pos, makeItem(g.id, Math.min(3, g.q + (T?.q ?? 0)))); }
   vfx.ring(e.pos, 0xfff2c8, 0.4, e.tpl.radius * 3.4 + 1.5, 0.35); vfx.pillar(e.pos, e.tpl.radius * 0.8, 5, 0xfff2c8, 0.3); vfx.flashAt(e.pos, 0xffe6a8, 18);      // смерть: вспышка и кольцо
   const low = e.level <= P.level - 4;
   gainXp(Math.round(st.xp * (low ? CONFIG.lowLevelXp : 1)), Math.round(st.sp * (low ? CONFIG.lowLevelXp : 1)));
@@ -303,7 +322,7 @@ function updateEnemy(e, dt) {
       if (!e.wander || !moveToward(e, e.wander, tpl.speed * 0.3, dt)) { e.wander = null; e.actor.setState('idle'); }
       if (!playerSafe && d < tpl.aggro && e.level > P.level - 6) {
         e.state = 'chase';
-        if (e.boss) { ui.banner(tpl.name); P.target = e; sfx.play('roar'); }
+        if (e.boss) { P.target = e; if (!W.feel?.bossIntro(e)) { ui.banner(tpl.name); sfx.play('roar'); } }      // появление босса: js/feel.js
       }
       break;
     case 'return':

@@ -8,7 +8,9 @@
 // ============================================================================
 import * as THREE from 'three';
 import { FILES, loadProp, Actor } from './assets.js';
-import { paintIcon } from './icons.js';
+import { paintIcon, art } from './icons.js';
+import { CLASSES, QUALITY, CONFIG, rollGear } from './data.js';
+import { TIERS, tierById, tierOpen, markWon, applyTier, siegeScore, siegeGrade, GRADE_COLOR, rankOf, fmtTime, loadBoard, addRecord, bestOf } from './trials.js';
 
 // Роли бойцов (поле role у группы):
 //   ram     — таран: героя не замечает, идёт к рубежу и бьёт его втрое сильнее
@@ -75,7 +77,7 @@ let api = null;
 
 export function initCastle(W) {
   const { scene, world, P, G, ui, vfx, sfx } = W;
-  const st = { built: false, building: null, phase: 'off', wave: 0, t: 0, pending: [], gate: 1, banner: 1, gateDown: false, rewarded: false, back: null, reached: 0, warned: new Set(), gateObst: null, gateMesh: [], alive: [], guards: [], fighters: 0 };
+  const st = { built: false, building: null, phase: 'off', wave: 0, t: 0, pending: [], gate: 1, banner: 1, gateDown: false, rewarded: false, back: null, reached: 0, warned: new Set(), gateObst: null, gateMesh: [], alive: [], guards: [], fighters: 0, tier: 'normal', cleared: 0, kills: 0, time: 0 };
   const alive = () => G.enemies.filter((e) => e.castle && e.state !== 'dead');
   const inCity = () => W.inCity(P.pos) && !G.dng && !G.castle;
 
@@ -142,7 +144,7 @@ export function initCastle(W) {
   // ----- враги -----
   function clearMobs() { for (const e of G.enemies) if (e.castle && e.state !== 'dead') { e.hp = 0; e.state = 'dead'; e.deadT = 99; if (e.actor) e.actor.root.visible = false; if (e.bar) e.bar.visible = false; } else if (e.castle) e.deadT = 99; }
   function spawnOne(g, i, from) {                            // from: место и путь призвавшего (слуги некроманта выходят рядом с ним)
-    const L = Math.max(1, Math.min(12, P.level + Math.floor(st.wave / C.levelUp)));
+    const T = curTier(), L = Math.max(1, Math.min(12 + T.lvl, P.level + T.lvl + Math.floor(st.wave / C.levelUp)));
     const off = ((i * 7 + st.wave * 3 + (from ? 2 : 0)) % 5 - 2) * 1.05, [sx, sz] = SPAWN[g.at](i, off), look = LOOK[g.look];
     const route = ROUTES[g.at](off).map(([x, z]) => ({ x: X(x), z: Z(z) }));
     const e = W.makeEnemy(g.type, L, from ? from.pos.x + off * 1.3 : X(sx), from ? from.pos.z + 1.5 + Math.abs(off) : Z(sz), 'castle',
@@ -152,6 +154,7 @@ export function initCastle(W) {
       e.tpl = { ...e.tpl, name: look.name ?? e.tpl.name, model: look.model ?? e.tpl.model, radius: e.tpl.radius * (look.scale && look.scale > 1 ? 1.25 : 1) };
       e.scaleMul = look.scale ?? 1;
     }
+    applyTier(e, T);                                          // ступень сложности: крепче, сильнее, добыча лучше
     e.lastHp = e.hp;
     W.activate(e);                                            // точка появления дальше обычной дальности включения: включаем сразу
     return e;
@@ -289,76 +292,167 @@ export function initCastle(W) {
     move(e, e.route[e.wp], e.tpl.speed * 0.8 * (C[role]?.speed ?? 1), dt);
   }
 
-  // ----- интерфейс: HUD, итог, окно «Подземелья» -----
-  const icon = (id, size = 18) => { const c = document.createElement('canvas'); c.width = c.height = size * 2; c.style.cssText = `width:${size / 16}em;height:${size / 16}em;vertical-align:-0.25em;margin-right:.25em`; try { paintIcon(c.getContext('2d'), id, size, size, size * 1.8); } catch { /* значка нет: останется текст */ } return c; };
+  // ----- интерфейс: панель осады, итог с рейтингом, окно «Подземелья» -----
   const root = document.getElementById('hud') ?? document.body;
-  const panelCss = '';                                        // облик панелей задаёт класс skin-panel из css/skin.css
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = (n) => Math.round(n).toLocaleString('ru-RU');
+  const pct = (v) => `${Math.ceil(v * 100)}%`;
+  const curTier = () => tierById(st.tier);
+
+  // Панель осады сверху: ступень, волна, ряд меток волн, прочность ворот и замка, враги, время, очки
   const hud = document.createElement('div');
-  hud.id = 'castle-hud'; hud.className = 'skin-panel';
-  hud.style.cssText = `position:absolute;left:50%;top:5.2em;transform:translateX(-50%);padding:.4em .9em .5em;${panelCss}text-align:center;pointer-events:none;display:none;z-index:11;min-width:21em`;
-  hud.innerHTML = '<div data-line style="font-weight:600;letter-spacing:.02em"></div><div style="display:flex;gap:1.2em;justify-content:center;margin-top:.3em;font-size:.92em"><span data-foes></span><span data-gate></span><span data-flag></span></div><div data-note style="margin-top:.3em;font-size:.9em;color:#ffd9a0;min-height:1.2em"></div>';
+  hud.id = 'castle-hud'; hud.className = 'skin-panel siege-hud'; hud.style.display = 'none';
+  hud.innerHTML = `
+    <div class="sh-top"><span class="sh-tier" data-tier></span><div class="sh-title"><b data-line></b><span data-wname></span></div><span class="sh-score"><small>Очки</small><b data-score>0</b></span></div>
+    <ol class="sh-pips" data-pips></ol>
+    <div class="sh-walls">
+      <div class="sh-wall" data-gate>${art('gate')}<div><span><b>Ворота</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
+      <div class="sh-wall keep" data-keep>${art('home')}<div><span><b>Замок</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
+    </div>
+    <div class="sh-meta"><span>Врагов <b data-foes></b></span><span>Повержено <b data-kills></b></span><span>Время <b data-time></b></span></div>
+    <div class="sh-note" data-note></div>`;
   root.appendChild(hud);
-  const hLine = hud.querySelector('[data-line]'), hFoes = hud.querySelector('[data-foes]'), hGate = hud.querySelector('[data-gate]'), hFlag = hud.querySelector('[data-flag]'), hNote = hud.querySelector('[data-note]');
-  hFoes.append(icon('bossquest'), document.createElement('b')); hGate.append(icon('gate'), document.createElement('b')); hFlag.append(icon('quest'), document.createElement('b'));
+  const q = (s) => hud.querySelector(s);
+  const hLine = q('[data-line]'), hWname = q('[data-wname]'), hTier = q('[data-tier]'), hScore = q('[data-score]'), hGate = q('[data-gate]'), hKeep = q('[data-keep]'), hFoes = q('[data-foes]'), hKills = q('[data-kills]'), hTime = q('[data-time]'), hNote = q('[data-note]');
+  q('[data-pips]').innerHTML = C.waves.map((w, i) => `<li title="Волна ${i + 1}: ${esc(w.name)}"><span>${i + 1}</span></li>`).join('');
+  const pips = [...q('[data-pips]').children];
   const startBtn = document.createElement('button');
-  startBtn.type = 'button'; startBtn.textContent = 'Начать оборону'; startBtn.className = 'btn gold';
-  startBtn.style.cssText = 'position:absolute;left:50%;bottom:27%;transform:translateX(-50%);padding:.55em 1.4em;font-size:1.1em;cursor:pointer;display:none;z-index:12;pointer-events:auto';
+  startBtn.type = 'button'; startBtn.textContent = 'Начать оборону'; startBtn.className = 'btn gold siege-start';
   startBtn.addEventListener('click', () => begin());
   root.appendChild(startBtn);
-  const pct = (v) => `${Math.ceil(v * 100)}%`;
+  const liveScore = () => siegeScore({ waves: st.cleared, won: false, keep: st.banner, gate: st.gateDown ? 0 : st.gate, time: st.time, tier: st.tier });
+  function setWall(elm, v, down) {
+    elm.querySelector('em').textContent = down ? 'пали' : pct(v);
+    elm.querySelector('.sh-bar > i').style.width = `${down ? 0 : v * 100}%`;
+    elm.classList.toggle('low', !down && v < 0.35); elm.classList.toggle('down', !!down);
+  }
   function showHud() {
-    const total = C.waves.length, foes = alive().length + st.pending.reduce((s, g) => s + g.n, 0);
-    hLine.textContent = st.phase === 'ready' ? 'Защита замка · осмотрите двор' : st.phase === 'pause' ? `Защита замка · волна ${st.wave + 1} отбита` : `Защита замка · волна ${Math.min(st.wave + 1, total)} из ${total}`;
-    hFoes.lastChild.textContent = `Врагов: ${foes}`;
-    hGate.lastChild.textContent = st.gateDown ? 'Ворота пали' : `Ворота ${pct(st.gate)}`; hGate.style.color = st.gateDown ? '#ff9a8a' : st.gate < 0.35 ? '#ffc48a' : '';
-    hFlag.lastChild.textContent = `Замок ${pct(st.banner)}`; hFlag.style.color = st.banner < 0.35 ? '#ff9a8a' : '';
+    const total = C.waves.length, foes = alive().length + st.pending.reduce((s, g) => s + g.n, 0), t = curTier(), w = C.waves[Math.min(st.wave, total - 1)];
+    hTier.textContent = t.short; hTier.title = `Сложность: ${t.name}`; hud.style.setProperty('--tc', t.color);
+    hLine.textContent = st.phase === 'ready' ? 'Защита замка' : `Волна ${Math.min(st.wave + 1, total)} из ${total}`;
+    hWname.textContent = st.phase === 'ready' ? `Сложность: ${t.name}` : st.phase === 'pause' ? 'отбита, гарнизон чинит стены' : `«${w.name}»`;
+    pips.forEach((p, i) => { p.className = [i === total - 1 ? 'boss' : '', i < st.cleared ? 'done' : '', st.phase === 'fight' && i === st.wave ? 'now' : '', st.phase === 'pause' && i === st.wave + 1 ? 'next' : ''].filter(Boolean).join(' '); });
+    setWall(hGate, st.gate, st.gateDown); setWall(hKeep, st.banner, false);
+    hFoes.textContent = st.phase === 'ready' ? '—' : foes; hKills.textContent = st.kills; hTime.textContent = fmtTime(st.time); hScore.textContent = num(liveScore());
     const next = C.waves[st.phase === 'ready' ? 0 : st.wave + 1];
     hNote.textContent = st.phase === 'ready' ? `Первая волна придёт ${DIR_NAME[C.waves[0].from[0]]}. Начните оборону у замка.`
-      : st.phase === 'pause' && next ? `Следующая волна через ${Math.ceil(C.pause - st.t)} с · ${next.from.map((d) => DIR_NAME[d]).join(' и ')}`
+      : st.phase === 'pause' && next ? `Волна ${st.wave + 2} «${next.name}» через ${Math.ceil(C.pause - st.t)} с · ${next.from.map((d) => DIR_NAME[d]).join(' и ')}`
         : st.phase === 'fight' && st.gateDown ? 'Первый рубеж потерян: держите замок' : '';
+    hNote.style.display = hNote.textContent ? '' : 'none';
   }
+
+  // Таблица рекордов: строки забегов, свои подсвечены
+  function boardRows(rows, hl, start = 0) {
+    return rows.map((r, i) => {
+      const t = tierById(r.tier);
+      return `<tr class="${r.hero === P.name ? 'me' : ''}${r.id && r.id === hl ? ' hl' : ''}"><td class="pl">${start + i + 1}</td><td class="who"><b>${esc(r.hero)}</b><small>${esc(CLASSES[r.cls]?.name ?? '')}</small></td>`
+        + `<td><span class="tier-mini" style="--tc:${t.color}" title="${t.name}">${t.short}</span></td><td>${r.waves}/${C.waves.length}</td><td>${fmtTime(r.time)}</td>`
+        + `<td><span class="grade-mini" style="--gc:${GRADE_COLOR[r.grade] ?? '#ccc'}">${r.grade ?? '—'}</span></td><td class="sc">${num(r.score)}</td></tr>`;
+    }).join('');
+  }
+  const boardHead = '<thead><tr><th>#</th><th>Герой</th><th title="Сложность">Ст.</th><th>Волны</th><th>Время</th><th title="Оценка">Оц.</th><th>Очки</th></tr></thead>';
+  function rankBlock(best) {
+    const sc = best?.score ?? 0, rk = rankOf(sc), prog = rk.to ? Math.min(1, (sc - rk.from) / (rk.to - rk.from)) : 1;
+    return `<div class="siege-rank"><span class="rank-medal" data-i="${rk.index}">${rk.index + 1}</span><div><b>${rk.name}</b>`
+      + `<span>${best ? `Лучший результат: ${num(sc)} очков` : 'Ещё нет забегов'}${rk.next ? ` · до звания «${rk.next}» ${num(rk.to - sc)}` : ' · высшее звание'}</span>`
+      + `<i class="sh-bar"><i style="width:${prog * 100}%"></i></i></div></div>`;
+  }
+
+  // Итог забега
   const result = document.createElement('div');
-  result.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(26em,88vw);padding:1.3em 1.5em 1.2em;${panelCss}text-align:center;display:none;z-index:25;pointer-events:auto`;
-  result.className = 'skin-panel riveted';
+  result.className = 'skin-panel riveted siege-result';
+  result.setAttribute('role', 'dialog'); result.setAttribute('aria-label', 'Итог обороны');
+  result.style.display = 'none';
   root.appendChild(result);
-  const btnCss = 'margin:.3em;cursor:pointer;';
-  function showResult(win, why) {
-    const r = C.reward;
-    result.innerHTML = `<h3 style="margin:0 0 .4em;font-size:1.6em;color:${win ? '#f0d79a' : '#ff9a8a'}">${win ? 'Замок выстоял' : 'Оборона пала'}</h3>
-      <p style="margin:.2em 0">${why}</p><p style="margin:.2em 0;color:#cfc7b2">Достигнута волна ${st.reached} из ${C.waves.length}</p>
-      <p style="margin:.4em 0 .8em;color:#bfe6a8;min-height:1.2em">${win ? (st.rewardNow ? `Награда: ${r.coins} монет, ${r.xp} опыта, ${r.sp} SP` : 'Награда за этот забег уже получена') : ''}</p>
-      <button type="button" class="btn" data-a="city" style="${btnCss}">Вернуться в город</button><button type="button" class="btn gold" data-a="again" style="${btnCss}">Повторить</button>`;
+  function showResult(won, why, out) {
+    const t = curTier(), g = out.grade, rw = out.reward;
+    const top = out.board.slice(0, 5), inTop = top.some((r) => r.id === out.id);
+    const mine = !inTop && out.place ? out.board.slice(out.place - 1, out.place) : [];
+    const prize = rw?.item ? `<li class="item" style="--qc:${QUALITY[rw.item.q][1]}">${art('gear')}${esc(rw.item.name)}${rw.item.sold ? ` <small>(сумка полна, продано за ${rw.item.sold})</small>` : ''}</li>` : '';
+    const rewardHtml = rw ? `<ul class="sr-reward"><li>${art('coins')}${num(rw.coins)}</li><li>${art('quest')}${num(rw.xp)} опыта</li><li>${art('skills')}${rw.sp} SP</li>${prize}</ul>${rw.unlock ? `<p class="sr-unlock">Открыта сложность «${rw.unlock}»</p>` : ''}`
+      : won ? '<p class="sr-muted">Награда за этот забег уже получена</p>' : '';
+    result.innerHTML = `
+      <div class="sr-head"><div class="sr-grade" style="--gc:${GRADE_COLOR[g]}"><span>${g}</span></div>
+        <div><h3 class="${won ? 'sr-won' : 'sr-lost'}">${won ? 'Замок выстоял' : 'Оборона пала'}</h3><p>${esc(why)}</p><span class="tier-tag" style="--tc:${t.color}">${t.short} · ${t.name}</span></div></div>
+      <dl class="sr-stats">
+        <div><dt>Волны</dt><dd>${st.cleared}<small>/${C.waves.length}</small></dd></div><div><dt>Время</dt><dd>${fmtTime(st.time)}</dd></div><div><dt>Повержено</dt><dd>${st.kills}</dd></div>
+        <div><dt>Ворота</dt><dd>${st.gateDown ? 'пали' : pct(st.gate)}</dd></div><div><dt>Замок</dt><dd>${pct(st.banner)}</dd></div>
+      </dl>
+      <div class="sr-score"><span>Очки</span><b>${num(out.score)}</b>${out.best ? '<em>Личный рекорд</em>' : ''}${out.place ? `<small>Место в таблице: ${out.place}</small>` : '<small>Забег без отбитых волн в таблицу не попадает</small>'}</div>
+      ${rankBlock(out.bestRec)}
+      ${rewardHtml}
+      ${top.length ? `<table class="siege-board">${boardHead}<tbody>${boardRows(top, out.id)}${mine.length ? `<tr class="gap"><td colspan="7">…</td></tr>${boardRows(mine, out.id, out.place - 1)}` : ''}</tbody></table>` : ''}
+      <div class="sr-btns"><button type="button" class="btn" data-a="city">В город</button><button type="button" class="btn" data-a="board">Все рекорды</button><button type="button" class="btn gold" data-a="again">Ещё раз</button></div>`;
     result.style.display = 'block';
   }
-  result.addEventListener('click', (ev) => { const a = ev.target.closest('button')?.dataset.a; if (!a) return; result.style.display = 'none'; if (a === 'again') retry(); else leave(); });
+  result.addEventListener('click', (ev) => {
+    const a = ev.target.closest('button')?.dataset.a; if (!a) return;
+    result.style.display = 'none';
+    if (a === 'again') retry(); else if (a === 'board') { leave(); openWindow('board'); } else leave();
+  });
 
+  // Окно «Подземелья»: вкладки «Испытания» и «Рейтинг осады»
   const win = document.createElement('div');
-  win.id = 'dungeons-win'; win.className = 'skin-panel riveted'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Подземелья');
-  win.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(34em,92vw);max-height:86vh;overflow:auto;padding:1.1em 1.3em 1.2em;${panelCss}display:none;z-index:24;pointer-events:auto`;
+  win.id = 'dungeons-win'; win.className = 'skin-panel riveted trials-win'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Подземелья');
   root.appendChild(win);
-  const modeCss = 'flex:1;padding:.55em .7em;';
-  function renderWin(focus) {
-    const here = inCity(), can = here && !!FILES.m_town && !!FILES.m_dungeon;
-    win.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7em"><h3 style="margin:0;font-size:1.45em;color:#f0d79a">Подземелья</h3><button type="button" class="x" data-a="close" aria-label="Закрыть">×</button></div>
-      <section class="skin-well" style="padding:.8em .9em">
-        <h4 style="margin:0 0 .3em;font-size:1.2em">Защита замка</h4>
-        <p style="margin:0 0 .6em;color:#d9d2c0">Цель: отразить ${C.waves.length} волн и сохранить замок гарнизона. Главные ворота держат первый удар; если они падут, бой продолжается во дворе. Лазутчики обходят стену с востока. Среди врагов есть стрелки, подрывники, знахарки, щитоносцы, некромант и тараны; последним приходит вождь орды.</p>
-        <div style="display:flex;gap:.6em;margin-bottom:.7em">
-          <div class="skin-well" style="${modeCss}box-shadow:inset 0 0 0 1px #c9a45c"><b>Соло · 1 игрок</b><br><span style="font-size:.9em;color:#cfc7b2">Доступно</span></div>
-          <div class="skin-well" style="${modeCss}opacity:.5" aria-disabled="true"><b>С друзьями · до 5 игроков</b><br><span style="font-size:.9em;color:#cfc7b2">Пока недоступно</span></div>
-        </div>
-        <button type="button" class="btn gold" data-a="solo" ${can ? '' : 'disabled'} style="margin:0;font-size:1.05em">Войти соло</button>
-        <span style="margin-left:.7em;font-size:.9em;color:#ffd9a0">${can ? '' : here ? 'Нужны модели замка: игра запущена без них.' : 'Вход у коменданта в Причале Ветров'}</span>
-      </section>
-      <section class="skin-well" style="margin-top:.7em;padding:.7em .9em">
-        <h4 style="margin:0 0 .3em;font-size:1.1em">Костяные чертоги</h4>
-        <p style="margin:0;color:#cfc7b2">Сто скелетов в залах и коридорах, затем Повелитель костей. На время спуска открыты все умения класса. Вход у смотрителя Прохора на площади.</p>
-      </section>`;
+  const pick = { castle: 'normal', dng: 'normal', tab: 'trials', filter: 'all' };
+  function tierCards(mode) {
+    const board = mode === 'castle' ? loadBoard().filter((r) => r.hero === P.name) : [];
+    return `<div class="tier-cards" role="radiogroup" aria-label="Сложность">${TIERS.map((t, i) => {
+      const open = tierOpen(P, mode, t.id), won = !!P.trials?.[mode]?.won?.[t.id], on = pick[mode] === t.id;
+      const best = board.filter((r) => r.tier === t.id).sort((a, b) => b.score - a.score)[0];
+      const foot = !open ? `${art('locked')}Победите на сложности «${TIERS[i - 1].name}»` : best ? `Лучший: ${num(best.score)} · ${best.grade}` : won ? 'Пройдено' : 'Ещё не пройдено';
+      return `<button type="button" role="radio" aria-checked="${on}" class="tier-card${on ? ' on' : ''}${open ? '' : ' locked'}${won ? ' won' : ''}" data-mode="${mode}" data-tier="${t.id}" style="--tc:${t.color}" ${open ? '' : 'disabled'}>`
+        + `<span class="tc-mark">${t.short}</span><b>${t.name}</b><small>${t.note}</small><em>${foot}</em></button>`;
+    }).join('')}</div>`;
   }
-  function openWindow(focus) { ui.closeAll?.(); document.getElementById('menu')?.classList.add('hidden'); renderWin(focus); win.style.display = 'block'; sfx.play('click'); }
+  function renderWin() {
+    const here = inCity(), can = here && !!FILES.m_town && !!FILES.m_dungeon, canD = here && !!FILES.m_dungeon;
+    for (const m of ['castle', 'dng']) if (!tierOpen(P, m, pick[m])) pick[m] = 'normal';
+    const why = here ? 'Нужны модели: игра запущена без них.' : 'Вход в городе: комендант в Причале Ветров или смотритель Прохор на площади.';
+    const tabs = `<nav class="tabs trials-tabs"><button type="button" data-tab="trials" class="${pick.tab === 'trials' ? 'on' : ''}">Испытания</button><button type="button" data-tab="board" class="${pick.tab === 'board' ? 'on' : ''}">Рейтинг осады</button></nav>`;
+    let body;
+    if (pick.tab === 'board') {
+      const all = loadBoard(), rows = pick.filter === 'all' ? all : all.filter((r) => r.tier === pick.filter);
+      body = `${rankBlock(bestOf(P.name))}
+        <div class="board-filter" role="group" aria-label="Сложность">${[['all', 'Все'], ...TIERS.map((t) => [t.id, t.name])].map(([id, n]) => `<button type="button" class="btn${pick.filter === id ? ' gold' : ''}" data-f="${id}">${n}</button>`).join('')}</div>
+        ${rows.length ? `<div class="board-scroll"><table class="siege-board">${boardHead}<tbody>${boardRows(rows.slice(0, 20))}</tbody></table></div>`
+          : '<p class="board-empty">Здесь пока пусто. Отбейте хотя бы одну волну в «Защите замка», и забег появится в таблице.</p>'}
+        <p class="board-foot">Очки: 100 за волну, 500 за победу, до 250 за целый замок, до 150 за целые ворота и до 300 за скорость. На героической сложности очки ×1,6, в кошмаре ×2,4. Таблица общая для всех героев на этом компьютере.</p>`;
+    } else {
+      body = `<section class="skin-well trial">
+          <header><h4>Защита замка</h4><span>${C.waves.length} волн · соло</span></header>
+          <p>Отразите ${C.waves.length} волн и сохраните замок гарнизона. Ворота держат первый удар, лазутчики обходят стену с востока, последним приходит вождь орды.</p>
+          ${tierCards('castle')}
+          <div class="trial-go"><button type="button" class="btn gold" data-a="solo" ${can ? '' : 'disabled'}>Начать: ${tierById(pick.castle).name}</button><span>${can ? '' : why}</span></div>
+        </section>
+        <section class="skin-well trial">
+          <header><h4>Костяные чертоги</h4><span>100 скелетов и босс</span></header>
+          <p>Сто скелетов в залах и коридорах, затем Повелитель костей. На время спуска открыты все умения класса.</p>
+          ${tierCards('dng')}
+          <div class="trial-go"><button type="button" class="btn gold" data-a="dng" ${canD ? '' : 'disabled'}>Спуститься: ${tierById(pick.dng).name}</button><span>${canD ? '' : why}</span></div>
+        </section>`;
+    }
+    win.innerHTML = `<header class="trials-head"><h3>Подземелья</h3><button type="button" class="x" data-a="close" aria-label="Закрыть">×</button></header>${tabs}<div class="trials-body">${body}</div>`;
+  }
+  function openWindow(focus) {
+    ui.closeAll?.(); document.getElementById('menu')?.classList.add('hidden');
+    pick.tab = focus === 'board' ? 'board' : 'trials';
+    renderWin(); win.style.display = 'flex'; sfx.play('click');
+    if (focus === 'dng') win.querySelector('.trial:nth-of-type(2)')?.scrollIntoView({ block: 'nearest' });
+  }
   const closeWindow = () => { win.style.display = 'none'; };
-  win.addEventListener('click', (ev) => { const a = ev.target.closest('button')?.dataset.a; if (a === 'close') closeWindow(); else if (a === 'solo') { closeWindow(); enter(); } });
-  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && win.style.display !== 'none') { closeWindow(); ev.stopPropagation(); } }, true);
+  win.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const a = b.dataset.a;
+    if (b.dataset.tab) { pick.tab = b.dataset.tab; renderWin(); sfx.play('click'); }
+    else if (b.dataset.f) { pick.filter = b.dataset.f; renderWin(); }
+    else if (b.dataset.tier) { pick[b.dataset.mode] = b.dataset.tier; renderWin(); sfx.play('click'); }
+    else if (a === 'close') closeWindow();
+    else if (a === 'solo') { closeWindow(); enter(pick.castle); }
+    else if (a === 'dng') { closeWindow(); W.dungeon?.enter(pick.dng); }
+  });
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && win.style.display !== 'none' && win.style.display) { closeWindow(); ev.stopPropagation(); } }, true);
   { const menu = document.getElementById('menu'); if (menu) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Подземелья'; b.addEventListener('click', () => openWindow(false)); const help = menu.querySelector('[data-win="help"]'); menu.insertBefore(b, help ?? null); } }
 
   // ----- комендант у казармы -----
@@ -369,19 +463,20 @@ export function initCastle(W) {
   W.clickable({ kind: 'castle_npc', x: NPC.x, z: NPC.z, reach: 3.4 }, NPC.x, NPC.z, 1.3, 3);
 
   // ----- вход, старт, итог, повтор, выход -----
-  async function enter() {
+  async function enter(tier) {
     if (G.castle || G.dng || st.building) return;
+    if (tier && tierOpen(P, 'castle', tier)) st.tier = tier;
     ui.closeAll?.();
     if (!st.built) { ui.banner('Гарнизон открывает ворота замка…'); st.building = build(); try { await st.building; } catch (err) { console.warn('Замок не собрался:', err); ui.log('Замок не загрузился.'); st.building = null; return; } st.building = null; }
     st.back = { x: P.pos.x, z: P.pos.z };
     G.castle = true;
     reset();
-    ui.refresh?.(); ui.banner('Защита замка · осмотрите двор');
+    ui.refresh?.(); ui.banner(`Защита замка · ${curTier().name}`);
     ui.log('Осмотрите двор и начните оборону у замка. Ворота на севере, калитка на востоке, выход в город за спиной.');
   }
   function reset() {
     clearMobs(); restoreGate();
-    st.phase = 'ready'; st.wave = 0; st.t = 0; st.pending = []; st.rewarded = false; st.rewardNow = false; st.reached = 0;
+    st.phase = 'ready'; st.wave = 0; st.t = 0; st.pending = []; st.rewarded = false; st.rewardNow = false; st.reached = 0; st.cleared = 0; st.kills = 0; st.time = 0;
     P.pos.set(X(START.x), 0, Z(START.z)); P.hasMove = false; P.target = null; P.interact = null;
     W.focus.copy(P.pos);                                     // камера сразу над двором, без пролёта через весь мир
     if (P.dead) { P.dead = false; P.actor.revive?.(); }
@@ -390,13 +485,38 @@ export function initCastle(W) {
     hud.style.display = 'block'; result.style.display = 'none'; showHud();
   }
   function begin() { if (!G.castle || st.phase !== 'ready') return; startBtn.style.display = 'none'; startWave(0); }
+  // Гарантированная вещь за победу на высокой сложности: в сумку, а если сумка полна, продаётся сразу
+  function givePrize(q) {
+    const g = rollGear(Math.min(P.level + 1, 10), P.clsId); if (!g) return null;
+    const it = W.makeItem(g.id, Math.max(q, g.q));
+    if (P.bag.length >= CONFIG.bagSize) { const sold = 150 * (it.q + 1); P.coins += sold; return { name: it.name, q: it.q, sold }; }
+    P.bag.push(it); return { name: it.name, q: it.q };
+  }
   function finish(won, why) {
     if (st.phase === 'won' || st.phase === 'lost') return;
     st.phase = won ? 'won' : 'lost'; st.pending = [];
+    if (won) st.cleared = C.waves.length;
+    const t = curTier();
     st.rewardNow = won && !st.rewarded;
-    if (st.rewardNow) { st.rewarded = true; P.coins += C.reward.coins; W.gainXp(C.reward.xp, C.reward.sp); sfx.play('quest'); W.save(); }
+    let reward = null;
+    if (st.rewardNow) {
+      st.rewarded = true;
+      const r = C.reward;
+      reward = { coins: Math.round(r.coins * t.reward), xp: Math.round(r.xp * t.reward), sp: Math.round(r.sp * t.reward), item: t.prize >= 0 ? givePrize(t.prize) : null };
+      P.coins += reward.coins; W.gainXp(reward.xp, reward.sp);
+      const i = TIERS.indexOf(t);
+      if (markWon(P, 'castle', t.id) && TIERS[i + 1]) reward.unlock = TIERS[i + 1].name;
+      sfx.play('quest');
+    }
+    const rec = { hero: P.name, cls: P.clsId, tier: t.id, waves: st.cleared, won, time: Math.round(st.time), kills: st.kills, keep: +st.banner.toFixed(2), gate: st.gateDown ? 0 : +st.gate.toFixed(2), date: Date.now() };
+    rec.score = siegeScore(rec); rec.grade = siegeGrade({ ...rec, total: C.waves.length });
+    const res = st.cleared > 0 ? addRecord(rec) : { place: null, best: false, board: loadBoard(), id: null };
+    W.daily?.track('castle_wave', st.cleared, true);
+    if (won) W.daily?.track('castle_win', 1);
+    W.save();
     ui.banner(won ? 'Замок выстоял' : 'Оборона пала');
-    showHud(); showResult(won, why);
+    showHud(); showResult(won, why, { ...res, score: rec.score, grade: rec.grade, reward, bestRec: bestOf(P.name) });
+    st.last = { rec, res, reward };
   }
   function retry() { if (!G.castle) { enter(); return; } reset(); }
   function exit(silent) {
@@ -431,7 +551,7 @@ export function initCastle(W) {
       else if (!st.pending.length && !alive().length) {
         if (st.wave >= C.waves.length - 1) finish(true, `Все ${C.waves.length} волн отражены, замок гарнизона уцелел`);
         else {
-          st.phase = 'pause'; st.t = 0; sfx.play('quest');
+          st.phase = 'pause'; st.t = 0; st.cleared = st.wave + 1; sfx.play('quest');
           if (!st.gateDown) st.gate = Math.min(1, st.gate + C.repair.gate);
           st.banner = Math.min(1, st.banner + C.repair.keep);                           // гарнизон чинит то, что уцелело
           ui.banner(`Волна ${st.wave + 1} отбита · гарнизон чинит укрепления`);
@@ -442,6 +562,7 @@ export function initCastle(W) {
       if (P.dead) finish(false, 'Герой пал в бою');
       else if (st.t >= C.pause) startWave(st.wave + 1);
     }
+    if (st.phase === 'fight' || st.phase === 'pause') st.time += dt;
     if (++tick % 6 === 0) showHud();
   }
   // Мини-карта: план замка, рубежи и стрелки направления следующей атаки
@@ -465,13 +586,13 @@ export function initCastle(W) {
       x.beginPath(); x.moveTo(px(ax + dx * 7), pz(az + dz * 7)); x.lineTo(px(ax - dz * 4 - dx * 2), pz(az + dx * 4 - dz * 2)); x.lineTo(px(ax + dz * 4 - dx * 2), pz(az - dx * 4 - dz * 2)); x.closePath(); x.fill(); x.stroke();
     }
   }
-  function onKill() { showHud(); }
+  function onKill() { st.kills++; showHud(); }
   // Куда вести стрелки-подсказки: к замку до старта, иначе к ближайшему врагу
   function target() {
     if (st.phase === 'ready') return { x: X(BANNER.x), z: Z(BANNER.z + KEEP.r + 1.5) };
     let best = null, bd = 1e9; for (const e of alive()) { const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e.pos; } } return best;
   }
-  api = { enter, exit, leave, update, begin, retry, openWindow, onKill, target, drawMini, breakGate, spawn: spawnGroup, state: st, config: C };
+  api = { enter, exit, leave, update, begin, retry, finish, openWindow, onKill, target, drawMini, breakGate, spawn: spawnGroup, state: st, config: C };
   W.castle = api; W.castleUpdate = update;
   if (window.__game) window.__game.castle = api;             // для проверок из консоли и tools/smoke.mjs
   return api;

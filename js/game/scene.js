@@ -48,7 +48,10 @@ try {
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
     import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/ShaderPass.js'),
     import('three/addons/postprocessing/OutputPass.js')]);
-  W.composer = new ec.EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+  // Буфер кадра с трафаретом (силуэт героя сквозь стены, js/juice.js) и текстурой глубины (тени в углах, js/post.js)
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedInt248Type); rt.depthTexture.format = THREE.DepthStencilFormat;
+  W.composer = new ec.EffectComposer(renderer, rt);
   W.composer.addPass(new rp.RenderPass(scene, camera));
   W.composer.addPass(new bp.UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.55, 1.3));
   W.composer.addPass(new sp.ShaderPass({
@@ -66,6 +69,7 @@ try {
       }`,
   }));
   W.composer.addPass(new op.OutputPass());
+  try { const { addAO } = await import('../post.js'); await addAO(W); } catch (err) { console.warn('Тени в углах недоступны:', err); }
 } catch (err) {
   console.warn('Постобработка недоступна:', err);
 }

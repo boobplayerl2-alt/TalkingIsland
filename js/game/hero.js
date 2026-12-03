@@ -52,6 +52,7 @@ function aimDir() {
 }
 const busy = () => P.dead || P.lock > 0 || P.dashT > 0;
 const hitAll = (shape, pos, d, mult, opts) => {
+  W.breakables?.hit(shape, pos, d);                         // умение задевает бочки и ящики (js/breakables.js)
   for (const e of G.enemies) if (e.actor && e.state !== 'dead' && inShape(shape, pos, d, e.pos, e.tpl.radius)) damageEnemy(e, mult, opts);
 };
 
@@ -197,6 +198,7 @@ function updatePlayer(dt) {
         { const dx = t.pos.x - P.pos.x, dz = t.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; aim.set(dx / d, 0, dz / d);
           if (cls.ranged) vfx.streak(P.pos, aim, d, 0.35, cls.ranged, 0.22); else vfx.slash(P.pos, aim, s.range + 1, 1.5, 0xfff0d0, 0.16); }      // след обычного удара
         damageEnemy(t, 1);
+        if (!cls.ranged) W.breakables?.hit({ shape: 'cone', range: s.range + 1, angle: 1.5 }, P.pos, aim);      // обычный удар ломает предметы рядом
       }
     }
   }
@@ -226,7 +228,7 @@ function updatePlayer(dt) {
       }
     } else if (it) {
       if (dist2(P.pos, it) > it.reach) moving = stepPlayer(it, dt);
-      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else if (it.kind === 'tport') W.portalUse(it.portal); else if (it.kind === 'castle_npc') W.castle.openWindow(true); else if (it.kind === 'castle_exit') W.castle.leave(); else if (it.kind === 'castle_banner') W.castle.begin(); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
+      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else if (it.kind === 'tport') W.portalUse(it.portal); else if (it.kind === 'castle_npc') W.castle.openWindow(true); else if (it.kind === 'castle_exit') W.castle.leave(); else if (it.kind === 'castle_banner') W.castle.begin(); else if (it.kind === 'stable') W.mount?.atStable(); else if (it.kind === 'breakable') W.breakables?.smash(it); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
     } else if (P.hasMove) {
       if (dist2(P.pos, P.move) < 0.25) P.hasMove = false;
       else moving = stepPlayer(P.move, dt);

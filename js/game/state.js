@@ -1,6 +1,7 @@
 // Состояние игры и героя, пересчёт показателей, сохранение
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
+import { forgeCrit, forgeGlow } from '../forge.js';
 import { applySetBonuses } from '../sets.js';
 import * as THREE from 'three';
 import { CONFIG, CLASSES, SKILLS, ITEMS, CAMP, SPAWN, EQUIP_SLOTS, QUALITY } from '../data.js';
@@ -43,6 +44,18 @@ const P = {
 }; W.P = P;
 P.pos = P.actor.root.position;
 scene.add(P.actor.root);
+// Герой заметен среди жителей: под ногами золотое кольцо с лучами, оно медленно вращается (js/game/loop.js не нужен: вращение в onBeforeRender)
+{
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const mark = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.04, 48), ringMat), halo = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.92, 48), ringMat.clone());
+  halo.material.opacity = 0.16;
+  mark.add(ring, halo);
+  for (let i = 0; i < 4; i++) { const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.34), ringMat); tick.position.set(Math.cos(i * Math.PI / 2) * 1.2, Math.sin(i * Math.PI / 2) * 1.2, 0); tick.rotation.z = i * Math.PI / 2 + Math.PI / 2; mark.add(tick); }
+  mark.rotation.x = -Math.PI / 2; mark.position.y = 0.07; mark.renderOrder = 7;
+  ring.onBeforeRender = () => { mark.rotation.z = performance.now() * 0.0006; ringMat.opacity = 0.7 + Math.sin(performance.now() * 0.003) * 0.15; };
+  P.actor.root.add(mark); P.heroMark = mark;
+}
 
 function recalc() {
   const b = cls.base, pl = cls.perLevel, L = P.level - 1, s = P.stats, has = (id) => P.skills.includes(id);
@@ -54,7 +67,7 @@ function recalc() {
   s.def = b.def + pl.def * L + eq.def;
   s.maxHp = (b.hp + pl.hp * L + eq.hp) * (has('toughness') ? 1 + SKILLS.toughness.hp : 1);
   s.maxMp = b.mp + pl.mp * L + eq.mp;
-  s.speed = CONFIG.heroSpeed; s.crit = b.crit + eq.crit + (has('bloodlust') ? SKILLS.bloodlust.crit : 0); s.range = b.range;
+  s.speed = CONFIG.heroSpeed; s.crit = b.crit + eq.crit + forgeCrit(P.equip.weapon) + (has('bloodlust') ? SKILLS.bloodlust.crit : 0); s.range = b.range;
   s.attackInterval = b.attackInterval * (buff ? 1 - buff.haste : 1); s.hitDelay = b.hitDelay;
   P.hp = Math.min(P.hp, s.maxHp); P.mp = Math.min(P.mp, s.maxMp);
   syncWeapon();
@@ -65,15 +78,16 @@ let weaponShown;
 W.pv = null;       // pv: сцена окна персонажа, появляется позже
 function syncWeapon() {
   const it = P.equip.weapon, b = it && ITEMS[it.base], off = P.equip.offhand && ITEMS[P.equip.offhand.base]?.model;
-  const key = (it ? `${it.base}` : '') + '|' + (off || '');
+  const glow = forgeGlow(it);                                // заточенное оружие светится цветом своей стихии
+  const key = (it ? `${it.base}` : '') + '|' + (off || '') + '|' + (glow ? glow.color + ':' + glow.power : '');
   if (key === weaponShown && !W.pv?.fresh) return;
   weaponShown = key; if (W.pv) W.pv.fresh = false;
-  const spec = it ? { model: b.model ?? null, scale: b.modelScale, hands: b.hands ?? 'both', off } : off ? { model: null, off } : null;
+  const spec = it ? { model: b.model ?? null, scale: b.modelScale, hands: b.hands ?? 'both', off, glow } : off ? { model: null, off } : null;
   P.actor.setWeapon(spec);
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };

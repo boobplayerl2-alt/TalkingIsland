@@ -18,7 +18,15 @@ import { initPortals } from './game/portals.js';
 import { initInput } from './game/input.js';
 import { initLoop } from './game/loop.js';
 import { initCastle } from './castle.js';                 // испытание «Защита замка» и окно «Подземелья»
-import { initLook } from './look.js';                     // внешний вид: оттенок кадра, дождь, подсветка, экран загрузки
+import { initDaily } from './daily.js';                   // награды за вход и задания дня
+import { initLook } from './look.js';
+import { initJuice } from './juice.js';
+import { initMount } from './mount.js';                   // лошадь: конюшня в городе, клавиша H
+import { initFeel } from './feel.js';                     // трава под ногами, следы, след оружия, элита, появление босса
+import { initBreakables } from './breakables.js';         // бочки и ящики, которые можно разбить
+import { initGearLook } from './gearlook.js';             // надетые шлем и плащ видны на герое
+import { initReflect } from './reflect.js';               // отражения в воде
+import { initPerf } from './perf.js';                     // панель производительности (F3) и самоподстройка графики                   // отклик ударов, гибель врагов, обводка, силуэт героя, тени облаков                     // внешний вид: оттенок кадра, дождь, подсветка, экран загрузки
 import { initWorldNet } from './net-world.js';            // общий мир: чужие герои и чат (только через игровой сервер)
 import { initSaveFile } from './savefile.js';
 import { initAchievements } from './achievements.js';
@@ -45,9 +53,18 @@ await initHero(W);
 await initFolk(W);
 initPortals(W);
 await initInput(W);
+initPerf(W);
 await initLoop(W);
 try { initCastle(W); } catch (err) { console.warn('Испытание «Защита замка» не запустилось:', err); }
+try { initDaily(W); } catch (err) { console.warn('Ежедневные задания не запустились:', err); }
 if (W.daily) initAchievements(W);
 initLook(W);
+initJuice(W);
+initMount(W);
+initFeel(W);
+try { initBreakables(W); } catch (err) { console.warn('Ломающиеся предметы не подключились:', err); }
+try { initGearLook(W); } catch (err) { console.warn('Вид снаряжения не подключился:', err); }
+try { initReflect(W); } catch (err) { console.warn('Отражения в воде не подключились:', err); }
 initWorldNet(W);
 initSaveFile(W);
+if (window.__game) window.__game.W = W;                   // общий объект движка для проверок (tools/check-all.mjs) и консоли

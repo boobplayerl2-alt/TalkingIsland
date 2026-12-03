@@ -128,6 +128,7 @@ function updateGather(dt) {
   const nd = g.o.node, c = CRAFTS[nd.type], cr = P.crafts[nd.type], n = 1 + (Math.random() < cr.lv * 0.05 ? 1 : 0);
   P.gather = null; nd.ready = false; nd.t = NODE_RESPAWN; nd.mesh.visible = false;
   addMat(c.mat, n);
+  W.daily?.track('gather', n);
   floatAt(P.pos, 3, `+${n} ${MATS[c.mat].name}`, 'gold');
   if (cr.lv < CRAFT_MAX) { cr.xp += 10; if (cr.xp >= craftNeed(cr.lv)) { cr.xp -= craftNeed(cr.lv); cr.lv++; ui.banner(`${c.name}: уровень ${cr.lv}`); sfx.play('level'); } }
   ui.log(`${c.name}: ${MATS[c.mat].name} ×${n}`);

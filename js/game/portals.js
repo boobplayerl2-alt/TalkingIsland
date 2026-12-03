@@ -86,6 +86,7 @@ export function initPortals(W) {
   // ----- переход: экран загрузки закрывает кадр, герой переносится, экран уходит, когда место отрисовано -----
   function arrive(dest) {
     busy = true;
+    W.daily?.track('portal', 1);
     const box = document.getElementById('loading'), title = box?.querySelector('h2'), was = title?.textContent;
     if (title) title.textContent = dest.name;
     box?.classList.remove('hidden');

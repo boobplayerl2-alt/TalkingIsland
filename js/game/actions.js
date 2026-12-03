@@ -1,6 +1,7 @@
 // Действия, доступные интерфейсу: вещи, умения, торговля, задания, телепорт, качество графики
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
+import { FORGE, forgeChance, nextRank, reforgeCost, marksOf } from '../forge.js';
 import * as THREE from 'three';
 import { groundH } from '../terrain.js';
 import { CONFIG, CLASSES, SKILLS, ITEMS, SHOP, MATS, QUESTS } from '../data.js';
@@ -82,13 +83,14 @@ const preview = {
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.position.set(0, 1.5, 7.2); this.cam.lookAt(0, 1.22, 0); this.cam.updateProjectionMatrix();
     this.actor.root.rotation.y = 0.3 + Math.sin(this.t * 0.6) * 0.35;
+    this.actor.root.position.y = -groundH(0, 0);              // шейдер рельефа поднимает модель на высоту земли в точке (0, 0) — там площадь города; опускаем обратно
     this.actor.update(dt);
     this.r.render(this.scene, this.cam);
   },
 }; W.preview = preview;
 W.pv = preview;
 const actions = {
-  enterDungeon() { W.dungeon.enter(); },
+  enterDungeon(tier) { if (tier === undefined && W.castle) W.castle.openWindow('dng'); else W.dungeon.enter(tier); },      // без ступени: окно «Подземелья» с выбором сложности
   // Телепорт из интерфейса: на площадь города или в стартовый лагерь (к костру)
   teleport(id) {
     if (W.startTeleport) return W.startTeleport(id);        // подготовка три секунды и переход через экран загрузки: js/game/portals.js
@@ -173,9 +175,29 @@ const actions = {
     const c = actions.upgradeCost(it);
     if (!c || P.coins < c.coins || (P.mats.shard || 0) < c.shards) return;
     P.coins -= c.coins; addMat('shard', -c.shards);
-    it.up = (it.up || 0) + 1;
-    ui.log(`<span class="good">Кузнец улучшил оружие:</span> ${it.name} +${it.up}`);
-    sfx.play('forge'); recalc(); save(); ui.refresh();
+    const up = it.up || 0, before = marksOf(it).length;
+    W.daily?.track('forge', 1);
+    if (Math.random() < forgeChance(it)) {
+      it.up = up + 1;
+      const mark = marksOf(it).length > before ? marksOf(it).pop() : null;
+      ui.log(`<span class="good">Заточка удалась:</span> ${it.name} +${it.up}${mark ? `. Открыто свойство «${mark.name}»: ${mark.text}.` : ''}`);
+      if (mark) ui.banner(`${it.name} +${it.up} · ${mark.name}`);
+      vfx.pillar(P.pos, 0.9, 6, mark ? 0xffe08a : 0xffffff, 0.6); sfx.play('forge');
+    } else if (up > FORGE.safe) {
+      it.up = up - 1;
+      ui.log(`<span class="bad">Заточка сорвалась:</span> ${it.name} откатилось до +${it.up}. Плата потрачена.`); sfx.play('click');
+    } else { ui.log(`<span class="bad">Заточка не удалась:</span> ${it.name} осталось +${up}. Плата потрачена.`); sfx.play('click'); }
+    recalc(); save(); ui.refresh();
+  },
+  // Перековка: оружие становится следующим по рангу, качество сохраняется, заточка теряет пару уровней
+  reforge(it) {
+    const c = reforgeCost(it), next = nextRank(it);
+    if (!c || P.level < c.level || P.coins < c.coins || (P.mats.shard || 0) < c.shards) return;
+    P.coins -= c.coins; addMat('shard', -c.shards);
+    const fresh = makeItem(next, it.q), old = it.name;
+    Object.assign(it, { base: fresh.base, name: fresh.name, level: fresh.level, atk: fresh.atk, def: fresh.def, hp: fresh.hp, mp: fresh.mp, crit: fresh.crit, up: Math.max(0, (it.up || 0) - FORGE.reforge.keep) });
+    ui.log(`<span class="good">Перековка:</span> ${old} → ${it.name}${it.up ? ` +${it.up}` : ''}.`); ui.banner(`Перековано: ${it.name}`);
+    vfx.pillar(P.pos, 1.1, 7, 0xffb060, 0.7); sfx.play('forge'); recalc(); save(); ui.refresh();
   },
   learn(id) {
     const l = SKILLS[id].learn;

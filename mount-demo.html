@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Говорящий Остров — пробег верхом</title>
+<link rel="icon" type="image/png" href="art/icons/favicon.png">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #101914; color: #f3ead5; font: 16px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100dvh; }
+  header, nav, #status { position: absolute; background: #172019ef; border: 1px solid #bc9c60; }
+  header { top: 20px; left: 20px; padding: 10px 16px; }
+  h1 { margin: 0; font: 25px Georgia, serif; }
+  nav { bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; padding: 5px; gap: 5px; }
+  button { padding: .6em .8em; background: #303e2b; color: inherit; border: 1px solid #9a814f; font: inherit; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid #fff0c1; outline-offset: 2px; }
+  #status { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 1em; }
+  @media (max-width: 430px) { nav { bottom: 10px; font-size: 13px; } header { top: 10px; left: 10px; } }
+</style>
+</head>
+<body>
+<canvas aria-label="Рыцарь скачет верхом по дороге Говорящего Острова"></canvas>
+<header><h1>Пробег верхом</h1></header>
+<nav aria-label="Управление просмотром">
+  <button id="pause" type="button">Пауза</button>
+  <button id="angle" type="button" aria-pressed="false">Ракурс игры</button>
+  <button id="slow" type="button" aria-pressed="false">×0,5</button>
+  <button id="replay" type="button">Сначала</button>
+</nav>
+<p id="status" role="status">Загрузка сцены…</p>
+<script type="module" src="./js/mount-demo.js"></script>
+</body>
+</html>

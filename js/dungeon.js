@@ -7,7 +7,8 @@
 // ============================================================================
 import * as THREE from 'three';
 import { FILES, loadProp } from './assets.js';
-import { SKILLS, BOSSES } from './data.js';
+import { SKILLS, BOSSES, CONFIG, QUALITY, rollGear } from './data.js';
+import { TIERS, tierById, tierOpen, markWon, applyTier, fmtTime } from './trials.js';
 
 export const DNG = {
   ox: 4000, oz: 0, cell: 6, need: 100,
@@ -34,16 +35,23 @@ const center = (name) => { const [x0, z0, w, h] = DNG.rects[name]; return { x: D
 export const DNG_SPAWN = (() => { const c = center('start'); return { x: c.x, z: c.z + 6 }; })();
 
 export function createDungeon(ctx) {
-  const { scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, sun, hemiLight, renderer } = ctx;
-  const st = { built: false, kills: 0, gateOpen: false, boss: null, enraged: false, gateObst: [], gateMeshes: [], back: null, mobs: [], portalReady: false };
+  const { scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, sun, hemiLight, renderer, W } = ctx;
+  const st = { built: false, kills: 0, gateOpen: false, boss: null, enraged: false, gateObst: [], gateMeshes: [], back: null, mobs: [], portalReady: false, tier: 'normal', t0: 0 };
   let rngS = 7;
   const rng = () => { rngS = (rngS * 16807) % 2147483647; return rngS / 2147483647; };
   const heroLight = new THREE.PointLight(0xffc890, 0, 46, 1.4);
   scene.add(heroLight);
   const hud = document.createElement('div');
-  hud.style.cssText = 'position:fixed;left:50%;top:13%;transform:translateX(-50%);padding:.35em 1.1em;background:rgba(14,14,20,.78);border:1px solid rgba(214,190,140,.45);border-radius:.3em;color:#f0e6cc;font:600 1.05em "Sofia Sans Semi Condensed",sans-serif;letter-spacing:.03em;pointer-events:none;display:none;z-index:6';
-  document.body.appendChild(hud);
-  const showHud = () => { hud.textContent = st.boss ? (st.boss.hp > 0 ? 'Костяные чертоги · зал Повелителя костей' : 'Костяные чертоги · пройдено') : `Костяные чертоги · повержено ${Math.min(st.kills, DNG.need)} из ${DNG.need}`; };
+  hud.className = 'skin-panel dng-hud';
+  hud.style.display = 'none';
+  (document.getElementById('hud') ?? document.body).appendChild(hud);
+  const showHud = () => {
+    const T = tierById(st.tier), done = Math.min(st.kills, DNG.need);
+    const line = st.boss ? (st.boss.hp > 0 ? 'Зал Повелителя костей' : 'Чертоги пройдены') : `Повержено ${done} из ${DNG.need}`;
+    hud.style.setProperty('--tc', T.color);
+    hud.innerHTML = `<span class="sh-tier">${T.short}</span><div><b>Костяные чертоги</b><span>${line}</span><i class="sh-bar"><i style="width:${st.boss ? (st.boss.hp > 0 ? 100 * st.boss.hp / st.boss.st.hp : 0) : 100 * done / DNG.need}%"></i></i></div>`;
+    hud.classList.toggle('boss', !!st.boss && st.boss.hp > 0);
+  };
 
   // Внутри ли точка: клетка пола, а пока ворота закрыты, коридор к боссу и его зал недоступны
   const inside = (x, z) => { const r = roomAt(x, z); return !!r && (st.gateOpen || (r !== 'boss' && r !== 'c5')); };
@@ -112,13 +120,13 @@ export function createDungeon(ctx) {
   }
   function populate() {
     rngS = 11 + Math.floor(Math.random() * 1000);
-    const L = Math.max(2, Math.min(10, P.level));
+    const T = tierById(st.tier), L = Math.max(2, Math.min(10, P.level)) + T.lvl;
     for (const [room, type, count] of DNG.mobs) {
       const [x0, z0, w, h] = DNG.rects[room];
       for (let i = 0; i < count; i++) {
         const x = DNG.ox + (x0 + 0.7 + rng() * (w - 1.4)) * DNG.cell, z = DNG.oz + (z0 + 0.7 + rng() * (h - 1.4)) * DNG.cell;
         const e = makeEnemy(type, L, x, z, 'dng', { dng: true, last: new THREE.Vector3(x, 0, z) });
-        e.spawn = { x, z };
+        e.spawn = { x, z }; applyTier(e, T);
       }
     }
   }
@@ -127,18 +135,20 @@ export function createDungeon(ctx) {
     for (const o of st.gateObst) world.obst.remove(o);
     st.gateGone = true;
     for (const m of st.gate) m.visible = false;
-    const c = center('boss'), L = Math.max(2, Math.min(10, P.level));
+    const T = tierById(st.tier), c = center('boss'), L = Math.max(2, Math.min(10, P.level)) + T.lvl;
     const e = makeEnemy('bonelord', L, c.x, c.z - 8, 'dng', { boss: true, dng: true, last: new THREE.Vector3(c.x, 0, c.z - 8) });
     e.st = { ...e.st, hp: 900 + 520 * L, atk: 9 + 3.4 * L, def: 2 + L }; e.hp = e.st.hp;         // сила босса подстраивается под уровень героя
     e.tpl = { ...BOSSES.bonelord };
+    applyTier(e, T);
     st.boss = e;
     ui.banner('Ворота открыты: Повелитель костей ждёт'); sfx.play('bell'); vfx.kick(0.6);
     const g = center('c5'); vfx.pillar(new THREE.Vector3(g.x, 0, g.z + 12), 3, 16, 0xa8e0ff, 1.2);
   }
 
   // ----- вход и выход -----
-  async function enter() {
+  async function enter(tier) {
     if (G.dng) return;
+    st.tier = tier && tierOpen(P, 'dng', tier) ? tier : 'normal';
     if (!FILES.m_dungeon) { ui.log('Подземелье доступно только в игре, запущенной с компьютера: на этой странице нет его моделей.'); return; }
     ui.closeAll();
     if (!st.built) { ui.banner('Спуск в Костяные чертоги…'); try { await build(); } catch (err) { console.warn('Подземелье не собралось:', err); ui.log('Подземелье не загрузилось.'); return; } }
@@ -155,8 +165,8 @@ export function createDungeon(ctx) {
     clearMobs(); populate();
     G.dng = true;
     P.pos.set(DNG_SPAWN.x, 0, DNG_SPAWN.z); P.hasMove = false; P.target = null;
-    hud.style.display = 'block'; showHud();
-    ui.refresh(); ui.banner('Костяные чертоги · все умения открыты');
+    hud.style.display = 'flex'; st.t0 = performance.now(); showHud();
+    ui.refresh(); ui.banner(`Костяные чертоги · ${tierById(st.tier).name}`);
     ui.log('Все умения класса выданы на время спуска. Повергните сто скелетов, чтобы открыть зал босса. Выход: лестница за спиной.');
   }
   function exit(silent) {
@@ -179,6 +189,7 @@ export function createDungeon(ctx) {
     for (const e of G.enemies) { if (!e.dng || e.state === 'dead' || e.leap) continue; if (inside(e.pos.x, e.pos.z)) e.last.copy(e.pos); else e.pos.copy(e.last); }
     heroLight.position.set(P.pos.x, 5.5, P.pos.z + 1.5); heroLight.intensity = 60;
     const b = st.boss;
+    if (b && b.state !== 'dead' && (st.hudT = (st.hudT || 0) + 1) % 10 === 0) showHud();      // полоска здоровья босса
     if (b && b.state !== 'dead' && !st.enraged && b.hp < b.st.hp * 0.5) {
       st.enraged = true;
       b.tpl = { ...b.tpl, gap: 0.9, speed: b.tpl.speed * 1.25, cycle: ['bone_call', 'grave_circles', 'bone_leap', 'bone_sweep', 'bone_quake', 'rest_short', 'grave_circles', 'bone_leap', 'rest_long'] };
@@ -189,10 +200,26 @@ export function createDungeon(ctx) {
     scene.background.set(0x06060a); scene.fog.color.set(0x06060a); scene.fog.near = 45; scene.fog.far = 130;
   }
   function onKill(e) {
-    if (e.boss) { showHud(); ui.banner('Костяные чертоги пройдены'); ui.log('Повелитель костей повержен. Лестница у входа выведет в город; при новом спуске чертоги заселятся заново.'); return; }
+    if (e.boss) { showHud(); win(); return; }
     st.kills++; showHud();
+    W?.daily?.track('skel', 1);
     if (st.kills === DNG.need && !st.gateOpen) openGate();
     else if (st.kills % 25 === 0 && st.kills < DNG.need) ui.banner(`Повержено ${st.kills} из ${DNG.need}`);
+  }
+  // Победа над Повелителем костей: на высокой сложности награда и гарантированная вещь, следующая ступень открывается
+  function win() {
+    const T = tierById(st.tier), i = TIERS.indexOf(T), time = fmtTime((performance.now() - st.t0) / 1000);
+    ui.banner(`Костяные чертоги пройдены · ${T.name}`);
+    W?.daily?.track('dng_boss', 1);
+    const parts = [];
+    if (T.prize >= 0) {
+      const coins = Math.round(300 * T.reward); P.coins += coins; parts.push(`${coins} монет`);
+      const g = rollGear(Math.min(P.level + 1, 10), P.clsId);
+      if (g) { const it = W.makeItem(g.id, Math.max(T.prize, g.q)); if (P.bag.length < CONFIG.bagSize) { P.bag.push(it); parts.push(`<span style="color:${QUALITY[it.q][1]}">${it.name}</span>`); } else { P.coins += 150 * (it.q + 1); parts.push(`${it.name} (сумка полна, продано)`); } }
+    }
+    const first = markWon(P, 'dng', T.id);
+    ui.log(`<b>Повелитель костей повержен</b> за ${time}.${parts.length ? ` Награда сложности: ${parts.join(', ')}.` : ''}${first && TIERS[i + 1] ? ` Открыта сложность «${TIERS[i + 1].name}».` : ''} Лестница у входа выведет в город.`);
+    save(); ui.refresh();
   }
   // Куда вести стрелки-подсказки: к ближайшему живому скелету или к боссу
   function target() { let best = null, bd = 1e9; for (const e of G.enemies) { if (!e.dng || e.state === 'dead') continue; const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e.pos; } } return best; }

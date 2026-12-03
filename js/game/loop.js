@@ -253,11 +253,17 @@ function step(dt) {
 }
 
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = Math.min(clock.getDelta(), 0.05);
+  let dt = raw;
+  if (W.stopT > 0) { W.stopT -= raw; dt *= 0.07; }            // задержка кадра на сильном ударе (js/juice.js): мир почти замирает
+  else if (W.slowT > 0) { W.slowT -= raw; dt *= W.slowK; }    // замедление при появлении босса (js/feel.js)
+  const pf = W.perf, t0 = performance.now();
   step(dt);
+  pf?.add('мир и бой', performance.now() - t0);
   for (let i = 1; i < (G.fast || 1); i++) step(0.05);       // ускоренная прокрутка для проверочных прогонов
+  W.mountUpdate?.(dt);                                       // лошадь: поза всадника поверх анимации, скорость, спешивание (js/mount.js)
   const sh = vfx.shake;
-  focus.lerp(P.pos, 1 - Math.exp(-dt * 9 * (G.fast || 1)));
+  focus.lerp(W.camFocus ?? P.pos, 1 - Math.exp(-raw * (W.camFocus ? 3.2 : 9) * (G.fast || 1)));      // камера: за героем или на боссе при его появлении
   heroU.value.set(P.pos.x, groundH(P.pos.x, P.pos.z), P.pos.z); windU.value = G.time;
   const fh = groundH(focus.x, focus.z);                      // камера и солнце поднимаются вместе с землёй под героем
   camera.position.set(focus.x + rand(-sh, sh), fh + 27 * W.zoom + rand(-sh, sh), focus.z + 20 * W.zoom + rand(-sh, sh));
@@ -274,13 +280,19 @@ function tick() {
   saveT += dt;
   if (saveT > 10) { saveT = 0; save(); }
 
+  const t1 = performance.now();
+  try { if (!W.reflectOff) W.reflectUpdate?.(); } catch (err) { console.warn('Отражения отключены:', err); W.reflectUpdate = null; }      // отражения в воде (js/reflect.js)
+  pf?.add('отражения', performance.now() - t1);
+  if (W.aoPass) W.aoPass.enabled = W.quality > 1 && !G.dng && !W.aoOff;         // тени в углах только на высоком качестве (js/post.js)
+  const t2 = performance.now();
   if (W.composer && W.quality > 0) W.composer.render(); else renderer.render(scene, camera);
+  pf?.add('отрисовка', performance.now() - t2); pf?.frameEnd();
   requestAnimationFrame(tick);
 }
 
 if (!loaded) ui.log('Вы в лагере дозора на юге Говорящего Острова. Поговорите с дозорным у костра.');
 else ui.log(`С возвращением. Уровень ${P.level}, монет: ${P.coins}.`);
-const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, sun, hemiLight, renderer }); W.dungeon = dungeon;
+const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, sun, hemiLight, renderer, W }); W.dungeon = dungeon;
 window.__game = { dungeon, P, G, actions, world, npcs, save, data: { TRAIL, CAMP, SPAWN, LAIRS, city }, startMove, makeEnemy, activate, recalc, makeItem, damagePlayer, damageEnemy, spawnProjectile, ui,
   walk(points) { P.path = points.map(([x, z]) => ({ x, z })); P.attackTarget = null; P.interact = null; } };
 applyQuality(W.quality);

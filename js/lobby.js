@@ -31,6 +31,7 @@ const LOOK = {
   archer: { role: 'Дальний бой', color: '#7fb45a', flourish: 'attack' },
   mage: { role: 'Заклинания', color: '#5b9be0', flourish: 'smash' },
   paladin: { role: 'Защита и лечение', color: '#e0b64f', flourish: 'smash' },
+  druid: { role: 'Корни и шипы', color: '#7fc06a', flourish: 'smash' },
 };
 // Библиотека зала лежит только в папке models/ (на странице claude.ai её нет). Адрес считается здесь, а не в таблице
 // js/assets.js: зал не должен терять реквизит, если ту таблицу перезапишут без строки d_hall.

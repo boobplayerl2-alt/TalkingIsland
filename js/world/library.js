@@ -27,6 +27,7 @@ export function buildLibrary(W) {
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     const tm = dress(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), true, false);
+    tm.defines.TRAMPLE = 1;                                       // трава приминается под ногами (js/terrain.js, js/feel.js)
     const TINT = [[0.52, 0.72, 0.3], [0.74, 0.74, 0.4], [0.42, 0.6, 0.3], [0.34, 0.5, 0.3]];      // трава луга, сухая, лесная, моховая
     const chunks = new Map(), gw = new Float32Array(8), nv = new THREE.Vector3(), tc = new THREE.Color();
     for (let i = 0; i < 130000; i++) {

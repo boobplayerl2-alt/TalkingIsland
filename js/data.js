@@ -15,7 +15,7 @@ export const CONFIG = {
   gearDrop: 0.08,            // шанс, что с обычного монстра упадёт вещь
   potion: { hp: { heal: 0.45, cd: 6 }, mp: { heal: 0.6, cd: 6 } },
   dash: { distance: 7, time: 0.18, cd: 4 },
-  upgrade: { max: 5, bonus: 0.12, coins: [40, 90, 180, 320, 520], shards: [2, 4, 7, 11, 16] },
+  upgrade: { max: 10, bonus: 0.1, coins: [40, 90, 180, 320, 520, 800, 1150, 1600, 2200, 3000], shards: [2, 4, 7, 11, 16, 22, 29, 37, 46, 60] },      // заточка оружия; шансы, свойства и перековка: js/forge.js
   rest: { rate: 0.09, radius: 6 },                 // доля здоровья в секунду у костра
   lowLevelXp: 0.3,                                 // опыт за врагов на 4+ уровня ниже героя
   start: { coins: 60, hpPotions: 2, mpPotions: 1 },
@@ -202,6 +202,14 @@ export const CLASSES = {
     slots: ['shieldbash', 'onslaught', 'consecrate', 'lighthammer', 'blessing'],
     startSkills: ['shieldbash'],
   },
+  druid: {
+    id: 'druid', name: 'Друид', model: 'hero_druid', weapon: 'staff', startWeapon: 'totem_1', ranged: 0x8fe07a,
+    desc: 'Повелевает шипами и корнями. Сковывает врагов на месте, бьёт по области вокруг себя и лечится силой рощи.',
+    base: { hp: 260, mp: 200, atk: 20, def: 6, crit: 0.1, range: 11, attackInterval: 0.9, hitDelay: 0.28 },
+    perLevel: { hp: 34, mp: 18, atk: 3.3, def: 1.0 },
+    slots: ['thornbolt', 'rootgrasp', 'wildleap', 'thornstorm', 'grovepower'],
+    startSkills: ['thornbolt'],
+  },
 };
 
 // type: cone | charge | spin | ground | buff | passive. learn — условия у наставника.
@@ -228,6 +236,16 @@ export const SKILLS = {
   focus: { cls: 'archer', fx: 'wind', name: 'Глаз ястреба', icon: 'rage', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.3, haste: 0.4, color: 0xffe9a8,
     desc: 'На 12 секунд: +30% к урону и намного более частые выстрелы. Награда за испытание профессии.', learn: { trial: true } },
   // Маг
+  thornbolt: { cls: 'druid', fx: 'wind', name: 'Залп шипов', icon: 'volley', type: 'ground', cd: 2.6, mp: 9, mult: 1.7, radius: 3.0, castRange: 14, delay: 0.25, color: 0x8fe07a,
+    desc: 'Шипы вырастают в точке под курсором.' },
+  rootgrasp: { cls: 'druid', fx: 'wind', name: 'Хватка корней', icon: 'cleave', type: 'cone', cd: 9, mp: 18, mult: 1.3, range: 9, angle: 1.7, stun: 1.8, color: 0x6fbf5a,
+    desc: 'Корни сковывают врагов перед героем почти на две секунды.', learn: { level: 2, sp: 30 } },
+  wildleap: { cls: 'druid', fx: 'wind', name: 'Звериный прыжок', icon: 'dash', type: 'charge', cd: 7, mp: 14, mult: 0.9, length: 11, width: 2.4, color: 0xb8e07a,
+    desc: 'Прыжок к курсору сквозь врагов. В прыжке герой неуязвим.', learn: { level: 4, sp: 120 } },
+  thornstorm: { cls: 'druid', fx: 'wind', name: 'Буря шипов', icon: 'whirlwind', type: 'spin', cd: 12, mp: 30, mult: 0.85, radius: 6, hits: 6, interval: 0.25, color: 0x8fe07a,
+    desc: 'Шесть ударов шипами по всем врагам вокруг. Во время бури можно двигаться.', learn: { level: 7, sp: 350 } },
+  grovepower: { cls: 'druid', fx: 'holy', name: 'Сила рощи', icon: 'toughness', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.3, haste: 0.15, heal: 0.4, color: 0xa8f08a,
+    desc: 'Лечит на 40% здоровья и на 12 секунд даёт +30% к урону. Награда за испытание профессии.', learn: { trial: true } },
   fireball: { cls: 'mage', fx: 'fire', name: 'Огненный шар', icon: 'rage', type: 'ground', cd: 2.8, mp: 10, mult: 1.9, radius: 3.4, castRange: 15, delay: 0.3, color: 0xff7a2a,
     desc: 'Взрыв в точке под курсором.' },
   frostwave: { cls: 'mage', fx: 'frost', name: 'Ледяная волна', icon: 'cleave', type: 'cone', cd: 8, mp: 18, mult: 1.7, range: 9, angle: 1.5, stun: 1.2, color: 0x9fd8ff,
@@ -395,8 +413,8 @@ export const QUALITY = [['Обычная', '#a9a69c', 1], ['Необычная',
 const TIER_LV = [1, 3, 5, 7, 9], TIER_ATK = [10, 18, 28, 40, 54], TIER_PRICE = [120, 260, 620, 1300, 2400];
 const OWNERS = ['дозорного', 'следопыта', 'стражника', 'рыцаря', 'воеводы'], WEARERS = ['новичка', 'охотника', 'ветерана', 'мастера', 'героя'];
 const ARMOR_KINDS = { helmet: ['Шлем', 0.6], shoulders: ['Наплечники', 0.5], armor: ['Нагрудник', 1], gloves: ['Перчатки', 0.4], belt: ['Пояс', 0.3], legs: ['Поножи', 0.7], boots: ['Сапоги', 0.45], cloak: ['Плащ', 0.35] };
-const WEAPON_KINDS = { bow: ['Лук', 'archer'], staff: ['Посох', 'mage'], mace: ['Булава', 'paladin'] };
-const OFFHANDS = { berserker: ['Наруч', { atk: 0.3, def: 0.3 }], archer: ['Колчан', { atk: 0.3, crit: 1 }], mage: ['Фолиант', { atk: 0.25, mp: 1.5 }], paladin: ['Щит', { def: 1.1, hp: 0.6 }] };
+const WEAPON_KINDS = { bow: ['Лук', 'archer'], staff: ['Посох', 'mage'], mace: ['Булава', 'paladin'], totem: ['Копьё-корень', 'druid'] };
+const OFFHANDS = { berserker: ['Наруч', { atk: 0.3, def: 0.3 }], archer: ['Колчан', { atk: 0.3, crit: 1 }], mage: ['Фолиант', { atk: 0.25, mp: 1.5 }], paladin: ['Щит', { def: 1.1, hp: 0.6 }], druid: ['Оберег', { atk: 0.2, hp: 0.5, mp: 1 }] };
 for (const it of Object.values(ITEMS)) if (it.slot === 'weapon') it.cls = 'berserker';
 TIER_LV.forEach((L, i) => {
   const def = 4 + L * 2.6, hp = 20 + L * 22, n = i + 1;
@@ -417,6 +435,7 @@ const WEAPON_MODELS = {
   bow: ['w_bow_wood', 'w_bow_hunt', 'w_bow', 'w_bow2', 'w_bow3'],
   staff: ['w_wand', 'w_staff', 'w_staff2', 'w_staff3', 'w_staff4'],
   mace: ['w_hammer', 'w_hammer3', 'w_hammer2', 'w_hammer4', 'w_hammer_paladin'],
+  totem: ['w_spear', 'w_spear', 'w_halberd', 'w_halberd', 'w_staff4'],
 };
 for (const [kind, list] of Object.entries(WEAPON_MODELS)) list.forEach((model, i) => Object.assign(ITEMS[`${kind}_${i + 1}`], { model, hands: kind === 'bow' ? 'left' : 'right' }));
 for (const [id, model] of Object.entries({ watch_axe: 'w_axe', lumber_axe: 'w_axe3', battle_axe: 'w_axe2', gremlin_axe: 'w_axe4', bardiche: 'w_halberd', knight_axe: 'w_axe2', lord_axe: 'w_axe4' })) if (ITEMS[id]) Object.assign(ITEMS[id], { model, hands: 'right' });

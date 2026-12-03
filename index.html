@@ -225,7 +225,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #create, #loading { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 1.1em; padding: 1.5em; background: radial-gradient(ellipse at 50% 30%, #26313a, #0c1014 75%); overflow-y: auto; }
 #create h2, #loading h2 { margin: 0; font: 2.6em/1 var(--display); letter-spacing: 0.06em; color: #efe6d0; text-align: center; }
 #create > p { margin: 0; color: var(--muted); text-align: center; }
-#create-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 16em)); gap: 0.8em; }
+#create-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 16em)); justify-content: center; gap: 0.8em; }
 .ccard { display: grid; align-content: start; gap: 0.45em; padding: 1em; text-align: left; background: rgba(17, 19, 23, 0.9); border: 1px solid var(--edge); cursor: pointer; }
 .ccard:hover { border-color: #e9dcc0; }
 .ccard.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 1.6em rgba(210, 180, 122, 0.35); background: rgba(40, 34, 20, 0.92); }
@@ -331,6 +331,9 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 <link rel="stylesheet" href="css/game-icons.css">
 <link rel="stylesheet" href="css/skin.css">
 <link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/trials.css">
+<link rel="stylesheet" href="css/juice.css">
+<link rel="stylesheet" href="css/lobby-skin.css">
 </head>
 <body>
 <main id="login" aria-labelledby="login-title">

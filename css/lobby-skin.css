@@ -1,0 +1,60 @@
+/* Экран входа и зал героев в облике «Застава», как интерфейс в игре (css/skin.css): морёное дерево, латунная рама
+   с заклёпками, утопленные поля, выпуклые латунные кнопки. Только перекраска поверх css/login.css и css/lobby.css.
+   css/lobby.css зал подключает сам и позже этого файла, поэтому правила здесь начинаются с html — так они сильнее. */
+html #login, html #lobby {
+  --wood-hi: #4a3626; --wood: #33251a; --wood-lo: #1e150e; --ink: #0a0604;
+  --brass-hi: #f6e2a4; --brass: #c9a45c; --brass-lo: #6f4f1f; --ivory: #f3e7cb;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  --planks: repeating-linear-gradient(91deg, transparent 0 0.5em, rgba(0, 0, 0, 0.1) 0.5em 0.56em, transparent 0.56em 1.3em, rgba(255, 220, 160, 0.035) 1.3em 1.36em);
+  --wood-fill: linear-gradient(172deg, var(--wood-hi), var(--wood) 42%, var(--wood-lo));
+  --brass-fill: linear-gradient(155deg, var(--brass-hi), var(--brass) 22%, var(--brass-lo) 48%, #e2c178 70%, #8a6427 88%, var(--brass-hi));
+  --rivets:
+    radial-gradient(circle at 0.62em 0.62em, #fff6d2 0 0.07em, #c59a48 0.08em 0.19em, #2c1d0c 0.2em 0.25em, transparent 0.26em),
+    radial-gradient(circle at calc(100% - 0.62em) 0.62em, #fff6d2 0 0.07em, #c59a48 0.08em 0.19em, #2c1d0c 0.2em 0.25em, transparent 0.26em),
+    radial-gradient(circle at 0.62em calc(100% - 0.62em), #fff6d2 0 0.07em, #c59a48 0.08em 0.19em, #2c1d0c 0.2em 0.25em, transparent 0.26em),
+    radial-gradient(circle at calc(100% - 0.62em) calc(100% - 0.62em), #fff6d2 0 0.07em, #c59a48 0.08em 0.19em, #2c1d0c 0.2em 0.25em, transparent 0.26em);
+  --sunk: inset 0 0.12em 0.45em rgba(0, 0, 0, 0.75), inset 0 0 0 1px var(--ink), 0 1px 0 rgba(255, 232, 178, 0.1);
+  --plate: var(--grain) padding-box, var(--planks) padding-box, var(--wood-fill) padding-box, var(--brass-fill) border-box;
+  --lift: 0 0 0 1px var(--ink), 0 1.2em 3em rgba(0, 0, 0, 0.65), 0 0.2em 0.5em rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--ink), inset 0 0.1em 0 1px rgba(255, 236, 180, 0.13), inset 0 0 2.2em rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- вход ---------- */
+html #login-form { position: relative; border: 0.32em solid transparent; border-radius: 0.7rem; background: var(--plate); box-shadow: var(--lift); }
+html #login-form::before { content: ''; position: absolute; inset: 0; border-radius: 0.4rem; background: var(--rivets); pointer-events: none; }
+html #login-form .login-brand { border-bottom: 1px solid var(--ink); box-shadow: 0 1px 0 rgba(255, 232, 178, 0.1); }
+html #login-form .login-brand-ornament span { border: 0.14em solid transparent; background: radial-gradient(circle, #4a3626, #1a120b 70%) padding-box, var(--brass-fill) border-box; box-shadow: 0 0 0 1px var(--ink), 0 0 0.8rem rgba(246, 226, 164, 0.25); }
+html #login-form .login-brand-ornament span::after { background: #3a2a1a; }
+html #login-form label { color: #f0dcae; text-shadow: 0 1px 0 #000; letter-spacing: 0.02em; }
+html #login-form input { background: linear-gradient(#0d0906, #1a120c); border: 0; border-radius: 0.35rem; color: var(--ivory); box-shadow: var(--sunk); caret-color: var(--brass-hi); }
+html #login-form input:focus { outline: none; box-shadow: var(--sunk), 0 0 0 0.14em var(--brass), 0 0 0.8em rgba(246, 226, 164, 0.3); }
+html #login-form button { border: 1px solid var(--ink); border-radius: 0.4rem; color: #2a1a08; font-weight: 700; text-shadow: 0 1px 0 rgba(255, 244, 210, 0.55);
+  background: linear-gradient(#fbe9b4, #d7ae5e 48%, #a37a35 52%, #c99a4a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -0.15em 0.2em rgba(0, 0, 0, 0.25), 0 0.2em 0.5em rgba(0, 0, 0, 0.55); }
+html #login-form button:hover { filter: brightness(1.1); }
+html #login-form button:active { transform: translateY(1px); box-shadow: inset 0 0.15em 0.3em rgba(0, 0, 0, 0.45); }
+html #login-error { color: #ffb3a5; text-shadow: 0 1px 0 #000; }
+
+/* ---------- зал героев ---------- */
+html #lobby .lob-panel { position: relative; border: 0.3em solid transparent; border-radius: 0.6em; background: var(--plate); box-shadow: var(--lift); }
+html #lobby .lob-panel::before { content: ''; position: absolute; inset: 0; border-radius: 0.3em; background: var(--rivets); pointer-events: none; }
+html #lobby .lob-panel h5 { color: #e7cf98; text-shadow: 0 1px 0 #000; }
+html #lobby .lob-card { border: 1px solid var(--ink); border-radius: 0.4em; background: linear-gradient(170deg, rgba(255, 220, 160, 0.06), rgba(0, 0, 0, 0.3)); box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.08), inset 0 0 0 1px rgba(201, 164, 92, 0.18); overflow: hidden; }
+html #lobby .lob-card::before { width: 0.3em; border-radius: 0.3em 0 0 0.3em; box-shadow: 0 0 0.6em var(--c, var(--brass)); }
+html #lobby .lob-card:hover { filter: brightness(1.12); }
+html #lobby .lob-card.on { background: linear-gradient(170deg, rgba(243, 220, 154, 0.24), rgba(163, 122, 53, 0.1)); box-shadow: inset 0 0 0 0.14em var(--brass), 0 0 1.1em rgba(246, 226, 164, 0.3), inset 0 0.1em 0.4em rgba(0, 0, 0, 0.35); }
+html #lobby .lob-card.on b { color: #fff0c4; text-shadow: 0 0 0.6em rgba(255, 220, 140, 0.45), 0 1px 0 #000; }
+html #lobby .lob-card.new { border: 1px dashed rgba(201, 164, 92, 0.6); background: rgba(0, 0, 0, 0.2); }
+html #lobby .lob-head h2 { color: #f6e2a4; text-shadow: 0 0.06em 0 #3a2408, 0 0 0.8em rgba(0, 0, 0, 0.9), 0 0 1.6em rgba(255, 200, 110, 0.25); }
+html #lobby .lob-stat i, html #lobby .lob-stat { border-radius: 0.3em; }
+html #lobby .btn { border: 1px solid var(--ink); border-radius: 0.4em; color: var(--ivory); text-shadow: 0 1px 0 #000;
+  background: linear-gradient(#5a412b, #33251a 60%, #24190f); box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.2), inset 0 0 0 1px rgba(201, 164, 92, 0.35), 0 0.2em 0.5em rgba(0, 0, 0, 0.55); }
+html #lobby .btn:hover:not(:disabled) { filter: brightness(1.18); color: #fff3d2; }
+html #lobby .btn.gold { color: #2a1a08; font-weight: 700; text-shadow: 0 1px 0 rgba(255, 244, 210, 0.55);
+  background: linear-gradient(#fbe9b4, #d7ae5e 48%, #a37a35 52%, #c99a4a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -0.15em 0.2em rgba(0, 0, 0, 0.25), 0 0.2em 0.6em rgba(0, 0, 0, 0.6), 0 0 1.2em rgba(246, 210, 130, 0.25); }
+html #lobby .btn.gold:hover:not(:disabled) { color: #000; filter: brightness(1.08); }
+html #lobby .btn:disabled { opacity: 0.5; filter: saturate(0.4); }
+html #lobby .btn:active:not(:disabled) { transform: translateY(1px); }
+html #lobby #lobby-name { border: 0; border-radius: 0.4em; background: linear-gradient(#0d0906, #1a120c); color: var(--ivory); box-shadow: var(--sunk); caret-color: var(--brass-hi); }
+html #lobby #lobby-name:focus { box-shadow: var(--sunk), 0 0 0 0.14em var(--brass), 0 0 0.8em rgba(246, 226, 164, 0.3); }
+html #lobby #lobby-name[aria-invalid] { box-shadow: var(--sunk), 0 0 0 0.14em #d8503a; }
+html #lobby .lob-tag b { text-shadow: 0 1px 0 #000, 0 0 0.6em #000, 0 0 1.2em #000; }
+html #lobby .lob-tag.on b { color: #fff0c4; }

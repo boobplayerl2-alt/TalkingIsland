@@ -2,7 +2,7 @@
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
-import { CONFIG, MATS } from '../data.js';
+import { CONFIG, MATS, QUALITY } from '../data.js';
 
 export async function initLoot(W) {
   const { rand, scene, sfx, G, P, addMat, ui, floatAt } = W;
@@ -12,7 +12,7 @@ export async function initLoot(W) {
 //  Добыча
 // ---------------------------------------------------------------------------
 function spawnDrop(kind, pos, payload) {
-  const color = kind === 'coins' ? 0xe8c25a : kind === 'potion' ? (payload === 'hp' ? 0xd0453a : 0x3a7aff) : kind === 'item' ? 0xff9d42 : 0x9ad0c0;
+  const color = kind === 'coins' ? 0xe8c25a : kind === 'potion' ? (payload === 'hp' ? 0xd0453a : 0x3a7aff) : kind === 'item' ? (payload?.q > 0 ? new THREE.Color(QUALITY[payload.q][1]).getHex() : 0xff9d42) : 0x9ad0c0;      // луч вещи цвета её качества
   const g = new THREE.Group();
   const geo = kind === 'coins' ? new THREE.CylinderGeometry(0.26, 0.26, 0.08, 10) : new THREE.OctahedronGeometry(kind === 'item' ? 0.4 : 0.28);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: kind === 'item' ? 2.6 : 1.4 }));
@@ -31,6 +31,7 @@ function spawnDrop(kind, pos, payload) {
 function pickUp(d) {
   if (d.kind === 'coins') {
     P.coins += d.payload;
+    W.daily?.track('coins', d.payload);
     floatAt(P.pos, 2.8, `+${d.payload} монет`, 'gold');
     ui.showLoot('coins', 'Монеты', d.payload);
     sfx.play('coin');
@@ -60,7 +61,7 @@ function pickUp(d) {
     P.bag.push(item);
     if (boss) { P.bossWeapons[boss] = true; W.save(); }
     ui.showLoot(d.payload.base, d.payload.name, 1, d.payload);
-    ui.log(`Добыча босса: <span style="color:#ff9d42">${d.payload.name}</span>`);
+    ui.log(`Добыча: <span style="color:${d.payload.q > 0 ? QUALITY[d.payload.q][1] : '#ff9d42'}">${d.payload.name}</span>`);
     sfx.play('quest');
   }
   ui.refresh();

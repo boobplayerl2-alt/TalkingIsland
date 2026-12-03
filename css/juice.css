@@ -1,0 +1,60 @@
+/* Цифры урона: вылетают с отскоком и уходят по дуге в свою сторону (--dx задаёт js/game/shapes.js).
+   Обычный удар белый, крупный — крупнее и теплее, крит — золотой с обводкой и встряской. Подключается после index.html. */
+#floaters .float.dmg, #floaters .float.crit, #floaters .float.hurt {
+  margin: 0; font-family: var(--display); font-weight: 400; letter-spacing: 0.02em;
+  -webkit-text-stroke: 0.035em rgba(20, 8, 2, 0.85); paint-order: stroke fill;
+  text-shadow: 0 0.08em 0 rgba(0, 0, 0, 0.7), 0 0 0.35em rgba(0, 0, 0, 0.55);
+  will-change: transform, opacity;
+}
+#floaters .float.dmg { font-size: 1.35em; color: #fff6e6; animation: dmg-fly 0.85s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+#floaters .float.dmg.big { font-size: 1.75em; color: #ffd9a8; }
+#floaters .float.crit {
+  font-size: 2.3em; color: #ffdc5a; animation: crit-fly 1.05s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+  -webkit-text-stroke: 0.05em #4a1e02;
+  text-shadow: 0 0.06em 0 #3a1a04, 0 0 0.25em rgba(255, 150, 40, 0.9), 0 0 0.7em rgba(255, 120, 30, 0.6);
+}
+#floaters .float.hurt { font-size: 1.4em; color: #ff6a5a; animation: hurt-fly 0.8s ease-out forwards; }
+
+@keyframes dmg-fly {
+  0% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+  12% { transform: translate(calc(-50% + var(--dx, 0em) * 0.2), -80%) scale(1); opacity: 1; }
+  65% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0em)), -230%) scale(0.75); opacity: 0; }
+}
+@keyframes crit-fly {
+  0% { transform: translate(-50%, -50%) scale(2.6) rotate(-8deg); opacity: 0; }
+  10% { transform: translate(-50%, -70%) scale(0.9) rotate(3deg); opacity: 1; }
+  16% { transform: translate(-50%, -75%) scale(1.15) rotate(-2deg); }
+  22% { transform: translate(-50%, -78%) scale(1) rotate(0); }
+  70% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0em) * 0.6), -260%) scale(0.85); opacity: 0; }
+}
+@keyframes hurt-fly {
+  0% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+  15% { transform: translate(-50%, -60%) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0em) * 0.4), 60%) scale(0.85); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #floaters .float.dmg, #floaters .float.crit, #floaters .float.hurt { animation: rise 0.85s ease-out forwards; }
+}
+
+/* Появление босса (js/feel.js): чёрные полосы сверху и снизу, латунная табличка с именем и титулом */
+#game .cine-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 4; pointer-events: none; transition: height 0.45s cubic-bezier(0.3, 0.7, 0.3, 1); }
+#game .cine-bar.top { top: 0; } #game .cine-bar.bot { bottom: 0; }
+#game.cine-on .cine-bar { height: 9vh; }
+#game.cine-on #hud > :not(#floaters):not(.boss-plate) { opacity: 0.25; transition: opacity 0.3s; }
+#game .boss-plate {
+  position: absolute; left: 50%; bottom: 13vh; transform: translate(-50%, 0.6em); z-index: 30; pointer-events: none; opacity: 0;
+  display: grid; justify-items: center; gap: 0.1em; min-width: 18em; padding: 0.55em 2.2em 0.6em; text-align: center;
+  border: 0.22em solid transparent; border-radius: 0.4em;
+  background: linear-gradient(172deg, #3a2618, #1a0f08) padding-box, linear-gradient(155deg, #f6e2a4, #c9a45c 22%, #6f4f1f 48%, #e2c178 70%, #8a6427 88%, #f6e2a4) border-box;
+  box-shadow: 0 0 0 1px #0a0604, 0 1em 2.5em rgba(0, 0, 0, 0.7), 0 0 2.5em rgba(255, 90, 50, 0.25);
+}
+#game .boss-plate small { color: #e7c98f; font-size: 0.85em; letter-spacing: 0.04em; }
+#game .boss-plate b { font: 2.2em/1.05 var(--display); color: #ffdcb0; letter-spacing: 0.04em; text-shadow: 0 0.06em 0 #2a0c04, 0 0 0.6em rgba(255, 110, 60, 0.6); }
+#game .boss-plate i { font-style: normal; font-size: 0.8em; color: #c9b9a0; }
+#game .boss-plate.on { animation: plate-in 0.6s 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+#game .boss-plate.on.out { animation: plate-out 0.5s ease-in forwards; }
+@keyframes plate-in { from { opacity: 0; transform: translate(-50%, 0.6em) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes plate-out { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -0.4em); } }
+@media (prefers-reduced-motion: reduce) { #game .cine-bar { transition: none; } #game .boss-plate.on { animation: none; opacity: 1; transform: translate(-50%, 0); } }

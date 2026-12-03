@@ -5,15 +5,16 @@ import { windU } from '../terrain.js';
 import { onIsland, ZONES, zoneAt, LAIRS, CAMP, BROOK, HAMLETS, STEADS, CAMPSITES, PONDS, CIRCUS, islandR, ROADS } from '../data.js';
 import { makeGroundMaterial, noise as gnoise, groundWeights } from '../ground.js';
 import { groundNormal, groundShade } from '../terrain.js';
+import { REFL } from './refl-u.js';
 import { MAP_VIEW, canvasTex, R, PI, wrap, blotches, pick, paintFlagstones, paintDirtRoad } from './paint.js';
 
 // Живая вода для моря, озёр и ручья: второй слой ряби навстречу первому, блики низкого солнца и медленные светлые пятна.
 // Время берётся из того же счётчика, что и ветер. glint — яркость бликов.
 function waterFx(mat, glint = 0.5) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uWind = windU; sh.uniforms.uGlint = { value: glint };
+    sh.uniforms.uWind = windU; sh.uniforms.uGlint = { value: glint }; sh.uniforms.uRefl = REFL.tex; sh.uniforms.uReflMat = REFL.mat; sh.uniforms.uReflOn = REFL.on;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;\nuniform float uGlint;\n#ifndef WIND\nuniform float uWind;\n#endif')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;\nuniform float uGlint;\nuniform sampler2D uRefl;\nuniform mat4 uReflMat;\nuniform float uReflOn;\n#ifndef WIND\nuniform float uWind;\n#endif')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	{ vec3 n2 = texture2D( normalMap, vWaterP.xz * 0.047 + vec2( -uWind * 0.013, uWind * 0.009 ) ).xyz * 2.0 - 1.0;
 	normal = normalize( normal + tbn * vec3( n2.xy * 0.55, 0.0 ) ); }`)
@@ -23,7 +24,15 @@ function waterFx(mat, glint = 0.5) {
 	float sp = smoothstep( 0.31, 0.39, g1 * g2 );
 	float swell = texture2D( normalMap, vWaterP.xz * 0.011 + uWind * 0.004 ).r;
 	diffuseColor.rgb = mix( diffuseColor.rgb * 0.82, diffuseColor.rgb * 1.12 + vec3( 0.0, 0.07, 0.06 ), smoothstep( 0.35, 0.65, swell ) );
-	totalEmissiveRadiance += vec3( 1.0, 0.92, 0.78 ) * sp * uGlint * 1.8; }`);
+	totalEmissiveRadiance += vec3( 1.0, 0.92, 0.78 ) * sp * uGlint * 1.8; }
+	if ( uReflOn > 0.5 ) {                                   // отражение берегов, деревьев и героя (js/reflect.js), рябь его колышет
+		vec4 rc = uReflMat * vec4( vWaterP, 1.0 );
+		vec2 ruv = rc.xy / rc.w + normal.xy * 0.045;
+		vec3 rcol = texture2D( uRefl, clamp( ruv, 0.002, 0.998 ) ).rgb;
+		float fres = 0.42 + 0.5 * pow( 1.0 - clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 ), 2.0 );
+		diffuseColor.rgb *= 1.0 - 0.22 * fres;
+		totalEmissiveRadiance += rcol * fres * 0.6;
+	}`);
   };
   mat.customProgramCacheKey = () => 'waterFx';
   return mat;

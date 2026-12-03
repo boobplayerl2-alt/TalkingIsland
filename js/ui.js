@@ -3,6 +3,8 @@
 //  12 быстрых слотов снизу по центру, добыча и чат слева снизу.
 //  Окна: рюкзак (I), персонаж (P), умения (K), карта (M), журнал (J).
 // ============================================================================
+import { FORGE, forgeChance, forgeLines, rankOf, ladderOf, nextRank, reforgeCost, elementOf } from './forge.js';
+import { STABLE } from './mount.js';
 import { CONFIG, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
   xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS, NPCS } from './data.js';
 import { MAP_VIEW } from './world.js';
@@ -11,7 +13,6 @@ import { DNG } from './dungeon.js';
 import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
 import { makeIslandMap } from './island-map.js';
-
 import { setHint } from './sets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,8 +32,9 @@ const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor
 const MAP_SERVICES = NPCS.filter(n => n.at === 'city' && SERVICE_ICONS[n.role])
   .map(n => [SERVICE_ICONS[n.role], n.x + CONFIG.city.x, n.z + CONFIG.city.z]);
 MAP_SERVICES.push(['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z]);
+MAP_SERVICES.push(['camp', STABLE.x, STABLE.z]);                // конюшня (js/mount.js)
 const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'], ['lake', 'Озеро'],
-  ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
+  ['camp', 'Конюшня'], ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
 const INTERACTIONS = {
   npc: { height: 2.85, name: (o) => o.def.name, action: () => 'Говорить', icon: (o) => SERVICE_ICONS[o.def.role] ?? 'talk' },
   fire: { height: 1.45, name: (o) => o.fire.name, action: () => 'Отдохнуть', icon: () => 'fire' },
@@ -42,6 +44,8 @@ const INTERACTIONS = {
   castle_npc: { height: 2.9, name: () => 'Комендант Ратмир', action: () => 'Подземелья: защита замка', icon: () => 'gate' },
   castle_exit: { height: 3.2, name: () => 'Выход в город', action: () => 'Покинуть замок', icon: () => 'teleport' },
   castle_banner: { height: 9.5, name: () => 'Замок гарнизона', action: castleBannerAction, icon: () => 'quest' },
+  breakable: { height: 1.6, name: (o) => o.label, action: () => 'Разбить', icon: () => 'attack' },
+  stable: { height: 2.8, name: () => 'Конюшня', action: (o) => (o.mounted ? 'Спешиться' : o.owned ? 'Сесть верхом' : 'Взять лошадь'), icon: () => 'camp' },
   tport: { height: 4.6, name: (o) => o.portal.name, action: (o) => o.portal.open ? 'Телепорт' : `Открыть за ${o.portal.price} монет`, icon: () => 'teleport' },
 };
 
@@ -719,7 +723,7 @@ export class UI {
       if (!st) row(`<b>${QUESTS.arrive.name}</b><br><span class="small">${QUESTS.arrive.where}<br>Награда: ${rewardText(QUESTS.arrive.reward)}</span>`, 'Принять', () => actions.questAccept('arrive'));
       else box.appendChild(el('p', 'muted', st.s === 'done' ? 'Ты уже бывал в городе. Костёр рядом: отдохни, если нужно.' : n.lines[1]));
     } else if (n.role === 'dungeon') {
-      row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень.</span>', 'Спуститься', () => actions.enterDungeon());
+      row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень. Три сложности: обычная, героическая и кошмар.</span>', 'Выбрать сложность', () => actions.enterDungeon());
     } else if (n.role === 'cartographer') {
       row('<b>Карта острова</b><br><span class="small">Дороги, районы охоты и их уровни</span>', 'Открыть карту', () => { this.closeDialog(); this.openWin('map'); });
     } else if (n.role === 'alchemist') {
@@ -732,12 +736,23 @@ export class UI {
       box.appendChild(el('p', 'muted small', 'Купленная броня попадает в сумку. Надеть: рюкзак (I).'));
     } else if (n.role === 'smith') {
       purse();
-      section('Улучшение оружия');
-      const w = P.equip.weapon, c = w && actions.upgradeCost(w);
+      const w = P.equip.weapon, c = w && actions.upgradeCost(w), have = P.mats.shard || 0;
+      section('Заточка оружия');
       if (!w) box.appendChild(el('p', 'muted', 'Оружие не надето.'));
-      else if (!c) row(`${art(w.base, 'dialog-art')}<b>${w.name} +${w.up}</b><br><span class="small">Лучше уже не сделать.</span>`);
-      else row(`${art(w.base, 'dialog-art')}<b>${w.name} +${w.up || 0} → +${(w.up || 0) + 1}</b><br><span class="small">Атака +${Math.round(w.atk * CONFIG.upgrade.bonus)} · обломков нужно ${c.shards}, есть ${P.mats.shard || 0}</span>`,
-        `${c.coins} монет`, () => actions.upgrade(w), P.coins < c.coins || (P.mats.shard || 0) < c.shards);
+      else {
+        const up = w.up || 0, ch = Math.round(forgeChance(w) * 100);
+        if (!c) row(`${art(w.base, 'dialog-art')}<b>${w.name} +${up}</b><br><span class="small">Предел заточки: легенда острова.</span>`);
+        else row(`${art(w.base, 'dialog-art')}<b>${w.name} +${up} → +${up + 1}</b><br><span class="small">Атака +${Math.round(w.atk * CONFIG.upgrade.bonus)} · шанс <b class="${ch < 60 ? 'bad' : 'good'}">${ch}%</b> · обломков ${c.shards}, есть ${have}${up > FORGE.safe ? '<br><span class="bad">При неудаче оружие потеряет один уровень</span>' : ch < 100 ? '<br>При неудаче теряется только плата' : ''}</span>`,
+          `${c.coins} монет`, () => actions.upgrade(w), P.coins < c.coins || have < c.shards);
+        box.appendChild(el('p', 'small', `Стихия оружия: <b>${elementOf(w).name}</b>.<br>${forgeLines(w).join('<br>')}`));
+        section('Перековка в следующий ранг');
+        const ladder = ladderOf(w.cls), rank = rankOf(w), rc = reforgeCost(w), nx = nextRank(w);
+        box.appendChild(el('p', 'small', ladder.map((id, i) => `<span class="${i + 1 === rank ? 'good' : 'muted'}">${i + 1}. ${ITEMS[id].name}</span>`).join(' → ')));
+        if (!rank) box.appendChild(el('p', 'muted small', 'Трофей босса перековать нельзя: он вне лестницы рангов. Точите его как есть.'));
+        else if (!rc) box.appendChild(el('p', 'muted small', 'Высший ранг. Дальше только заточка и трофеи боссов.'));
+        else row(`${art(nx, 'dialog-art')}<b>${w.name} → ${ITEMS[nx].name}</b><br><span class="small">Атака ${ITEMS[w.base].atk} → ${ITEMS[nx].atk} · с ур. ${rc.level} · обломков ${rc.shards}, есть ${have}${up ? ` · заточка станет +${Math.max(0, up - FORGE.reforge.keep)}` : ''}</span>`,
+          `${rc.coins} монет`, () => actions.reforge(w), P.level < rc.level || P.coins < rc.coins || have < rc.shards);
+      }
       section('Оружие'); shopList(SHOP.smith);
       section('Скупка добычи');
       const mats = Object.entries(P.mats).filter(([id]) => id !== 'shard');
@@ -784,7 +799,7 @@ export class UI {
       const d = Math.round(it[stat] * k(it)) - Math.round(cur[stat] * k(cur));
       cmp = `<br><span class="${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}">${d > 0 ? '+' : ''}${d} ${stat === 'atk' ? 'к атаке' : 'к защите'} против надетого</span>`;
     }
-    return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}${cmp}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
+    return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}${it.slot === 'weapon' && (it.up || 0) >= 3 ? '<br>' + forgeLines(it).filter((l) => l.includes('good')).join('<br>') : ''}${cmp}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
   }
   itemCell(it, onClick, selected) {
     const e = el('button', 'cell has', `${itemArt(it)}${it.up ? `<span class="n">+${it.up}</span>` : ''}`);
