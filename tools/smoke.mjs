@@ -8,7 +8,10 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const port = 8200 + Math.floor(Math.random() * 500), cls = process.argv[2] || 'berserker';
 const srv = spawn(process.execPath, [path.join(ROOT, 'tools/serve.mjs'), String(port), '--no-open'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({
+  channel: process.env.TALKING_ISLAND_BROWSER_CHANNEL || undefined,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
 const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
 const errors = [], missing = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ERR_FAILED|ERR_INTERNET|fonts\.g/.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -18,6 +21,17 @@ await page.route('https://fonts.g*/**', (r) => r.abort());
 let ok = true;
 try {
   await page.goto(`http://localhost:${port}/?class=${cls}`, { waitUntil: 'commit' });
+  await page.locator('#login-scene[data-ready]').waitFor({ timeout: 60000 });
+  const login = page.getByLabel('Логин', { exact: true });
+  const password = page.getByLabel('Пароль', { exact: true });
+  const enter = page.getByRole('button', { name: 'Войти в игру' });
+  await login.fill('admin');
+  await password.fill('wrong');
+  await enter.click();
+  await page.getByRole('alert').filter({ hasText: 'Неверный логин или пароль' }).waitFor();
+  await password.fill('admin');
+  await enter.click();
+  await enter.waitFor({ state: 'detached' });
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.waitForFunction(() => window.__game.world.cover.length > 50, null, { timeout: 120000 });   // природа расставлена, значит, библиотеки моделей загрузились
   await page.waitForTimeout(4000);

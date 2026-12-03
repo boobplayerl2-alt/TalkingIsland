@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Говорящий Остров</title>
+<link rel="stylesheet" href="css/login.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Forum&family=Sofia+Sans+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">
@@ -314,7 +315,19 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 </style>
 </head>
 <body>
-<div id="game">
+<main id="login" aria-labelledby="login-title">
+  <canvas id="login-scene" aria-hidden="true"></canvas>
+  <form id="login-form" method="post">
+    <h1 id="login-title">Говорящий<br>Остров</h1>
+    <label for="login-name">Логин</label>
+    <input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="login-password">Пароль</label>
+    <input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" required>
+    <p id="login-error" role="alert"></p>
+    <button type="submit" disabled>Войти в игру</button>
+  </form>
+</main>
+<div id="game" class="hidden">
   <canvas id="scene" aria-label="Игровое поле"></canvas>
   <div id="floaters"></div>
   <div id="vignette"></div>
@@ -443,6 +456,6 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
   <div id="tip" class="hidden"></div>
   <div id="death" class="hidden"><b>Вы пали</b><span>Возрождение у костра через <span id="death-count">4</span> с</span></div>
 </div>
-<script type="module" src="js/game.js"></script>
+<script type="module" src="js/login.js"></script>
 </body>
 </html>
