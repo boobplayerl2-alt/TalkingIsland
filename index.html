@@ -262,7 +262,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* карта, журнал, разговор, справка */
 #bigmap { left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: calc(100% - 1.5em); }
 #bigmap .body { display: grid; gap: 0.5em; overflow: hidden; }
-#mapcanvas { width: min(56em, calc(100vw - 4em), calc(100vh - 11em)); height: auto; aspect-ratio: 1; display: block; }
+#mapcanvas { width: min(74em, calc(100vw - 4em), calc((100vh - 11em) * 1.3125)); height: auto; aspect-ratio: 21 / 16; display: block; }
 #bigmap p { font-size: 0.8em; color: var(--muted); margin: 0; max-width: 50em; }
 #questlog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(32em, calc(100% - 2em)); max-height: calc(100% - 6em); }
 #questlog-body { display: grid; gap: 0.4em; }
@@ -446,7 +446,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
   <section id="bigmap" class="win hidden" aria-label="Карта острова">
     <header><h3>Говорящий Остров</h3><button class="x" type="button" data-close="map" aria-label="Закрыть карту">×</button></header>
     <div class="body">
-      <canvas id="mapcanvas" width="640" height="640"></canvas>
+      <canvas id="mapcanvas" width="840" height="640" aria-label="Объёмная карта Говорящего Острова"></canvas>
       <div id="map-legend" class="map-legend" aria-label="Обозначения карты"></div>
     </div>
   </section>

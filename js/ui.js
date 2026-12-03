@@ -10,6 +10,7 @@ import { groundH } from './terrain.js';
 import { DNG } from './dungeon.js';
 import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
+import { makeIslandMap } from './island-map.js';
 
 const $ = (id) => document.getElementById(id);
 const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
@@ -480,49 +481,62 @@ export class UI {
 
   // ----- карта острова (M) --------------------------------------------------------
   drawMap() {
-    const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), S = c.width;
-    const base = this.miniBase(), scale = S / base.S, u = base.k * scale;
-    const mx = (v) => (v - base.x0) * u, mz = (v) => (v - base.z0) * u;
+    const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), { width, height } = c;
+    const base = this.miniBase();
+    if (!this.islandMapQueued) {
+      this.islandMapQueued = true;
+      setTimeout(() => {
+        this.islandMap = makeIslandMap(width, height);
+        if (this.mapOpen) this.drawMap();
+      }, 0);
+    }
     x.textAlign = 'center';
     const font = (size) => `600 ${size}px Georgia, serif`;
     const text = (t, px, py, size, color = '#fff') => {
       x.font = font(size); x.lineWidth = 3.5; x.lineJoin = 'round'; x.strokeStyle = '#151d25';
       x.strokeText(t, px, py); x.fillStyle = color; x.fillText(t, px, py);
     };
-    if (!base.done) {
-      x.fillStyle = '#1c4664'; x.fillRect(0, 0, S, S);
-      text('Готовим карту острова…', S / 2, S / 2, 19, '#f5e1b5');
+    if (!this.islandMap) {
+      x.fillStyle = '#173e4b'; x.fillRect(0, 0, width, height);
+      text('Готовим карту острова…', width / 2, height / 2, 19, '#f5e1b5');
       return;
     }
-    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.drawImage(base.cv, 0, 0, S, S);
+    const { canvas, point } = this.islandMap;
+    x.drawImage(canvas, 0, 0);
+    const iconAt = (id, wx, wz, size, angle = 0) => {
+      const [px, py] = point(wx, wz);
+      return paintIcon(x, id, px, py - 2, size, angle);
+    };
 
     // Названия занимают ближайшее свободное место. Линии к сдвинутым меткам лежат под всеми подписями.
     const labels = [];
     const label = (name, px, py, size, color, detail = '', anchorY = py) => {
       x.font = font(size);
-      const width = x.measureText(name).width + 8, height = size + (detail ? 19 : 6);
+      const w = x.measureText(name).width + 12, h = size + (detail ? 21 : 8);
       for (const [dx, dy] of mapLabelOffsets) {
-        const bx = px + dx, by = py + dy, left = bx - width / 2, top = by - size;
-        if (left < 4 || top < 4 || left + width > S - 4 || top + height > S - 4) continue;
-        if (labels.some(b => left < b.right && left + width > b.left && top < b.bottom && top + height > b.top)) continue;
-        labels.push({ name, bx, by, size, color, detail, left, right: left + width, top, bottom: top + height,
+        const bx = px + dx, by = py + dy, left = bx - w / 2, top = by - size - 1;
+        if (left < 15 || top < 15 || left + w > width - 15 || top + h > height - 15) continue;
+        if (labels.some(b => left < b.right && left + w > b.left && top < b.bottom && top + h > b.top)) continue;
+        labels.push({ name, bx, by, size, color, detail, left, right: left + w, top, bottom: top + h,
           leader: Math.hypot(dx, dy) > 24 ? [px, anchorY] : null });
         return;
       }
     };
-    label(CONFIG.city.name, mx(CONFIG.city.x), mz(CONFIG.city.z) - 23, 16, '#ffe6a8');
-    label('Лагерь', mx(CAMP.x) + 32, mz(CAMP.z) + 7, 13, '#ffe6a8');
+    const [cityX, cityY] = point(CONFIG.city.x, CONFIG.city.z);
+    const [campX, campY] = point(CAMP.x, CAMP.z);
+    label(CONFIG.city.name, cityX + 4, cityY - 34, 20, '#ffe3a3');
+    label('Лагерь дозора', campX + 58, campY + 9, 14, '#ffe3a3');
     for (const [id, z] of Object.entries(ZONES)) {
       const sample = base.zoneSamples[id];
       if (!sample) continue;
       const [px, py, n] = sample;
-      label(z.name, px / n * scale, py / n * scale, 14, '#fff5e3', `ур. ${z.lv[0]}–${z.lv[1]}`);
+      const [sx, sy] = point(base.x0 + px / n / base.k, base.z0 + py / n / base.k);
+      label(z.name, sx, sy, 16, '#fff3d4', `ур. ${z.lv[0]}–${z.lv[1]}`);
     }
     for (const [id, b] of Object.entries(BOSSES)) {
       if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
-      const l = LAIRS[b.lair], px = mx(l.x), py = mz(l.z);
-      label(`${b.name} · ${b.level}`, px, py - 14, 13, '#ffb9a8', '', py);
+      const l = LAIRS[b.lair], [px, py] = point(l.x, l.z);
+      label(`${b.name} · ${b.level}`, px, py - 16, 14, '#ffbf93', '', py);
       paintIcon(x, 'boss-' + id, px, py, 22);
     }
     x.strokeStyle = '#f2e9d4a0'; x.lineWidth = 1;
@@ -531,23 +545,35 @@ export class UI {
       x.beginPath(); x.moveTo(b.leader[0], b.leader[1]); x.lineTo(b.bx, b.by - 7); x.stroke();
     }
     for (const b of labels) {
+      if (b.detail) {
+        x.fillStyle = '#152524b8';
+        x.beginPath(); x.roundRect(b.left, b.top, b.right - b.left, b.bottom - b.top, 5); x.fill();
+      }
       text(b.name, b.bx, b.by, b.size, b.color);
-      if (b.detail) text(b.detail, b.bx, b.by + 15, 11, '#ffe6a8');
+      if (b.detail) text(b.detail, b.bx, b.by + 15, 12, '#e9c78b');
     }
-    const north = S - 49, top = 43;
-    x.beginPath(); x.arc(north, top, 24, 0, 2 * Math.PI); x.fillStyle = '#12273b99'; x.fill();
+    const [originX, originY] = point(0, 0, 0), direction = (wx, wz) => {
+      const [vx, vy] = point(wx, wz, 0);
+      return Math.atan2(vx - originX, originY - vy);
+    };
+    const roseX = width - 61, roseY = 62;
+    x.beginPath(); x.arc(roseX, roseY, 29, 0, Math.PI * 2); x.fillStyle = '#10242dcc'; x.fill();
     x.strokeStyle = '#c9aa75'; x.lineWidth = 1; x.stroke();
-    text('С', north, top - 7, 12, '#f5e1b5');
-    paintIcon(x, 'hero', north, top + 6, 22);
-    for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 14);
-    for (const f of world.fires) paintIcon(x, 'fire', mx(f.x), mz(f.z), 18);
-    for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; paintIcon(x, 'teleport', mx(p.x), mz(p.z), 18); x.globalAlpha = 1; }
-    for (const h of HAMLETS) paintIcon(x, 'home', mx(h.x), mz(h.z), 16);
-    for (const p of PONDS) paintIcon(x, 'lake', mx(p.x), mz(p.z), 14);
+    for (const [letter, dx, dz] of [['С', 0, -1], ['В', 1, 0], ['Ю', 0, 1], ['З', -1, 0]]) {
+      const angle = direction(dx, dz);
+      text(letter, roseX + Math.sin(angle) * 21, roseY - Math.cos(angle) * 21 + 4, 11, '#ead5ae');
+    }
+    paintIcon(x, 'hero', roseX, roseY, 20, direction(0, -1));
+    for (const g of world.gates) iconAt('gate', g.x, g.z, 14);
+    for (const f of world.fires) iconAt('fire', f.x, f.z, 18);
+    for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; iconAt('teleport', p.x, p.z, 21); x.globalAlpha = 1; }
+    for (const h of HAMLETS) iconAt('home', h.x, h.z, 15);
+    for (const p of PONDS) iconAt('lake', p.x, p.z, 14);
     const story = this.g.storyTarget();
-    if (story) paintIcon(x, 'quest', mx(story.x), mz(story.z), 18);
-    for (const m of this.questMarks()) paintIcon(x, m.icon, mx(m.x), mz(m.z), 15);
-    paintIcon(x, 'hero', mx(P.pos.x), mz(P.pos.z), 21, Math.PI - P.actor.root.rotation.y);
+    if (story) iconAt('quest', story.x, story.z, 18);
+    for (const m of this.questMarks()) iconAt(m.icon, m.x, m.z, 15);
+    const ry = P.actor.root.rotation.y;
+    iconAt('hero', P.pos.x, P.pos.z, 25, direction(Math.sin(ry), Math.cos(ry)));
   }
 
   // ----- всплывающий текст, журнал, баннер -------------------------------------
