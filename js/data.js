@@ -3,6 +3,7 @@
 //  поручения и жители описаны здесь. Движок (game.js) читает эти таблицы.
 //  Координаты: город в центре (0, 0); +Z — юг, +X — восток.
 // ============================================================================
+import { SET_ITEMS } from './sets.js';
 
 export const CONFIG = {
   heroSpeed: 8,
@@ -412,11 +413,37 @@ TIER_LV.forEach((L, i) => {
   ITEMS[`bracelet_${n}`] = { slot: 'bracelet', name: `Браслет ${WEARERS[i]}`, level: L, hp: Math.round(hp * 0.5), def: Math.round(1 + L * 0.8), price: Math.round(TIER_PRICE[i] * 0.6) };
 });
 // Модель оружия в руке по ступени вещи (ключи из FILES, набор KayKit Fantasy Weapons). hands: в какой руке держать.
-const WEAPON_MODELS = { bow: ['w_bow', 'w_bow', 'w_bow2', 'w_bow2', 'w_bow3'], staff: ['w_wand', 'w_staff', 'w_staff2', 'w_staff3', 'w_staff4'], mace: ['w_hammer', 'w_hammer3', 'w_hammer2', 'w_hammer2', 'w_hammer4'] };
+const WEAPON_MODELS = {
+  bow: ['w_bow_wood', 'w_bow_hunt', 'w_bow', 'w_bow2', 'w_bow3'],
+  staff: ['w_wand', 'w_staff', 'w_staff2', 'w_staff3', 'w_staff4'],
+  mace: ['w_hammer', 'w_hammer3', 'w_hammer2', 'w_hammer4', 'w_hammer_paladin'],
+};
 for (const [kind, list] of Object.entries(WEAPON_MODELS)) list.forEach((model, i) => Object.assign(ITEMS[`${kind}_${i + 1}`], { model, hands: kind === 'bow' ? 'left' : 'right' }));
 for (const [id, model] of Object.entries({ watch_axe: 'w_axe', lumber_axe: 'w_axe3', battle_axe: 'w_axe2', gremlin_axe: 'w_axe4', bardiche: 'w_halberd', knight_axe: 'w_axe2', lord_axe: 'w_axe4' })) if (ITEMS[id]) Object.assign(ITEMS[id], { model, hands: 'right' });
 ['w_shield', 'w_shield2', 'w_shield2', 'w_shield3', 'w_shield4'].forEach((model, i) => { ITEMS[`off_paladin_${i + 1}`].model = model; });
 
+// Именное оружие выпадает для класса героя, остальные награды босса общие.
+const BOSS_WEAPONS = {
+  ringmaster: ['циркового мастера', 31, 2, null],
+  gremlin_king: ['большого гремлина', 36, 2, 'gremlin_axe'],
+  spider_queen: ['Паучьей чащи', 48, 3, null],
+  bonelord: ['Повелителя костей', 49, 3, null],
+  gnome_lord: ['рудного владыки', 66, 4, 'lord_axe'],
+};
+for (const [bossId, [title, atk, rank, existing]] of Object.entries(BOSS_WEAPONS)) {
+  const boss = BOSSES[bossId], weapons = boss.loot.weapons = {};
+  const axe = existing ?? `${bossId}_axe`;
+  ITEMS[axe] ??= { slot: 'weapon', cls: 'berserker', name: `Секира ${title}`, level: boss.level, atk, price: 0, model: rank < 4 ? 'w_axe3' : 'w_axe4', hands: 'right' };
+  weapons.berserker = axe;
+  for (const [kind, [word, cls]] of Object.entries(WEAPON_KINDS)) {
+    const id = `${bossId}_${kind}`;
+    ITEMS[id] = { slot: 'weapon', cls, name: `${word} ${title}`, level: boss.level, atk, price: 0,
+      model: WEAPON_MODELS[kind][rank], hands: kind === 'bow' ? 'left' : 'right' };
+    weapons[cls] = id;
+  }
+}
+
+for (const [id, piece] of Object.entries(SET_ITEMS)) if (Object.hasOwn(CLASSES, piece.cls)) ITEMS[id] = piece;
 const ids = (test) => Object.keys(ITEMS).filter((id) => ITEMS[id].price > 0 && test(ITEMS[id])).sort((a, b) => ITEMS[a].level - ITEMS[b].level);
 export const SHOP = {
   alchemist: { hp: 25, mp: 30, items: ids((it) => ['necklace', 'earring', 'ring', 'bracelet'].includes(it.slot)) },

@@ -50,11 +50,15 @@ function pickUp(d) {
     sfx.play('pick');
   }
   else {
+    const boss = d.payload.bossReward;
+    if (boss && P.bossWeapons[boss]) return true;
     if (P.bag.length >= CONFIG.bagSize) {
       if (!d.warned) { d.warned = true; ui.log('<span class="bad">Сумка полна.</span> Продай лишнее кузнецу.'); }
       return false;
     }
-    P.bag.push(d.payload);
+    const { bossReward, ...item } = d.payload;
+    P.bag.push(item);
+    if (boss) { P.bossWeapons[boss] = true; W.save(); }
     ui.showLoot(d.payload.base, d.payload.name, 1, d.payload);
     ui.log(`Добыча босса: <span style="color:#ff9d42">${d.payload.name}</span>`);
     sfx.play('quest');

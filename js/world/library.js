@@ -7,6 +7,12 @@ import { groundWeights } from '../ground.js';
 import { loadProp, FILES } from '../assets.js';
 import { MAP_VIEW, R, canvasTex, PI, paintDot } from './paint.js';
 
+function staticInstances(geometry, material, count) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
+  return mesh;
+}
+
 export function buildLibrary(W) {
   const { rng, col, city, CH, local, scene, cover, std, refs, part, S3, cr, bridgeRy, nodes, parts, G, blocked } = W;
 
@@ -36,7 +42,7 @@ export function buildLibrary(W) {
       chunks.get(k).push([local.matrix.clone(), t]);
     }
     for (const list of chunks.values()) {
-      const im = new THREE.InstancedMesh(tg, tm, list.length);
+      const im = staticInstances(tg, tm, list.length);
       list.forEach(([m, t], i) => { im.setMatrixAt(i, m); im.setColorAt(i, tc.setRGB(t[0], t[1], t[2], THREE.SRGBColorSpace)); });
       im.receiveShadow = true; im.computeBoundingSphere(); im.boundingSphere.radius += 14; scene.add(im); cover.push(im);
     }
@@ -84,7 +90,7 @@ export function buildLibrary(W) {
       km[0].forEach((kname, vi) => { const sub = p.list.filter((_, i) => i % km[0].length === vi); if (sub.length) for (const part of protoK(kname, p.name, km[1])) jobs.push([p, sub, part]); });
     }
     for (const [p, list, [geo, mat, mm]] of jobs) {
-      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      const im = staticInstances(geo, mat, list.length);
       list.forEach((matrix, i) => im.setMatrixAt(i, rel.multiplyMatrices(matrix, mm)));
       im.castShadow = !small.has(p.name); im.receiveShadow = true;
       im.computeBoundingSphere(); im.boundingSphere.radius += 14;
@@ -100,7 +106,7 @@ export function buildLibrary(W) {
       for (const p of refs.values()) {
         const r = TREES.has(p.name) ? 3.6 : p.name === 'cliff-terrace' ? 8 : p.name === 'boulder-cluster' ? 3.6 : 0;
         if (!r) continue;
-        const im = new THREE.InstancedMesh(bg, bm, p.list.length);
+        const im = staticInstances(bg, bm, p.list.length);
         p.list.forEach((matrix, i) => { matrix.decompose(Pp, Qq, S3); im.setMatrixAt(i, rel.compose(Pp.setY(0.09), I, S3.set(r * S3.x, 1, r * S3.x))); });
         im.renderOrder = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 14; scene.add(im); cover.push(im);
       }
@@ -126,7 +132,7 @@ export function buildLibrary(W) {
 
   for (const p of parts.values()) {
     const [geo, mat] = G[p.name];
-    const im = new THREE.InstancedMesh(geo, mat, p.list.length);
+    const im = staticInstances(geo, mat, p.list.length);
     p.list.forEach(([matrix, color], i) => { im.setMatrixAt(i, matrix); if (color) im.setColorAt(i, color); });
     im.castShadow = im.receiveShadow = true;
     im.computeBoundingSphere();

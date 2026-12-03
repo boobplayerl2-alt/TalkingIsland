@@ -52,7 +52,7 @@ function ponds(x, z, h) {
 // Город в три уровня: окраина у стен на земле, средний город выше, площадь на самом верху. Между уровнями ровные скаты
 // шириной 5: на улицах поверх них лежат лестницы, в остальных местах это травяные откосы (js/world/town.js).
 // На странице claude.ai, где нового города нет, уровни выключены.
-const LOCAL_BUILD = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
+const LOCAL_BUILD = !!document.querySelector('meta[name="talking-island-static-build"]') || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
 export const CITY_LEVELS = { on: LOCAL_BUILD, step: 2.5, outer: [66, 71], inner: [27, 32] };       // [верх ската, низ ската] по расстоянию от центра
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export function cityH(x, z) {

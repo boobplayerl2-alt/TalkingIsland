@@ -5,7 +5,7 @@ const tones = new Map();
 for (const [tone, list] of Object.entries({
   red: 'hp fireball meteor rage bloodlust bossquest',
   blue: 'mp frostwave dash spark safe lake',
-  green: 'poison toughness herb ready focus volley fan arrowrain tumble',
+  green: 'poison toughness herb ready focus volley fan arrowrain tumble thornbolt rootgrasp wildleap thornstorm grovepower',
   violet: 'arcane blink teleport',
   gold: 'coins lighthammer blessing consecrate onslaught shieldbash fire rest quest earthshatter charge cleave',
   brown: 'wood pelt bag book journal map home gate mat'

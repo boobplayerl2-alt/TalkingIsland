@@ -12,6 +12,8 @@ import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
 import { makeIslandMap } from './island-map.js';
 
+import { setHint } from './sets.js';
+
 const $ = (id) => document.getElementById(id);
 const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -782,7 +784,7 @@ export class UI {
       const d = Math.round(it[stat] * k(it)) - Math.round(cur[stat] * k(cur));
       cmp = `<br><span class="${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}">${d > 0 ? '+' : ''}${d} ${stat === 'atk' ? 'к атаке' : 'к защите'} против надетого</span>`;
     }
-    return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${cmp}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
+    return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}${cmp}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
   }
   itemCell(it, onClick, selected) {
     const e = el('button', 'cell has', `${itemArt(it)}${it.up ? `<span class="n">+${it.up}</span>` : ''}`);
@@ -837,7 +839,7 @@ export class UI {
     const acts = el('div', 'acts'), btn = (label, fn, off, cls = 'btn gold') => { const b = el('button', cls, label); b.type = 'button'; b.disabled = !!off; b.onclick = fn; acts.appendChild(b); };
     if (cur.type === 'item') {
       const it = cur.it, [rn, rc] = rarity(it), low = P.level < it.level;
-      det.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="${low ? 'bad' : 'muted'} small">${rn} · ${SLOT_NAMES[it.slot]} · требуется ур. ${it.level}</p><p>${this.itemStats(it).join(' · ')}</p>`;
+      det.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="${low ? 'bad' : 'muted'} small">${rn} · ${SLOT_NAMES[it.slot]} · требуется ур. ${it.level}</p><p>${this.itemStats(it).join(' · ')}${setHint(it, P.equip)}</p>`;
       const alien = it.cls && it.cls !== P.clsId;
       btn(alien ? `Для класса ${CLASSES[it.cls].name}` : low ? `Нужен ур. ${it.level}` : 'Надеть', () => actions.equip(it), low || alien);
     } else if (cur.type === 'potion') {
@@ -876,7 +878,7 @@ export class UI {
     const acts = el('div', 'acts'), btn = (label, fn) => { const b = el('button', 'btn', label); b.type = 'button'; b.onclick = fn; acts.appendChild(b); };
     if (it) {
       const [rn, rc] = rarity(it);
-      d.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="muted small">${rn} · ${SLOT_NAMES[it.slot]}</p><p>${this.itemStats(it).join(' · ')}</p>`;
+      d.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="muted small">${rn} · ${SLOT_NAMES[it.slot]}</p><p>${this.itemStats(it).join(' · ')}${setHint(it, P.equip)}</p>`;
       btn('Снять', () => actions.unequip(this.csel));
     } else d.innerHTML = `<h4>${SLOT_NAMES[this.csel]}</h4><p class="muted">Ячейка пуста.</p>`;
     btn('Открыть рюкзак', () => this.openWin('inv'));

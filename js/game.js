@@ -20,6 +20,8 @@ import { initLoop } from './game/loop.js';
 import { initCastle } from './castle.js';                 // испытание «Защита замка» и окно «Подземелья»
 import { initLook } from './look.js';                     // внешний вид: оттенок кадра, дождь, подсветка, экран загрузки
 import { initWorldNet } from './net-world.js';            // общий мир: чужие герои и чат (только через игровой сервер)
+import { initSaveFile } from './savefile.js';
+import { initAchievements } from './achievements.js';
 
 // Движок разрезан на части в js/game/. Каждая получает общий объект W и запускается по порядку:
 // то, что создано раньше, следующая часть берёт из W; то, что появляется позже или меняется на ходу, читается как W.имя.
@@ -45,5 +47,7 @@ initPortals(W);
 await initInput(W);
 await initLoop(W);
 try { initCastle(W); } catch (err) { console.warn('Испытание «Защита замка» не запустилось:', err); }
+if (W.daily) initAchievements(W);
 initLook(W);
 initWorldNet(W);
+initSaveFile(W);

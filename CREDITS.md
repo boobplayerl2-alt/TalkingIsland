@@ -39,7 +39,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 
 - Mystery Monthly Series 4–6, Skeletons 1.1, Adventurers 2.0: персонажи.
 - Character Animations 1.1: общие анимации.
-- Fantasy Weapons Bits: оружие в руках противников.
+- Fantasy Weapons Bits: оружие в руках противников. Ранговые варианты лука и булавы также используют Medieval Hexagon, Adventurers 2.0 и Paladin из Mystery Monthly 4.
 - Dungeon Pack 1.1: зал героев (окна выбора и создания персонажа) — стены, пол, колонны, знамёна, факелы, сундуки, бочки, мебель; собраны в `models/d_hall.glb`.
 
 ## Каталог KayKit

@@ -47,7 +47,8 @@ export class SFX {
     this.ctx = null; this.amb = null; this.ambKind = ''; this.birdT = null;
     this.buffers = new Map();
     this.loads = new Map();
-    this.localPack = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
+    this.localPack = !document.querySelector('meta[name="talking-island-static-build"]') &&
+      (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname));
     this.settings = readAudioSettings();
     this.music = new Music(this.localPack);
     this.applyVolume();

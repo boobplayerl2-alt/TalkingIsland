@@ -59,12 +59,13 @@ const BLOBS = {
   m_willow: '/_blob/a2f57ed39bb9012720acfd7038b5d1c4',
   m_kaykit: '/_blob/33bde7b5cdeb4a2291f6611e809ba229',      // деревья, камни, кусты, трава и ресурсы из наборов KayKit
 };
-const LOCAL = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
+const LOCAL = document.querySelector('meta[name="talking-island-static-build"]') || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
 
 // Полный набор KayKit: эти файлы лежат только в папке models/ (в хранилище страницы claude.ai их нет, там остаётся прежний вид).
 // k_ — персонажи, a_ — общие анимации для скелетов Rig_Medium и Rig_Large, w_ — оружие.
 const LOCAL_ONLY = [
-  'm_camp', 'm_dungeon', 'm_town', 'k_Barbarian', 'k_Knight', 'k_Mage', 'a_med_adv',
+  'w_bow_wood', 'w_bow_hunt', 'w_hammer_paladin',
+  'm_camp', 'm_dungeon', 'm_town', 'd_hall', 'k_Barbarian', 'k_Knight', 'k_Mage', 'a_med_adv',
   'w_axe3', 'w_axe4', 'w_hammer3', 'w_hammer4', 'w_staff2', 'w_staff3', 'w_staff4', 'w_bow2', 'w_bow3', 'w_shield2', 'w_shield3', 'w_shield4', 'w_halberd',
   'k_Rogue', 'k_Ranger', 'k_Barbarian_Large', 'k_Clown', 'k_OrcRaider', 'k_OrcBrute', 'k_Engineer', 'k_Hoarder', 'k_Caveman', 'k_FrostGolem', 'k_Witch',
   'k_Paladin', 'k_Farmer_A', 'k_Farmer_B', 'k_Hiker', 'k_Skeleton_Warrior', 'k_Skeleton_Rogue', 'k_Skeleton_Mage', 'k_Skeleton_Minion',

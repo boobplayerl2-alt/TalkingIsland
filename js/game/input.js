@@ -3,9 +3,11 @@
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
 import { groundH } from '../terrain.js';
+import { initTouch } from '../touch.js';
 
 export async function initInput(W) {
   const { canvas, camera, vfx, sfx, G, hitboxes, clickables, P, actions, ui, dash, usePotion } = W;
+  const touchMove = initTouch(W);
   Object.assign(W.impl, { updateCursor });
 
 // ---------------------------------------------------------------------------
@@ -21,6 +23,7 @@ function setPointer(ev) {
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
 }
 function updateCursor() {
+  if (touchMove()) { G.hover = G.hoverNpc = null; return; }
   raycaster.setFromCamera(ndc, camera);
   // Курсор на рельефе: несколько раз пересекаем луч с плоскостью на высоте найденной точки
   let gh = groundH(P.pos.x, P.pos.z);

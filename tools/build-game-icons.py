@@ -341,6 +341,23 @@ def game_model(key):
 
 
 def item_icon(key, item):
+    if key.startswith("totem_"):
+        tier = int(key[-1])-1
+        shade = (lime,green,mint,gold,lilac)[tier]
+        root = line([(-.46,-.57),(-.21,-.19),(.03,.06),(.24,.41)],leather,.16)
+        root |= {shard("Остриё корня",(.14,.28,.14),(.48,.68,.14),.17,[leather,shade],.35)}
+        for i in range(tier+1):
+            x,y = -.25+.10*i,-.19+.108*i
+            sign = (-1)**i
+            root |= line([(x,y),(x-sign*.19,y+.13),(x-sign*.24,y+.28)],shade,.069,.17)
+        return root
+    if key.startswith("off_druid_"):
+        tier = int(key[-1])-1
+        shade = (lime,green,mint,gold,lilac)[tier]
+        return ring_shape("Петля оберега",(0,.3),.24,.08,leather) | {
+            shard("Лист оберега",(-.11,-.54,.12),(.18,.39,.12),.34,[green,shade],.41),
+            gem((.04,-.15,.42),shade,.68+tier*.12)
+        }
     if item.get("model"):
         return game_model(item["model"])
     tier = min(4,max(0,(item["level"]-1)//2))
@@ -389,6 +406,21 @@ def ore(color):
 
 
 def icon_skill(key):
+    if key == "thornbolt":
+        return arrows([(-65,-.22,.04,.94),(-38,.07,.08,1.19),(-14,.32,.08,.86)],lime)
+    if key == "rootgrasp":
+        return line([(-.65,-.35),(-.39,-.07),(-.12,-.17),(.11,.18),(.51,.42)],leather,.17) | line(
+            [(-.12,-.17),(-.11,.16),(-.36,.41)],green,.15) | line([(.11,.18),(.24,-.05),(.58,-.12)],mint,.12)
+    if key == "wildleap":
+        return {facet("Подушечка лапы",(0,-.22,.12),(.37,.30,.15),gold,2),
+                *[facet("След когтя",(x,y,.11),(.14,.22,.11),lime,1) for x,y in [(-.41,.10),(-.16,.33),(.16,.33),(.41,.1)]]}
+    if key == "thornstorm":
+        return ring_shape("Круг шипов",(0,0),.48,.14,green) | {
+            shard("Шип",(math.cos(a)*.38,math.sin(a)*.38,.13),(math.cos(a)*.67,math.sin(a)*.67,.2),.12,[green,lime],.35)
+            for a in [i*math.tau/8 for i in range(8)]
+        }
+    if key == "grovepower":
+        return {shard("Живой лист",(-.38,-.46,.11),(.42,.54,.11),.41,[green,lime,mint],.47),gem((.07,.06,.47),gold,.82)} | ring_shape("Сияние рощи",(0,0),.65,.075,mint)
     if key == "cleave": return slash(orange) | {bar("Секира",(-.42,-.50),(.39,.37),.125,leather), slab("Лезвие",[(.16,.24),(.24,.62),(.64,.53),(.66,.09)],steel,.22)}
     if key in ("charge","dash","tumble","onslaught","blink"):
         colors = {"charge":(orange,gold),"dash":(mint,ivory),"tumble":(lime,ivory),"onslaught":(gold,cream),"blink":(violet,lilac)}
@@ -605,13 +637,14 @@ def palette():
     icons["slot-weapon"] = lambda: game_model("w_axe")
     icons["slot-offhand"] = lambda: game_model("w_shield")
     for key, model in {
-        "portrait-berserker":"k_Barbarian","portrait-archer":"k_Ranger","portrait-mage":"k_Mage","portrait-paladin":"k_Knight",
+        "portrait-berserker":"k_Barbarian","portrait-archer":"k_Ranger","portrait-mage":"k_Mage","portrait-paladin":"k_Knight","portrait-druid":"k_Druid",
         "boss-gremlin_king":"k_OrcBrute","boss-gnome_lord":"k_Hoarder","boss-ringmaster":"k_Clown","boss-bonelord":"k_Necromancer"
     }.items():
         icons[key] = lambda model=model: portrait(model)
     icons["boss-spider_queen"] = spider
     for key, model in [("berserker","w_axe"),("archer","w_bow2"),("mage","w_staff3"),("paladin","w_shield2")]:
         icons["class-"+key] = lambda model=model: game_model(model)
+    icons["class-druid"] = lambda: icon_skill("grovepower")
     return icons
 
 

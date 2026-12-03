@@ -1,0 +1,28 @@
+#touch-controls { display: none; }
+#game.touch #touch-controls { display: block; position: absolute; inset: 0; z-index: 15; pointer-events: none; }
+#game.touch #touch-stick {
+  position: absolute; left: max(1em, env(safe-area-inset-left)); bottom: max(2.4em, env(safe-area-inset-bottom));
+  width: clamp(5.5em, 19vw, 8em); aspect-ratio: 1; display: grid; place-items: center;
+  border: 1px solid #d5b98088; border-radius: 50%; background: #19212c9e; box-shadow: inset 0 0 1.2em #09111fc9;
+  touch-action: none; pointer-events: auto;
+}
+#game.touch #touch-stick i { width: 43%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #e6ca8e; background: #ac8545d9; box-shadow: 0 .2em .5em #0009; pointer-events: none; }
+#game.touch #touch-interact { position: absolute; left: max(1em, env(safe-area-inset-left)); bottom: 11em; width: 3.8em; height: 3.8em; pointer-events: auto; }
+#game.touch #combat { left: auto; right: max(.75em, env(safe-area-inset-right)); bottom: 3.1em; justify-items: end; gap: .35em; }
+#game.touch #combat .slot { width: clamp(40px, 10vw, 49px); height: clamp(40px, 10vw, 49px); }
+#game.touch #combat .slot.empty { display: none; }
+#game.touch #combat .key, #game.touch #btn-bag kbd { display: none; }
+#game.touch #quick { position: static; transform: none; margin: 0; display: flex; gap: .35em; }
+#game.touch #mainrow { display: grid; justify-items: end; gap: .35em; }
+#game.touch #side { order: 2; }
+#game.touch #slots { display: grid; grid-template-columns: repeat(4, max-content); max-width: 55vw; pointer-events: auto; }
+#game.touch #corner { bottom: .45em; }
+#game.touch #chat { bottom: 12.5em; max-width: 15em; }
+#game.touch #tracker { max-width: 16em; }
+#game.touch:has(.win:not(.hidden)) #touch-controls,
+#game.touch:has(.win:not(.hidden)) #combat { visibility: hidden; }
+@media (max-height: 490px) {
+  #game.touch #touch-stick { bottom: 1.4em; width: 6.5em; }
+  #game.touch #touch-interact { bottom: 8.4em; }
+  #game.touch #combat .slot { width: 39px; height: 39px; }
+}

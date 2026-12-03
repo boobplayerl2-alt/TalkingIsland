@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadProp, FILES } from '../assets.js';
 import { PI } from './paint.js';
 import { CITY_LEVELS, dress, windAmp } from '../terrain.js';
+import { addPropInstances } from './instances.js';
 
 export function buildTown(W) {
   const { scene, obst, city, lights, emitters, fires, winGlow } = W;
@@ -217,7 +218,7 @@ export function buildTown(W) {
 
   Promise.all([loadProp(FILES.m_town), loadProp(FILES.m_camp), loadProp(FILES.m_kaykit)]).then((libs) => {
     libs.forEach((l) => l.scene.updateMatrixWorld(true));
-    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), M = new THREE.Matrix4();
+    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
     const swayMats = new Map(), sway = (m, name) => { const a = windAmp(name); if (!a) return m; const k = m.uuid + a; if (!swayMats.has(k)) swayMats.set(k, dress(m, true, false, a)); return swayMats.get(k); };      // деревья, флаги и шары качаются на ветру
     const flatMats = new Map(), flatMat = (m) => { if (!flatMats.has(m)) { const c = m.clone(); c.defines = { ...(c.defines || {}), NO_TERRAIN: '' }; flatMats.set(m, c); } return flatMats.get(m); };
     for (const [key, list] of jobs) {
@@ -228,10 +229,7 @@ export function buildTown(W) {
       node.traverse((o) => {
         if (!o.isMesh) return;
         rel.multiplyMatrices(inv, o.matrixWorld);
-        const im = new THREE.InstancedMesh(o.geometry, flat ? flatMat(o.material) : sway(o.material, name), list.length);
-        list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(m, rel)));
-        if (name.startsWith('floor_dirt')) { const c = new THREE.Color(0xa87a4a); for (let i = 0; i < list.length; i++) im.setColorAt(i, c); }      // земля набора серая: подкрашиваем в бурый
-        im.castShadow = !name.startsWith('floor_'); im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
+        addPropInstances(scene, name, o.geometry, flat ? flatMat(o.material) : sway(o.material, name), list, rel);
       });
     }
   }).catch((err) => console.warn('Библиотека города не загрузилась:', err));

@@ -2,7 +2,7 @@
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
-import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, MATS, LAIRS, MAX_LEVEL, xpToNext, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
+import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, ITEMS, MATS, LAIRS, MAX_LEVEL, xpToNext, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
 import { Actor } from '../assets.js';
 
 export async function initEnemies(W) {
@@ -116,7 +116,11 @@ function killEnemy(e) {
     vfx.pillar(e.pos, 3, 22, 0xff5a3a, 1.4); vfx.ring(e.pos, 0xff6a3a, 2, 18, 0.9); vfx.kick(0.9);
     sfx.play('bossdown');
     for (const [id, n] of Object.entries(b.loot.mats)) W.spawnDrop('mat', e.pos, { id, n });
-    if (!P.bossKills[e.type]) W.spawnDrop('item', e.pos, makeItem(b.loot.item));           // именная вещь выдаётся один раз
+    const weapon = b.loot.weapons?.[P.clsId];
+    if (weapon && !P.bossWeapons[e.type] && !G.drops.some(d => d.payload?.bossReward === e.type)) {
+      W.spawnDrop('item', e.pos, { ...makeItem(weapon), bossReward: e.type });
+    }
+    if (!P.bossKills[e.type] && b.loot.item && ITEMS[b.loot.item]?.slot !== 'weapon') W.spawnDrop('item', e.pos, makeItem(b.loot.item));
     P.bossKills[e.type] = (P.bossKills[e.type] || 0) + 1;
     G.bossNext[e.type] = Date.now() + b.respawn * 1000;                                  // личный таймер, переживает выход из игры
     clearBossMess(e);

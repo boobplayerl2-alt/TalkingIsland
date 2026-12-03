@@ -1,6 +1,7 @@
 // Состояние игры и героя, пересчёт показателей, сохранение
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
+import { applySetBonuses } from '../sets.js';
 import * as THREE from 'three';
 import { CONFIG, CLASSES, SKILLS, ITEMS, CAMP, SPAWN, EQUIP_SLOTS, QUALITY } from '../data.js';
 import { Actor } from '../assets.js';
@@ -32,7 +33,7 @@ const P = {
   cls, clsId: cls.id, name: HERO.name, actor: new Actor(cls.model), level: 1, xp: 0, sp: 0, coins: CONFIG.start.coins,
   hpPotions: CONFIG.start.hpPotions, mpPotions: CONFIG.start.mpPotions,
   bag: [], mats: {}, equip: { weapon: makeItem(cls.startWeapon) },
-  skills: [...cls.startSkills], quests: {}, bossKills: {}, fire: 'camp',
+  skills: [...cls.startSkills], quests: {}, bossKills: {}, bossWeapons: {}, fire: 'camp',
   stats: {}, hp: 1, mp: 1, cds: {}, dashCd: 0, potionCd: 0, mpPotionCd: 0, rageT: 0,
   move: new THREE.Vector3(), hasMove: false, attackTarget: null, target: null, atkTimer: 0, pending: null,
   dashT: 0, dashDir: new THREE.Vector3(), dashSpeed: 0, invuln: 0, lock: 0, combatT: 0,
@@ -47,6 +48,7 @@ function recalc() {
   const b = cls.base, pl = cls.perLevel, L = P.level - 1, s = P.stats, has = (id) => P.skills.includes(id);
   const eq = { atk: 0, def: 0, hp: 0, mp: 0, crit: 0 };
   for (const slot of EQUIP_SLOTS) { const it = P.equip[slot]; if (!it) continue; const k = upMult(it); for (const key in eq) eq[key] += (it[key] || 0) * (key === 'crit' ? 1 : k); }
+  applySetBonuses(P.equip, eq);
   const buff = P.rageT > 0 ? SKILLS[P.buffSkill ?? cls.slots[4]] : null;
   s.atk = (b.atk + pl.atk * L + eq.atk) * (has('mastery') ? 1 + SKILLS.mastery.atk : 1) * (buff ? 1 + buff.atk : 1);
   s.def = b.def + pl.def * L + eq.def;
@@ -71,7 +73,7 @@ function syncWeapon() {
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };
@@ -84,6 +86,9 @@ function load() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || !d.equip) return false;
     for (const k of SAVED) if (d[k] !== undefined) P[k] = d[k];
+    if (!d.bossWeapons && cls.id === 'berserker') for (const id of ['gremlin_king', 'gnome_lord']) {
+      if (P.bossKills[id]) P.bossWeapons[id] = true;
+    }
     G.bossNext = d.bossNext || {};
     while (P.bar.length < 12) P.bar.push(null);
     P.clsId = cls.id;
