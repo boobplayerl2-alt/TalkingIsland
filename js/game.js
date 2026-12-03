@@ -316,6 +316,28 @@ const preview = {
     this.scene.add(this.actor.root, new THREE.HemisphereLight(0xfff2dc, 0x30343c, 2.0), d, rim);
     this.fresh = true; syncWeapon();
   },
+  drawPortrait() {
+    if (this.portraitDone) return;
+    this.mount(document.getElementById('herocanvas'));
+    if (!this.r) { this.portraitDone = true; return; }
+    if (!this.actor.model && !this.actor.parts.group.visible) return;
+    this.portraitDone = true;
+    const head = this.actor.model?.getObjectByName('head');
+    if (!head) return;                                      // для запасной фигуры остаётся рисунок
+
+    const canvas = document.getElementById('portrait-art');
+    const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
+    this.actor.root.rotation.y = 0.28;
+    this.actor.update(0);
+    const target = head.getWorldPosition(new THREE.Vector3());
+    target.y += 0.12;
+    camera.position.copy(target).add(new THREE.Vector3(0, 0.06, 2.85));
+    camera.lookAt(target);
+    this.r.setSize(canvas.width / this.r.getPixelRatio(), canvas.height / this.r.getPixelRatio(), false);
+    this.r.render(this.scene, camera);
+    canvas.getContext('2d').drawImage(this.r.domElement, 0, 0, canvas.width, canvas.height);
+    canvas.hidden = false;
+  },
   render(dt) {
     if (!this.r) return;
     const cv = this.r.domElement, w = cv.clientWidth, h = cv.clientHeight;
@@ -900,16 +922,31 @@ function spawnDrop(kind, pos, payload) {
   G.drops.push({ kind, payload, obj: g, spin: m, t: 0 });
 }
 function pickUp(d) {
-  if (d.kind === 'coins') { P.coins += d.payload; floatAt(P.pos, 2.8, `+${d.payload} монет`, 'gold'); sfx.play('coin'); }
-  else if (d.kind === 'potion') { if (d.payload === 'hp') P.hpPotions++; else P.mpPotions++; ui.log(`Подобрано: зелье ${d.payload === 'hp' ? 'здоровья' : 'маны'}`); sfx.play('pick'); }
-  else if (d.kind === 'mat') { addMat(d.payload.id, d.payload.n); ui.log(`Трофей: ${MATS[d.payload.id].name}${d.payload.n > 1 ? ` ×${d.payload.n}` : ''}`); sfx.play('pick'); }
-  else {
+  if (d.kind === 'coins') {
+    P.coins += d.payload;
+    floatAt(P.pos, 2.8, `+${d.payload} монет`, 'gold');
+    ui.showLoot('coins', 'Монеты', d.payload);
+    sfx.play('coin');
+  } else if (d.kind === 'potion') {
+    const name = d.payload === 'hp' ? 'Зелье здоровья' : 'Зелье маны';
+    if (d.payload === 'hp') P.hpPotions++; else P.mpPotions++;
+    ui.log(`Подобрано: ${name.toLowerCase()}`);
+    ui.showLoot(d.payload, name, 1);
+    sfx.play('pick');
+  } else if (d.kind === 'mat') {
+    const { id, n } = d.payload, name = MATS[id].name;
+    addMat(id, n);
+    ui.log(`Трофей: ${name}${n > 1 ? ` ×${n}` : ''}`);
+    ui.showLoot('mat', name, n);
+    sfx.play('pick');
+  } else {
     if (P.bag.length >= CONFIG.bagSize) {
       if (!d.warned) { d.warned = true; ui.log('<span class="bad">Сумка полна.</span> Продай лишнее кузнецу.'); }
       return false;
     }
     P.bag.push(d.payload);
     ui.log(`Добыча босса: <span style="color:#ff9d42">${d.payload.name}</span>`);
+    ui.showLoot(d.payload.slot, d.payload.name, 1, d.payload);
     sfx.play('quest');
   }
   ui.refresh();
@@ -1626,6 +1663,7 @@ function tick() {
 
   ui.update();
   if (frame % 6 === 0) ui.drawMinimap();
+  preview.drawPortrait();
   if (ui.isOpen('char')) preview.render(dt);
   countFrame();
   if (quality < 2 && !applyQuality.done && world.cover.length) { applyQuality.done = true; applyQuality(quality); }      // трава подгружается позже: применяем сохранённое качество к ней

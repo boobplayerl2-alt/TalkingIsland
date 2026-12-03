@@ -1,6 +1,6 @@
 // ============================================================================
-//  ИНТЕРФЕЙС. Боевой экран: портрет и шкалы слева сверху, мини-карта и задания
-//  справа сверху, 12 быстрых слотов снизу по центру, чат слева снизу.
+//  ИНТЕРФЕЙС. Боевой экран: герой и задания слева, компас и зелья справа,
+//  12 быстрых слотов снизу по центру, добыча и чат слева снизу.
 //  Окна: рюкзак (I), персонаж (P), умения (K), карта (M), журнал (J).
 // ============================================================================
 import { CONFIG, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
@@ -25,6 +25,7 @@ const ART = {
   dash: ['#6ac0ff', '#0c2a4a', '<path d="M7 9h8l12 15-12 15H7l12-15z" fill="#e8f6ff" opacity=".55"/><path d="M21 9h8l12 15-12 15h-8l12-15z" fill="#fff"/>'],
   hp: ['#ff6a5a', '#4a0c0c', FLASK('#e2392c')],
   mp: ['#5aa2ff', '#0c1c4a', FLASK('#2f7fe0')],
+  coins: ['#8c6b38', '#322419', '<circle cx="24" cy="24" r="13" fill="#e1ae53" stroke="#ffe0a2" stroke-width="2"/><path d="M24 15l6 9-6 9-6-9z" fill="#ffe2a0"/>'],
   weapon: ['#8d97a6', '#1c2026', AXE],
   armor: ['#9a8f7a', '#221e18', '<path d="M11 7l9 4h8l9-4 6 11-7 4v19H12V22l-7-4z" fill="#eef0f3"/><path d="M24 11v30M12 28h24" stroke="#6b7078" stroke-width="2"/>'],
   toughness: ['#7fbf7a', '#12301a', '<path d="M24 5l16 6v12c0 10-7 17-16 21C15 40 8 33 8 23V11z" fill="#eaf7e8"/><path d="M24 15v16M16 23h16" stroke="#2c6a36" stroke-width="4"/>'],
@@ -137,7 +138,6 @@ export class UI {
     };
     make($('quick'), { kind: 'hp', key: 'Z', total: pc.hp.cd, run: () => actions.usePotion('hp') }).ico.innerHTML = art('hp');
     make($('quick'), { kind: 'mp', key: 'X', total: pc.mp.cd, run: () => actions.usePotion('mp') }).ico.innerHTML = art('mp');
-    make($('quick'), { kind: 'none' }); make($('quick'), { kind: 'none' });
     make($('side'), { kind: 'weapon', run: () => this.toggleWin('char') });
     make($('side'), { kind: 'dash', key: 'Пробел', total: CONFIG.dash.cd, run: actions.dash }).ico.innerHTML = art('dash');
     for (let i = 0; i < 12; i++) make($('slots'), { kind: 'skill', i, key: BAR_LABELS[i], run: () => actions.castSlot(i) });
@@ -249,7 +249,7 @@ export class UI {
     if (P.dead) $('death-count').textContent = Math.ceil(P.respawnT);
     this.tick++;
     if (this.tick % 10 === 0) { this.renderBuffs(); if (this.tipEl) this.showTip(); }
-    if (this.tick % 30 === 0) { this.renderTracker(); if (this.isOpen('map')) this.drawMap(); }
+    if (this.tick % 30 === 1) { this.renderTracker(); if (this.isOpen('map')) this.drawMap(); }
   }
   renderBuffs() {
     const { P } = this.g, list = [];
@@ -268,13 +268,14 @@ export class UI {
   drawMinimap() {
     const { P, G, world } = this.g;
     const c = $('minimap'), x = c.getContext('2d'), W = c.width, H = c.height, u = W / 300, cs = 9;
-    const mx = (v) => (v - P.pos.x) * u + W / 2, mz = (v) => (v - P.pos.z) * u + H / 2;
+    const cx = W / 2, cy = H / 2;
+    const mx = (v) => (v - P.pos.x) * u + cx, mz = (v) => (v - P.pos.z) * u + cy;
     for (let py = 0; py < H; py += cs) for (let px = 0; px < W; px += cs) {
       const wx = P.pos.x + (px + cs / 2 - W / 2) / u, wz = P.pos.z + (py + cs / 2 - H / 2) / u;
       x.fillStyle = !onIsland(wx, wz) ? '#2c5f7c' : onIsland(wx, wz, 14) ? ZONES[zoneAt(wx, wz)].tint : '#c8b98a';
       x.fillRect(px, py, cs, cs);
     }
-    x.fillStyle = 'rgba(10,12,14,0.3)'; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(26,26,54,0.72)'; x.fillRect(0, 0, W, H);
     // рельеф: холмы с тенью и светлой макушкой
     for (const h of world.hills ?? []) {
       const hx = mx(h.x), hz = mz(h.z), r = h.r * u;
@@ -284,7 +285,7 @@ export class UI {
     }
     x.lineCap = x.lineJoin = 'round';
     for (const road of ROADS) {
-      x.strokeStyle = road.kind === 'stone' ? '#e0d8c0' : '#b09464'; x.lineWidth = road.kind === 'stone' ? 3 : 2;
+      x.strokeStyle = road.kind === 'stone' ? '#bcb1ac' : '#91847f'; x.lineWidth = road.kind === 'stone' ? 4 : 2.5;
       x.beginPath();
       road.pts.forEach(([px, pz], i) => { if (i === 0) x.moveTo(mx(px), mz(pz)); else x.lineTo(mx(px), mz(pz)); });
       x.stroke();
@@ -303,16 +304,18 @@ export class UI {
       const r = e.boss ? 4 : 1.8;
       x.fillRect(mx(e.pos.x) - r, mz(e.pos.z) - r, r * 2, r * 2);
     }
-    // метки целей: ромб, прижатый к краю, если цель за пределами фрагмента
+    // Метки дальних целей прижимаются к внутреннему кругу компаса.
     const stg = this.g.storyTarget();
-    for (const m of [...this.questMarks(), ...(stg ? [{ x: stg.x, z: stg.z, color: '#ffd76a' }] : [])]) {
-      const px = Math.max(9, Math.min(W - 9, mx(m.x))), py = Math.max(9, Math.min(H - 9, mz(m.z)));
+    for (const m of [...this.questMarks(), ...(stg ? [{ x: stg.x, z: stg.z, color: '#8ff4de' }] : [])]) {
+      const dx = mx(m.x) - cx, dz = mz(m.z) - cy, radius = Math.min(cx, cy) - 30;
+      const scale = Math.min(1, radius / Math.hypot(dx, dz));
+      const px = cx + dx * scale, py = cy + dz * scale;
       x.fillStyle = m.color; x.strokeStyle = '#000'; x.lineWidth = 1.5;
       x.beginPath(); x.moveTo(px, py - 6); x.lineTo(px + 6, py); x.lineTo(px, py + 6); x.lineTo(px - 6, py); x.closePath(); x.fill(); x.stroke();
     }
     // стрелка направления героя
-    const ry = P.actor.root.rotation.y, dx = Math.sin(ry), dz = Math.cos(ry), cx = W / 2, cy = H / 2;
-    x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 1.5;
+    const ry = P.actor.root.rotation.y, dx = Math.sin(ry), dz = Math.cos(ry);
+    x.fillStyle = '#ffe5ae'; x.strokeStyle = '#121425'; x.lineWidth = 1.5;
     x.beginPath(); x.moveTo(cx + dx * 9, cy + dz * 9); x.lineTo(cx - dx * 5 - dz * 6, cy - dz * 5 + dx * 6); x.lineTo(cx - dx * 2, cy - dz * 2); x.lineTo(cx - dx * 5 + dz * 6, cy - dz * 5 - dx * 6); x.closePath(); x.fill(); x.stroke();
   }
   questMarks() {
@@ -433,10 +436,22 @@ export class UI {
     while (box.children.length > 6) box.firstChild.remove();
     setTimeout(() => e.classList.add('old'), 9000);
   }
+  showLoot(icon, name, amount, item) {
+    const feed = $('loot-feed'), row = el('div', 'loot-row', art(icon));
+    const title = el('b');
+    title.textContent = name;
+    if (item) title.style.color = rarity(item)[1];
+    const count = el('em');
+    count.textContent = `+${amount}`;
+    row.append(title, count);
+    feed.appendChild(row);
+    while (feed.children.length > 3) feed.firstChild.remove();
+    setTimeout(() => row.remove(), 4800);
+  }
   hurt() { const v = $('vignette'); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
   banner(text) { const b = $('banner'); b.textContent = text; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
 
-  // ----- задания: список под мини-картой и журнал (J) ----------------------------
+  // ----- задания: список на боевом экране и журнал (J) ---------------------------
   goalLine(id) {
     const q = QUESTS[id], st = this.g.P.quests[id];
     if (st.s === 'ready') return 'Вернитесь за наградой';
