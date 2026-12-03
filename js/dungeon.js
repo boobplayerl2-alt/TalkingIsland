@@ -65,7 +65,7 @@ export function createDungeon(ctx) {
       if (!inst.has(name)) inst.set(name, []);
       inst.get(name).push(new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(sx, sy, sx)));
     };
-    const block = (x, z, r) => world.obst.add(x, z, r);
+    const block = (x, z, r) => world.obst.add(x, z, r, true);
     const torch = (x, z) => { put('torch_lit', x, z, 0, 1.5, 1.5); world.emitters.push({ kind: 'fire', x, z }); };
     const H = DNG.cell / 2;
     let n = 0;
@@ -161,7 +161,7 @@ export function createDungeon(ctx) {
     recalc(); P.hp = P.stats.maxHp; P.mp = P.stats.maxMp; P.cds = {};
     st.kills = 0; st.gateOpen = false;
     for (const m of st.gate) m.visible = true;
-    if (st.gateGone) { st.gateObst = st.gateObst.map((o) => world.obst.add(o.x, o.z, o.r)); st.gateGone = false; }
+    if (st.gateGone) { st.gateObst = st.gateObst.map((o) => world.obst.add(o.x, o.z, o.r, true)); st.gateGone = false; }
     clearMobs(); populate();
     G.dng = true;
     P.pos.set(DNG_SPAWN.x, 0, DNG_SPAWN.z); P.hasMove = false; P.target = null;

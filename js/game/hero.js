@@ -53,7 +53,7 @@ function aimDir() {
 const busy = () => P.dead || P.lock > 0 || P.dashT > 0;
 const hitAll = (shape, pos, d, mult, opts) => {
   W.breakables?.hit(shape, pos, d);                         // умение задевает бочки и ящики (js/breakables.js)
-  for (const e of G.enemies) if (e.actor && e.state !== 'dead' && inShape(shape, pos, d, e.pos, e.tpl.radius)) damageEnemy(e, mult, opts);
+  for (const e of G.enemies) if (e.actor && e.state !== 'dead' && inShape(shape, pos, d, e.pos, e.tpl.radius)) damageEnemy(e, mult, { ...opts, from: pos });
 };
 
 function castSkill(id) {
@@ -62,6 +62,13 @@ function castSkill(id) {
   if (busy() || (P.cds[id] || 0) > 0) return;
   if (inCity(P.pos)) { floatAt(P.pos, 2.8, 'Мирная зона', 'xp'); return; }
   if (P.mp < s.mp) { floatAt(P.pos, 2.8, 'Мало маны', 'xp'); return; }
+  let groundTarget;
+  if (s.type === 'ground') {
+    const dx = G.cursor.x - P.pos.x, dz = G.cursor.z - P.pos.z;
+    const k = Math.min(1, s.castRange / (Math.hypot(dx, dz) || 1));
+    groundTarget = { x: P.pos.x + dx * k, z: P.pos.z + dz * k };
+    if (world.obst.blocksAttack(P.pos, groundTarget)) { floatAt(P.pos, 2.8, 'Путь преграждён', 'xp'); return; }
+  }
   const dir = aimDir().clone();
   P.mp -= s.mp;
   P.cds[id] = s.cd;
@@ -91,8 +98,7 @@ function castSkill(id) {
     P.actor.attack(s.hits * s.interval * 0.45, 'spin');
   } else if (s.type === 'ground') {
     const shape = { shape: 'circle', radius: s.radius };
-    const dx = G.cursor.x - P.pos.x, dz = G.cursor.z - P.pos.z, d = Math.hypot(dx, dz);
-    const k = d > s.castRange ? s.castRange / d : 1, at = { x: P.pos.x + dx * k, z: P.pos.z + dz * k };
+    const at = groundTarget;
     P.lock = 0.45;
     P.actor.attack(s.delay * 0.7, 'smash');
     sfx.play('swing');
@@ -194,7 +200,7 @@ function updatePlayer(dt) {
     if (P.pending.t <= 0) {
       const t = P.pending.target;
       P.pending = null;
-      if (t.state !== 'dead' && dist2(P.pos, t.pos) <= s.range + t.tpl.radius + 1.2) {
+      if (t.state !== 'dead' && dist2(P.pos, t.pos) <= s.range + t.tpl.radius + 1.2 && !world.obst.blocksAttack(P.pos, t.pos)) {
         { const dx = t.pos.x - P.pos.x, dz = t.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; aim.set(dx / d, 0, dz / d);
           if (cls.ranged) vfx.streak(P.pos, aim, d, 0.35, cls.ranged, 0.22); else vfx.slash(P.pos, aim, s.range + 1, 1.5, 0xfff0d0, 0.16); }      // след обычного удара
         damageEnemy(t, 1);
@@ -206,7 +212,11 @@ function updatePlayer(dt) {
   let moving = false;
   if (P.dashT > 0) {
     P.dashT -= dt;
-    P.pos.x += P.dashDir.x * P.dashSpeed * dt; P.pos.z += P.dashDir.z * P.dashSpeed * dt;
+    const dx = P.dashDir.x * P.dashSpeed * dt, dz = P.dashDir.z * P.dashSpeed * dt;
+    const cover = world.obst.firstCover(P.pos, { x: P.pos.x + dx, z: P.pos.z + dz });
+    const step = cover < 1 ? Math.max(0, cover - .02) : 1;
+    if (cover < 1) P.dashT = 0;
+    P.pos.x += dx * step; P.pos.z += dz * step;
     moving = true;
   } else if (P.lock <= 0) {
     if (P.path) {                                            // автопроход по точкам (проверочный замер пути)
@@ -219,6 +229,7 @@ function updatePlayer(dt) {
       const d = dist2(P.pos, t.pos), reach = s.range + t.tpl.radius;
       if (t.state === 'dead' || !t.actor) P.attackTarget = null;
       else if (d > reach) moving = stepPlayer(t.pos, dt);
+      else if (world.obst.blocksAttack(P.pos, t.pos)) { P.attackTarget = null; floatAt(P.pos, 2.8, 'Цель за преградой', 'xp'); }
       else {
         if (!P.channel) P.actor.root.rotation.y = Math.atan2(t.pos.x - P.pos.x, t.pos.z - P.pos.z);
         if (P.atkTimer <= 0 && !P.pending) {

@@ -25,7 +25,7 @@ export function buildCamp(W) {
     prevOpen = open;
     if (open || i === N) continue;
     put('fence_wood_straight', dx, dz, -a, seg / 1.15, 0);
-    for (const t of [-0.33, 0, 0.33]) obst.add(C.x + dx - Math.sin(a) * seg * t, C.z + dz + Math.cos(a) * seg * t, 0.9);
+    for (const t of [-0.33, 0, 0.33]) obst.add(C.x + dx - Math.sin(a) * seg * t, C.z + dz + Math.cos(a) * seg * t, 0.9, true);
   }
   function lamp(x, z) { const l = new THREE.PointLight(0xffa050, 14, 14, 1.8); l.position.set(x, 2.6, z); scene.add(l); lights.push(l); }
 

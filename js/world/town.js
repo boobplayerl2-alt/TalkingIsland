@@ -6,13 +6,14 @@ import { loadProp, FILES } from '../assets.js';
 import { PI } from './paint.js';
 import { CITY_LEVELS, dress, windAmp } from '../terrain.js';
 import { addPropInstances } from './instances.js';
+import { makeMasonryMaterial } from './masonry.js';
 
 export function buildTown(W) {
   const { scene, obst, city, lights, emitters, fires, winGlow } = W;
   const C = city, R = C.r, jobs = new Map(), blocked = [];
   // Предмет из библиотек: имя узла, место относительно центра города, поворот, масштаб, радиус препятствия
   const put = (name, dx, dz, ry = 0, s = 1, r = 0, y = 0) => {
-    if (r) { obst.add(C.x + dx, C.z + dz, r); blocked.push([dx, dz, r]); }
+    if (r) { obst.add(C.x + dx, C.z + dz, r, name.startsWith('building_')); blocked.push([dx, dz, r]); }
     const key = Array.isArray(s) ? name + '|flat' : name, sc = Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s);      // масштаб тройкой чисел: предмет стоит сам по себе, рельеф его не сдвигает
     if (!jobs.has(key)) jobs.set(key, []);
     jobs.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(C.x + dx, y, C.z + dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), sc));
@@ -67,14 +68,14 @@ export function buildTown(W) {
     put(gate ? 'wall_straight_gate' : 'wall_straight', dx, dz, -(a + PI / 2), WS);
     if (gate) {
       for (const sd of [-1, 1]) {
-        obst.add(C.x + dx + tx * sd * 6.2, C.z + dz + tz * sd * 6.2, 3); blocked.push([dx + tx * sd * 6.2, dz + tz * sd * 6.2, 3]);
+        obst.add(C.x + dx + tx * sd * 6.2, C.z + dz + tz * sd * 6.2, 3, true); blocked.push([dx + tx * sd * 6.2, dz + tz * sd * 6.2, 3]);
         const ix = Math.cos(a) * (WR - 7), iz = Math.sin(a) * (WR - 7);
         put('building_tower_A_blue', ix + tx * sd * 14, iz + tz * sd * 14, face(-Math.cos(a), -Math.sin(a)), 8, 4.6);
         put('post_lantern', Math.cos(a) * (R - 14) + tx * sd * 6.6, Math.sin(a) * (R - 14) + tz * sd * 6.6, face(-tx * sd, -tz * sd), 1.35, 0.4); lamps.push({ x: C.x + Math.cos(a) * (R - 14) + tx * sd * 6.6, z: C.z + Math.sin(a) * (R - 14) + tz * sd * 6.6 });
         man(Math.cos(a) * (R - 6) + tx * sd * 5.6, Math.sin(a) * (R - 6) + tz * sd * 5.6, face(-Math.cos(a), -Math.sin(a)), sd > 0 ? 'npc_knight' : 'npc_knight2', { kind: 'soldier', talk: sd > 0, key: `towngate${i}`, title: 'Страж ворот' });
       }
       put(sdSign(i), Math.cos(a) * (R - 20) + tx * 7.5, Math.sin(a) * (R - 20) + tz * 7.5, face(-Math.cos(a), -Math.sin(a)), 1.4, 0.5);
-    } else for (const t of [-0.33, 0, 0.33]) { obst.add(C.x + dx + tx * chord * t, C.z + dz + tz * chord * t, 3.6); }
+    } else for (const t of [-0.33, 0, 0.33]) { obst.add(C.x + dx + tx * chord * t, C.z + dz + tz * chord * t, 3.6, true); }
   }
   function sdSign(i) { return i % 20 === 0 ? 'sign_left' : 'sign_right'; }
 
@@ -218,7 +219,8 @@ export function buildTown(W) {
 
   Promise.all([loadProp(FILES.m_town), loadProp(FILES.m_camp), loadProp(FILES.m_kaykit)]).then((libs) => {
     libs.forEach((l) => l.scene.updateMatrixWorld(true));
-    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
+    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), hinge = new THREE.Matrix4();
+    const masonry = makeMasonryMaterial();
     const swayMats = new Map(), sway = (m, name) => { const a = windAmp(name); if (!a) return m; const k = m.uuid + a; if (!swayMats.has(k)) swayMats.set(k, dress(m, true, false, a)); return swayMats.get(k); };      // деревья, флаги и шары качаются на ветру
     const flatMats = new Map(), flatMat = (m) => { if (!flatMats.has(m)) { const c = m.clone(); c.defines = { ...(c.defines || {}), NO_TERRAIN: '' }; flatMats.set(m, c); } return flatMats.get(m); };
     for (const [key, list] of jobs) {
@@ -229,7 +231,11 @@ export function buildTown(W) {
       node.traverse((o) => {
         if (!o.isMesh) return;
         rel.multiplyMatrices(inv, o.matrixWorld);
-        addPropInstances(scene, name, o.geometry, flat ? flatMat(o.material) : sway(o.material, name), list, rel);
+        const door = name === 'wall_straight_gate' && o.name.includes('_door_');
+        if (door) rel.multiply(hinge.makeRotationY(o.name.includes('_left') ? -PI / 2 : PI / 2));
+        const wall = !door && (name === 'wall_straight' || name === 'wall_straight_gate');
+        const material = wall ? masonry(o.material) : flat ? flatMat(o.material) : sway(o.material, name);
+        addPropInstances(scene, door ? o.name : name, o.geometry, material, list, rel);
       });
     }
   }).catch((err) => console.warn('Библиотека города не загрузилась:', err));

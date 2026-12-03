@@ -76,6 +76,7 @@ function reviveEnemy(e) {
 
 function damageEnemy(e, mult, opts = {}) {
   if (e.state === 'dead' || !e.actor || inSafe(P.pos) || inCity(e.pos)) return;
+  if (world.obst.blocksAttack(opts.from ?? P.pos, e.pos)) return;
   const s = P.stats, crit = Math.random() < s.crit;
   let dmg = s.atk * mult * rand(0.9, 1.1) * (crit ? 2 : 1) * 100 / (100 + e.st.def);
   if (e.vulnerable) dmg *= VULNERABLE_MULT;
@@ -95,7 +96,7 @@ function damageEnemy(e, mult, opts = {}) {
       vfx.ring(e.pos, pr.color, 0.4, pr.splash || 2.2, 0.3); vfx.burst(e.pos, { n: 12, y: e.tpl.height * 0.5, color: [((pr.color >> 16) & 255) / 90, ((pr.color >> 8) & 255) / 90, (pr.color & 255) / 90], speed: 5, up: 3, life: 0.4, size: 0.3, grav: 6 });
       floatAt(e.pos, e.tpl.height + 1.1, pr.text, 'xp');
       const hit = pr.splash ? G.enemies.filter((m) => m.state !== 'dead' && m.actor && Math.hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) <= pr.splash) : [e];
-      for (const m of hit) if (m.hp > 0) damageEnemy(m, mult * pr.power, { forge: true, stun: pr.stun });
+      for (const m of hit) if (m.hp > 0) damageEnemy(m, mult * pr.power, { from: e.pos, forge: true, stun: pr.stun });
       if (e.state === 'dead') return;                         // добит ударом стихии
     }
   }
@@ -220,7 +221,7 @@ function startMove(e, id) {
   e.dir.set(dx / d, 0, dz / d);
   faceE(e, dx, dz);
   e.actor.setState('idle');
-  const hurt = (shape, pos, dir, mult) => { if (inShape(shape, pos, dir, P.pos, 0.4)) W.damagePlayer(e.st.atk * mult); };
+  const hurt = (shape, pos, dir, mult) => { if (inShape(shape, pos, dir, P.pos, 0.4) && !world.obst.blocksAttack(pos, P.pos)) W.damagePlayer(e.st.atk * mult); };
   e.skillT = (mv.cast ?? mv.time ?? 1) + tpl.gap;
   if (mv.kind === 'rest') {
     e.state = 'rest'; e.castT = mv.time; e.vulnerable = true;
@@ -240,6 +241,7 @@ function startMove(e, id) {
     for (let i = 0; i < mv.count; i++) G.timers.push({ t: i * mv.gap, fn() {
       if (e.state === 'dead' || P.dead) return;
       const at = { x: P.pos.x + rand(-1.5, 1.5), z: P.pos.z + rand(-1.5, 1.5) };
+      if (world.obst.blocksAttack(e.pos, at)) return;
       telegraph(shape, at, null, mv.time, mv.pool ? 0x8cff4a : 0xff4a36, (t) => {
         blast(shape, t.pos, null, 0.35, mv.pool ? [0.8, 2.6, 0.4] : undefined);
         hurt(shape, t.pos, null, mv.mult);
@@ -253,6 +255,11 @@ function startMove(e, id) {
     } });
   } else if (mv.kind === 'leap') {
     const shape = { shape: 'circle', radius: mv.radius }, to = { x: P.pos.x, z: P.pos.z };
+    const cover = world.obst.firstCover(e.pos, to);
+    if (cover < 1) {
+      const step = Math.max(0, cover - e.tpl.radius / d);
+      to.x = e.pos.x + dx * step; to.z = e.pos.z + dz * step;
+    }
     e.leap = { fx: e.pos.x, fz: e.pos.z, tx: to.x, tz: to.z, t: 0, start: mv.time - mv.air, air: mv.air };
     e.castT = mv.time + 0.05;
     telegraph(shape, to, null, mv.time, 0xff4a36, (t) => {
@@ -340,7 +347,7 @@ function updateEnemy(e, dt) {
         e.skillT -= dt;
         if (e.skillT <= 0) { startMove(e, tpl.cycle[e.cycleI++ % tpl.cycle.length]); break; }
       }
-      if (d > tpl.range + (tpl.ranged ? 0 : P_RADIUS)) moveToward(e, P.pos, tpl.speed, dt);
+      if (d > tpl.range + (tpl.ranged ? 0 : P_RADIUS) || world.obst.blocksAttack(e.pos, P.pos)) moveToward(e, P.pos, tpl.speed, dt);
       else {
         faceE(e, dx, dz);
         e.actor.setState('idle');
@@ -352,7 +359,7 @@ function updateEnemy(e, dt) {
       if (e.windT <= 0) {
         e.state = 'chase'; e.cd = tpl.attackInterval;
         if (tpl.ranged) spawnProjectile(e, dx / (d || 1), dz / (d || 1));
-        else if (d <= tpl.range + P_RADIUS + 1.3) W.damagePlayer(e.st.atk);
+        else if (d <= tpl.range + P_RADIUS + 1.3 && !world.obst.blocksAttack(e.pos, P.pos)) W.damagePlayer(e.st.atk);
       }
       break;
     case 'cast':
@@ -380,11 +387,13 @@ const P_RADIUS = 0.6; W.P_RADIUS = P_RADIUS;
 const PROJ = { orb: 0x4fe0ff, venom: 0x7dff4a, stone: 0x8a8880, arrow: 0x4a3524 };
 function spawnProjectile(e, dx, dz) {
   const kind = e.tpl.projectile, solid = kind === 'arrow' || kind === 'stone';
+  const muzzle = { x: e.pos.x + dx, z: e.pos.z + dz };
+  if (world.obst.blocksAttack(e.pos, muzzle)) return;
   let m;
   if (kind === 'arrow') m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 5), new THREE.MeshStandardMaterial({ color: PROJ.arrow }));
   else if (kind === 'stone') m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: PROJ.stone }));
   else m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(PROJ[kind]).multiplyScalar(3) }));
-  m.position.set(e.pos.x + dx, 1.5, e.pos.z + dz);
+  m.position.set(muzzle.x, 1.5, muzzle.z);
   if (kind === 'arrow') { m.lookAt(m.position.x + dx, 1.5, m.position.z + dz); m.rotateX(Math.PI / 2); }
   scene.add(m);
   const c = new THREE.Color(PROJ[kind]);

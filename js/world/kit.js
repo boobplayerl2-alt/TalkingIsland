@@ -104,7 +104,7 @@ export function buildKit(W) {
   const winGlow = new THREE.SpriteMaterial({ map: canvasTex(64, 64, (x, S) => { const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S); }), color: 0xffb45a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   // Готовая модель KayKit. Если файл не загрузится, на её месте останется пустое место с препятствием.
   function model(key, x, z, ry, scale, r, y = 0) {
-    if (r) obst.add(x, z, r);
+    if (r) obst.add(x, z, r, true);
     if (r >= 4 && key !== 'mine' && key !== 'windmill') for (const [fx, fz, h] of [[0, 0.72, 2.3], [0.62, -0.2, 2.6], [-0.62, -0.2, 2.6]]) {      // тёплый свет из окон: ореолы у стен
       const sp = new THREE.Sprite(winGlow), c = Math.cos(ry), s = Math.sin(ry);
       sp.position.set(x + (fx * c + fz * s) * r, h, z + (-fx * s + fz * c) * r); sp.scale.setScalar(5.2); sp.renderOrder = 6; scene.add(sp);

@@ -21,9 +21,9 @@ export function buildCircus(W) {
       if (Math.abs(da) < 0.2) continue;                     // проход на арену
       part(i % 2 ? 'cred' : 'cwht', x, z, -a + PI / 2, 0, 1.7, 0, (6.283 * RR) / N + 0.1, 3.4, 0.3);
       if (i % 4 === 0 || Math.abs(da) < 0.36) { part('dbox', x, z, 0, 0, 2.6, 0, 0.3, 5.2, 0.3); part('cgold', x, z, 0, 0, 5.6, 0, 1, 1, 1); }
-      obst.add(x, z, 2.1);
+      obst.add(x, z, 2.1, true);
     }
-    for (const a of [1.2, 2.6, 3.9, 5.2]) { const x = C.x + Math.cos(gate + a) * (RR - 3.4), z = C.z + Math.sin(gate + a) * (RR - 3.4), ry = -(gate + a) + PI / 2; part('box', x, z, ry, 0, 0.5, 0, 7, 1, 1.6); part('box', x, z, ry, 0, 1.3, 1.2, 7, 1, 1.4); obst.add(x, z, 2.6); }
+    for (const a of [1.2, 2.6, 3.9, 5.2]) { const x = C.x + Math.cos(gate + a) * (RR - 3.4), z = C.z + Math.sin(gate + a) * (RR - 3.4), ry = -(gate + a) + PI / 2; part('box', x, z, ry, 0, 0.5, 0, 7, 1, 1.6); part('box', x, z, ry, 0, 1.3, 1.2, 7, 1, 1.4); obst.add(x, z, 2.6, true); }
     const ex = C.x + Math.cos(gate) * (RR + 7), ez = C.z + Math.sin(gate) * (RR + 7);
     sign(ex + Math.cos(gate + PI / 2) * 5, ez + Math.sin(gate + PI / 2) * 5, Math.atan2(Math.cos(gate), Math.sin(gate)), 'ЦИРК', 3.4);
     folk.push({ key: 'barker', x: ex - Math.cos(gate + PI / 2) * 4, z: ez - Math.sin(gate + PI / 2) * 4, ry: Math.atan2(Math.cos(gate), Math.sin(gate)), model: 'walker_b', kind: 'peasant', talk: true, name: 'Зазывала Фрол', title: 'Бродячий цирк' });

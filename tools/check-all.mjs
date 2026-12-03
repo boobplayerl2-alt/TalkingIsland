@@ -65,7 +65,23 @@ try {
     W.castle.begin(); await sleep(2500); const n = G.enemies.filter((e) => e.castle && e.state !== 'dead').length; const st = W.castle.state; st.cleared = 3; st.time = 100; W.castle.finish(false, 'проверка'); await sleep(300);
     const rec = st.last?.res?.place; W.castle.leave(); await sleep(1500); return { ok: n > 0 && rec > 0 && !G.castle, info: `врагов ${n}, место ${rec}` }; });
   await check(page, 'Костяные чертоги: вход и счёт', async () => { const W = __game.W, G = __game.G; await W.dungeon.enter('normal'); for (let i = 0; i < 120 && !G.dng; i++) await sleep(500); await sleep(1500);
-    let e = null; for (let i = 0; i < 40 && !e; i++) { e = G.enemies.find((m) => m.dng && m.state !== 'dead' && m.actor); if (!e) { const m = G.enemies.find((x) => x.dng && x.state !== 'dead'); if (m) { __game.P.pos.set(m.pos.x, 0, m.pos.z + 3); W.focus.copy(__game.P.pos); } await sleep(500); } } const k0 = W.dungeon.state.kills; if (e) { e.hp = 1; __game.damageEnemy(e, 5); } await sleep(300); const k = W.dungeon.state.kills; W.dungeon.exit(); await sleep(800);
+    let e = null;
+    for (let i = 0; i < 40 && !e; i++) {
+      for (const mob of G.enemies) {
+        if (!mob.dng || mob.state === 'dead') continue;
+        const at = [[0, 3], [3, 0], [0, -3], [-3, 0]]
+          .map(([dx, dz]) => ({ x: mob.pos.x + dx, z: mob.pos.z + dz }))
+          .find(p => !W.world.obst.blocksAttack(p, mob.pos));
+        if (!at) continue;
+        __game.P.pos.set(at.x, 0, at.z); W.focus.copy(__game.P.pos);
+        if (mob.actor) e = mob;
+        break;
+      }
+      if (!e) await sleep(500);
+    }
+    const k0 = W.dungeon.state.kills;
+    if (e) { e.hp = 1; __game.damageEnemy(e, 5); }
+    await sleep(300); const k = W.dungeon.state.kills; W.dungeon.exit(); await sleep(800);
     return { ok: G.dng === false && k > k0, info: `повержено ${k}` }; });
   await page.screenshot({ path: path.join(ROOT, 'shots/check-all.png') }).catch(() => {});
   const errs = [...new Set(errors)];

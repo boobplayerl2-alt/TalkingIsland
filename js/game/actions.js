@@ -20,14 +20,16 @@ function addMat(id, n) { P.mats[id] = (P.mats[id] || 0) + n; if (P.mats[id] <= 0
 function giveReward(r, title) {
   if (r.coins) P.coins += r.coins;
   if (r.sp) P.sp += r.sp;
+  if (r.horse) P.horse = true;
   const sk = r.skill === 'class' ? cls.slots[4] : r.skill;
   if (sk && !P.skills.includes(sk)) { P.skills.push(sk); ui.banner(`Новый приём: ${SKILLS[sk].name}`); }
-  ui.log(`<span class="good">${title}</span>: ${[r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`].filter(Boolean).join(', ')}`);
+  ui.log(`<span class="good">${title}</span>: ${[r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`, r.horse && 'Лошадь теперь ваша. Призыв — H.'].filter(Boolean).join(', ')}`);
   if (r.xp) W.gainXp(r.xp, 0);
   recalc();
 }
 function questDone(id) {
   const q = QUESTS[id];
+  if (P.quests[id]?.s === 'done') return;
   P.quests[id] = { s: 'done', n: P.quests[id]?.n ?? 0 };
   sfx.play('quest');
   giveReward(q.reward, `Поручение выполнено: ${q.name}`);
@@ -179,6 +181,7 @@ const actions = {
     W.daily?.track('forge', 1);
     if (Math.random() < forgeChance(it)) {
       it.up = up + 1;
+      W.forgeQuestProgress?.(it.up);
       const mark = marksOf(it).length > before ? marksOf(it).pop() : null;
       ui.log(`<span class="good">Заточка удалась:</span> ${it.name} +${it.up}${mark ? `. Открыто свойство «${mark.name}»: ${mark.text}.` : ''}`);
       if (mark) ui.banner(`${it.name} +${it.up} · ${mark.name}`);
@@ -210,8 +213,11 @@ const actions = {
   },
   questAccept(id) {
     if (P.quests[id]) return;
+    const q = QUESTS[id];
     P.quests[id] = { s: 'active', n: 0 };
-    ui.log(`Новое поручение: <b>${QUESTS[id].name}</b>. ${QUESTS[id].where}`);
+    if (q.supplies) for (const [mat, amount] of Object.entries(q.supplies)) addMat(mat, amount);
+    if (q.goal.forge) W.forgeQuestProgress?.(Math.max(0, ...[P.equip.weapon, ...P.bag].filter(it => it?.slot === 'weapon' && ITEMS[it.base]?.cls === P.clsId).map(it => it.up || 0)));
+    ui.log(`Новое поручение: <b>${q.name}</b>. ${q.where}`);
     sfx.play('click'); save(); ui.refresh();
   },
   questClaim(id) { if (P.quests[id]?.s === 'ready') questDone(id); },

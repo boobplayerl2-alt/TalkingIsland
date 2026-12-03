@@ -23,6 +23,7 @@
 #game #castle-hud.siege-hud { position: absolute; left: 50%; top: 5em; transform: translateX(-50%); width: min(30em, 94vw); padding: 0.5em 0.8em 0.55em;
   pointer-events: none; z-index: 11; text-align: left; font-size: 0.95em; }
 #game .siege-hud .sh-top { display: flex; align-items: center; gap: 0.6em; }
+#game .siege-hud .sh-toggle { pointer-events: auto; min-width: 2em; padding: 0.18em 0.45em; }
 #game .siege-hud .sh-tier { width: 2.1em; height: 2.3em; font-size: 1.05em; }
 #game .siege-hud .sh-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
 #game .siege-hud .sh-title b { font: 1.3em/1.05 var(--display); color: #f4dfaa; letter-spacing: 0.03em; text-shadow: 0 0.06em 0 #1a0f06, 0 0 0.6em #000; }

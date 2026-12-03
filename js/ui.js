@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const rewardText = (r) => [r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`, r.skill && (r.skill === 'class' ? 'пятое умение класса' : `приём «${SKILLS[r.skill].name}»`)].filter(Boolean).join(' · ');
+const rewardText = (r) => [r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`, r.horse && 'лошадь', r.skill && (r.skill === 'class' ? 'пятое умение класса' : `приём «${SKILLS[r.skill].name}»`)].filter(Boolean).join(' · ');
 
 const rarity = (it) => (ITEMS[it.base].price === 0 && it.level > 1 ? QUALITY[3] : QUALITY[it.q || 0]).slice(0, 2);       // именные вещи боссов всегда эпические
 const wornSlot = (P, it) => (it.slot === 'ring' ? (P.equip.ring1 && !P.equip.ring2 ? 'ring2' : 'ring1') : it.slot);
@@ -43,7 +43,7 @@ const INTERACTIONS = {
   castle_exit: { height: 3.2, name: () => 'Выход в город', action: () => 'Покинуть замок', icon: () => 'teleport' },
   castle_banner: { height: 9.5, name: () => 'Замок гарнизона', action: castleBannerAction, icon: () => 'quest' },
   breakable: { height: 1.6, name: (o) => o.label, action: () => 'Разбить', icon: () => 'attack' },
-  stable: { height: 2.8, name: () => 'Конюшня', action: (o) => (o.mounted ? 'Спешиться' : o.owned ? 'Сесть верхом' : 'Взять лошадь'), icon: () => 'camp' },
+  stable: { height: 2.8, name: () => 'Конюшня', action: (o) => (o.mounted ? 'Спешиться' : o.owned ? 'Сесть верхом' : 'Взять коня для поручения'), icon: () => 'camp' },
   tport: { height: 4.6, name: (o) => o.portal.name, action: (o) => o.portal.open ? 'Телепорт' : `Открыть за ${o.portal.price} монет`, icon: () => 'teleport' },
 };
 
@@ -650,6 +650,8 @@ export class UI {
     if (st.s === 'done') return 'Выполнено';
     if (q.goal.reach) return 'Дойдите до площади города';
     if (q.goal.talk) return q.where;
+    if (q.goal.courier) return st.n ? 'Доставьте донесение Харальду на Южную заставу' : 'Возьмите коня у коновязи на западе города';
+    if (q.goal.forge) return `Заточите оружие у Бьорна: +${st.n} → +${q.goal.forge}`;
     const n = `${Math.min(st.n, q.goal.n)}/${q.goal.n}`;
     if (q.goal.boss) return `Победите: ${BOSSES[q.goal.boss].name} ${n}`;
     return `Истребите монстров: ${ZONES[q.goal.zone].name} ${n}`;

@@ -88,13 +88,13 @@ export function initCastle(W) {
     const inst = new Map(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), E = new THREE.Euler(), M = new THREE.Matrix4();
     const mat4 = (x, z, ry, sx, sy, y) => new THREE.Matrix4().compose(V.set(X(x), y, Z(z)), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(sx, sy, sx));
     const put = (name, x, z, ry = 0, sx = 1, sy = sx, y = 0) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push(mat4(x, z, ry, sx, sy, y)); };
-    const block = (x, z, r) => world.obst.add(X(x), Z(z), r);
+    const block = (x, z, r) => world.obst.add(X(x), Z(z), r, true);
     const torch = (x, z, y = 0.6) => { put('torch_lit', x, z, 0, 1.7, 1.7, y); world.emitters.push({ kind: 'fire', x: X(x), z: Z(z) }); };
     const mk = (name, list) => {
       let node = null; for (const l of libs) { node = l.scene.getObjectByName(name); if (node) break; }
       const out = []; if (!node) { console.warn('Для замка нет детали', name); return out; }
       const inv = new THREE.Matrix4().copy(node.matrixWorld).invert(), rel = new THREE.Matrix4();
-      node.traverse((o) => { if (!o.isMesh) return; rel.multiplyMatrices(inv, o.matrixWorld); const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(m, rel))); im.castShadow = !name.startsWith('floor_'); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); out.push(im); });
+      node.traverse((o) => { if (!o.isMesh || (name === 'wall_straight_gate' && o.name.includes('_door_'))) return; rel.multiplyMatrices(inv, o.matrixWorld); const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(m, rel))); im.castShadow = !name.startsWith('floor_'); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); out.push(im); });
       return out;
     };
     // земля вокруг и мощение двора
@@ -187,7 +187,7 @@ export function initCastle(W) {
     vfx.pillar({ x: X(GATE.x), y: 0, z: Z(GATE.z) }, 2.6, 9, 0xffb070, 0.9);
   }
   function restoreGate() {
-    if (st.gateDown) st.gateObst = world.obst.add(X(GATE.x), Z(GATE.z), 2.6);
+    if (st.gateDown) st.gateObst = world.obst.add(X(GATE.x), Z(GATE.z), 2.6, true);
     st.gateDown = false; st.gate = 1; st.banner = 1;
     for (const m of st.gateMesh) m.visible = true;
     for (const m of st.rubble ?? []) m.visible = false;
@@ -198,7 +198,7 @@ export function initCastle(W) {
   function drive(e, dt) {                                      // поведение бойца штурма; состояния march, siege и cstrike движок не трогает
     if (!e.actor) return;
     if (e.scaleMul && !e.scaled) { e.actor.root.scale.multiplyScalar(e.scaleMul); e.scaled = true; }
-    const role = e.role, dH = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), heroOk = !P.dead && st.phase === 'fight';
+    const role = e.role, dH = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), heroOk = !P.dead && st.phase === 'fight' && dH < 20 && !world.obst.blocksAttack(e.pos, P.pos);
     let lost = e.lastHp - e.hp;
     if (lost > 0.01 && role !== 'guard' && st.guards.some((g) => Math.hypot(g.pos.x - e.pos.x, g.pos.z - e.pos.z) < C.guard.radius)) {      // щитоносец рядом: половина урона возвращается
       e.hp = Math.min(e.st.hp, e.hp + lost * C.guard.block); if (Math.random() < 0.5) vfx.ring(e.pos, 0x7ab8ff, 0.5, 1.6, 0.3); lost *= 1 - C.guard.block;
@@ -239,7 +239,7 @@ export function initCastle(W) {
       if (e.castT <= 0) {
         e.state = 'chase';
         vfx.ring(e.pos, 0xffd0a0, 0.6, C.chief.strikeRadius + 0.6, 0.35); vfx.kick(0.6);
-        if (dH <= C.chief.strikeRadius + 0.5 && !P.dead) W.damagePlayer(e.st.atk * C.chief.strikePower);
+        if (dH <= C.chief.strikeRadius + 0.5 && heroOk) W.damagePlayer(e.st.atk * C.chief.strikePower);
       }
       return;
     }
@@ -279,7 +279,7 @@ export function initCastle(W) {
         if (e.fuse <= 0) {
           hitObjective(e, what, C.bomber.weight);
           vfx.burst?.(e.pos, { n: 40, y: 1, color: [2.4, 1.2, 0.4], speed: 8, up: 5, life: 0.7, size: 0.45, grav: 7, radius: 1 }); vfx.ring(e.pos, 0xffb060, 0.6, C.bomber.radius + 1, 0.4); vfx.kick(0.5); sfx.play('roar');
-          if (dH < C.bomber.radius && !P.dead) W.damagePlayer(e.st.atk * C.bomber.power);
+          if (dH < C.bomber.radius && heroOk) W.damagePlayer(e.st.atk * C.bomber.power);
           dieQuiet(e);
         }
         return;
@@ -303,16 +303,25 @@ export function initCastle(W) {
   const hud = document.createElement('div');
   hud.id = 'castle-hud'; hud.className = 'skin-panel siege-hud'; hud.style.display = 'none';
   hud.innerHTML = `
-    <div class="sh-top"><span class="sh-tier" data-tier></span><div class="sh-title"><b data-line></b><span data-wname></span></div><span class="sh-score"><small>Очки</small><b data-score>0</b></span></div>
+    <div class="sh-top"><span class="sh-tier" data-tier></span><div class="sh-title"><b data-line></b><span data-wname></span></div><span class="sh-score"><small>Очки</small><b data-score>0</b></span><button type="button" class="btn sh-toggle" aria-label="Свернуть статистику осады" aria-controls="castle-hud-details" aria-expanded="true">▴</button></div>
+    <div id="castle-hud-details">
     <ol class="sh-pips" data-pips></ol>
     <div class="sh-walls">
       <div class="sh-wall" data-gate>${art('gate')}<div><span><b>Ворота</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
       <div class="sh-wall keep" data-keep>${art('home')}<div><span><b>Замок</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
     </div>
     <div class="sh-meta"><span>Врагов <b data-foes></b></span><span>Повержено <b data-kills></b></span><span>Время <b data-time></b></span></div>
-    <div class="sh-note" data-note></div>`;
+    <div class="sh-note" data-note></div></div>`;
   root.appendChild(hud);
   const q = (s) => hud.querySelector(s);
+  const toggleHud = q('.sh-toggle'), hudDetails = q('#castle-hud-details');
+  toggleHud.addEventListener('keydown', (ev) => { if (ev.code === 'Space') ev.stopPropagation(); });
+  toggleHud.onclick = () => {
+    hudDetails.hidden = !hudDetails.hidden;
+    toggleHud.setAttribute('aria-expanded', String(!hudDetails.hidden));
+    toggleHud.setAttribute('aria-label', hudDetails.hidden ? 'Развернуть статистику осады' : 'Свернуть статистику осады');
+    toggleHud.textContent = hudDetails.hidden ? '▾' : '▴';
+  };
   const hLine = q('[data-line]'), hWname = q('[data-wname]'), hTier = q('[data-tier]'), hScore = q('[data-score]'), hGate = q('[data-gate]'), hKeep = q('[data-keep]'), hFoes = q('[data-foes]'), hKills = q('[data-kills]'), hTime = q('[data-time]'), hNote = q('[data-note]');
   q('[data-pips]').innerHTML = C.waves.map((w, i) => `<li title="Волна ${i + 1}: ${esc(w.name)}"><span>${i + 1}</span></li>`).join('');
   const pips = [...q('[data-pips]').children];

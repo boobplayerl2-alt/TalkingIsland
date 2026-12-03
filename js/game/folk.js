@@ -71,9 +71,26 @@ for (const n of npcs) if (STORY.some((id) => [QUESTS[id].from, QUESTS[id].to, QU
 const nearestIdx = (list, p) => list.reduce((b, q, i) => (dist2(q, p) < dist2(list[b], p) ? i : b), 0);
 const haltI = nearestIdx(CAMPSITES, CAMP), steadI = nearestIdx(STEADS, { x: (CAMPSITES[haltI].x + CIRCUS.x) / 2, z: (CAMPSITES[haltI].z + CIRCUS.z) / 2 });
 const STORY_KEYS = { [`halt${haltI}`]: 'halt', [`stead${steadI}`]: 'stead' };
-const storyStep = () => STORY.find((id) => P.quests[id]?.s !== 'done') ?? null; W.storyStep = storyStep;
+const storyStep = () => {
+  if (P.quests.st9?.s === 'done' && P.quests.st_forge?.s !== 'done') return 'st_forge';
+  if (P.quests.st9?.s === 'active' || P.quests.st9?.s === 'ready') return 'st9';
+  if (P.quests.city_courier?.s === 'active') return 'city_courier';
+  return STORY.find((id) => P.quests[id]?.s !== 'done') ?? null;
+}; W.storyStep = storyStep;
+W.forgeQuestProgress = (level) => {
+  const st = P.quests.st_forge, goal = QUESTS.st_forge.goal.forge;
+  if (st?.s !== 'active') return;
+  st.n = Math.max(st.n, Math.min(level, goal));
+  if (st.n >= goal) { st.s = 'ready'; ui.log('Оружие достигло +4. Получите награду у кузнеца Бьорна.'); }
+};
 function storyTalk(it) {                                    // задание «поговорить» засчитывается самим разговором
   if (it.kind !== 'npc') return;
+  const courier = P.quests.city_courier;
+  if (courier?.s === 'active' && courier.n >= 1 && QUESTS.city_courier.goal.courier === it.def.id) {
+    questDone('city_courier');
+    ui.banner('Лошадь теперь ваша · призыв H');
+    return;
+  }
   const id = storyStep(), q = id && QUESTS[id], st = id && P.quests[id];
   if (q && st?.s === 'active' && q.goal.talk && q.goal.talk === it.def.id) { questDone(id); ui.refresh(); }
 }
@@ -93,6 +110,8 @@ function updateGuide(dt) {
     if (!q) tg = null;
     else if (!st) tg = storyNpc[q.from];
     else if (st.s === 'ready') tg = q.to ? storyNpc[q.to] : null;
+    else if (q.goal.courier) tg = storyNpc[st.n >= 1 ? q.goal.courier : 'stable'];
+    else if (q.goal.forge) tg = storyNpc[q.from];
     else if (q.goal.talk) tg = storyNpc[q.goal.talk];
     else if (q.goal.boss) tg = q.at ? storyNpc[q.at] : CIRCUS;
     else if (q.goal.reach) tg = { x: city.x, z: city.z + city.r };
