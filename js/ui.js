@@ -79,7 +79,9 @@ export class UI {
     this.renderBar();
     $('pf-name').textContent = game.P.name;
     $('btn-bag').addEventListener('click', () => this.toggleWin('inv'));
-    $('btn-menu').addEventListener('click', () => $('menu').classList.toggle('hidden'));
+    $('btn-menu').addEventListener('click', () => { $('tpmenu').classList.add('hidden'); $('menu').classList.toggle('hidden'); });
+    $('btn-tp').addEventListener('click', () => { $('menu').classList.add('hidden'); $('tpmenu').classList.toggle('hidden'); });
+    for (const b of document.querySelectorAll('#tpmenu [data-tp]')) b.addEventListener('click', () => { $('tpmenu').classList.add('hidden'); game.actions.teleport(b.dataset.tp); });
     $('mm').addEventListener('click', () => this.toggleWin('map'));
     for (const b of document.querySelectorAll('#menu [data-win]')) b.addEventListener('click', () => { $('menu').classList.add('hidden'); this.toggleWin(b.dataset.win); });
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.closeWin(b.dataset.close));
@@ -386,6 +388,7 @@ export class UI {
   }
   toggleWin(n) { if (this.isOpen(n)) this.closeWin(n); else this.openWin(n); }
   closeTop() {
+    if (!$('tpmenu').classList.contains('hidden')) { $('tpmenu').classList.add('hidden'); return true; }
     if (!$('menu').classList.contains('hidden')) { $('menu').classList.add('hidden'); return true; }
     const n = this.stack[this.stack.length - 1];
     return n ? this.closeWin(n) : false;
@@ -447,6 +450,7 @@ export class UI {
     for (const f of world.fires) { x.fillStyle = '#ff9a3c'; x.beginPath(); x.arc(mx(f.x), mz(f.z), 5, 0, 7); x.fill(); x.stroke(); }
     text('Лагерь', mx(CAMP.x) + 34, mz(CAMP.z) + 5, 13);
     for (const b of Object.values(BOSSES)) {
+      if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
       const l = LAIRS[b.lair], px = mx(l.x), py = mz(l.z);
       x.fillStyle = '#d8281a'; x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px + 8, py); x.lineTo(px, py + 8); x.lineTo(px - 8, py); x.closePath(); x.fill(); x.stroke();
       text(`${b.name} · ${b.level}`, px, py - 13, 13, '#ffb9a8');
@@ -576,6 +580,8 @@ export class UI {
       const st = P.quests.arrive;
       if (!st) row(`<b>${QUESTS.arrive.name}</b><br><span class="small">${QUESTS.arrive.where}<br>Награда: ${rewardText(QUESTS.arrive.reward)}</span>`, 'Принять', () => actions.questAccept('arrive'));
       else box.appendChild(el('p', 'muted', st.s === 'done' ? 'Ты уже бывал в городе. Костёр рядом: отдохни, если нужно.' : n.lines[1]));
+    } else if (n.role === 'dungeon') {
+      row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень.</span>', 'Спуститься', () => actions.enterDungeon());
     } else if (n.role === 'alchemist') {
       purse();
       row(`<b>Зелье здоровья</b> <span class="muted">в сумке: ${P.hpPotions}</span><br><span class="small">Клавиша Z. Восстанавливает ${Math.round(CONFIG.potion.hp.heal * 100)}% здоровья.</span>`, `${SHOP.alchemist.hp} монет`, () => actions.buyPotion('hp'), P.coins < SHOP.alchemist.hp);

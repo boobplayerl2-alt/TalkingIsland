@@ -60,7 +60,21 @@ const BLOBS = {
   m_kaykit: '/_blob/33bde7b5cdeb4a2291f6611e809ba229',      // деревья, камни, кусты, трава и ресурсы из наборов KayKit
 };
 const LOCAL = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
-export const FILES = Object.fromEntries(Object.keys(BLOBS).map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
+
+// Полный набор KayKit: эти файлы лежат только в папке models/ (в хранилище страницы claude.ai их нет, там остаётся прежний вид).
+// k_ — персонажи, a_ — общие анимации для скелетов Rig_Medium и Rig_Large, w_ — оружие.
+const LOCAL_ONLY = [
+  'm_camp', 'm_dungeon', 'm_town', 'k_Barbarian', 'k_Knight', 'k_Mage', 'a_med_adv',
+  'w_axe3', 'w_axe4', 'w_hammer3', 'w_hammer4', 'w_staff2', 'w_staff3', 'w_staff4', 'w_bow2', 'w_bow3', 'w_shield2', 'w_shield3', 'w_shield4', 'w_halberd',
+  'k_Rogue', 'k_Ranger', 'k_Barbarian_Large', 'k_Clown', 'k_OrcRaider', 'k_OrcBrute', 'k_Engineer', 'k_Hoarder', 'k_Caveman', 'k_FrostGolem', 'k_Witch',
+  'k_Paladin', 'k_Farmer_A', 'k_Farmer_B', 'k_Hiker', 'k_Skeleton_Warrior', 'k_Skeleton_Rogue', 'k_Skeleton_Mage', 'k_Skeleton_Minion',
+  'k_Skeleton_Golem', 'k_Necromancer', 
+  'a_med_general', 'a_med_move', 'a_med_melee', 'a_med_ranged', 'a_med_sim', 'a_med_tools', 'a_lrg_general', 'a_lrg_move', 'a_lrg_melee',
+  'w_sword', 'w_sword2', 'w_axe', 'w_axe2', 'w_hammer', 'w_hammer2', 'w_staff', 'w_bow', 'w_dagger', 'w_shield', 'w_spear', 'w_wand',
+];
+export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
+// Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
+const RIG_FILES = { medium: ['a_med_general', 'a_med_move', 'a_med_melee', 'a_med_ranged', 'a_med_sim', 'a_med_tools', 'a_med_adv'], large: ['a_lrg_general', 'a_lrg_move', 'a_lrg_melee'] };
 
 
 const HUMAN = { kind: 'humanoid', legLen: 0.95, torsoH: 0.8, torsoW: 0.4, armLen: 0.84, headR: 0.23 };
@@ -72,6 +86,22 @@ const SPIDER = { kind: 'spider', color: 0x2c2a30, dark: 0x16151a, mark: 0xb02a1a
 const villager = (cloth, hood) => ({ ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth, hood });
 const K_ANIM = { idle: 'Idle', run: 'Running_A', death: 'Death_A' };
 
+// Персонаж полного набора KayKit. Если файла нет (страница claude.ai), запись ничего не меняет и остаётся прежний вид.
+const K = (name, animations, o = {}) => (FILES['k_' + name] ? { model: FILES['k_' + name], rig: 'medium', animations, hide: [], tint: null, scale: 1, attach: [], ...o } : {});
+const hand = (w, o = {}) => ({ model: FILES[w], bone: 'handslot.r', ...o });
+const offhand = (w, o = {}) => ({ model: FILES[w], bone: 'handslot.l', ...o });
+// Герои на моделях полного набора: оружие не вшито в модель, а берётся из надетой вещи (поле model в ITEMS) и вешается на кости рук
+const HERO_W = { weapon: { own: [], sockets: ['handslotr', 'handslotl'] } };
+const A_1H = { idle: 'Idle_A', run: 'Running_A', attack: 'Melee_1H_Attack_Slice_Diagonal', death: 'Death_A' };
+const A_2H = { idle: 'Melee_2H_Idle', run: 'Running_A', attack: 'Melee_2H_Attack_Chop', death: 'Death_A' };
+const A_FIST = { idle: 'Melee_Unarmed_Idle', run: 'Running_A', attack: 'Melee_Unarmed_Attack_Punch_A', death: 'Death_A' };
+const A_BOW = { idle: 'Idle_A', run: 'Running_A', attack: 'Ranged_Bow_Release', death: 'Death_A' };
+const A_THROW = { idle: 'Idle_A', run: 'Running_A', attack: 'Throw', death: 'Death_A' };
+const A_MAGIC = { idle: 'Idle_A', run: 'Running_A', attack: 'Ranged_Magic_Shoot', death: 'Death_B' };
+const A_NPC = { idle: 'Idle_A', run: 'Walking_A', death: 'Death_A' };
+const A_BIG = { idle: 'Idle_A', run: 'Running_A', attack: 'Melee_2H_Slam', death: 'Death_A' };
+const A_BIGFIST = { idle: 'Melee_Unarmed_Idle', run: 'Running_A', attack: 'Melee_Unarmed_Smash', death: 'Death_A' };
+
 export const MANIFEST = {
   // Герой-берсерк: модель KayKit, запасной вариант собран кодом
   hero: {
@@ -80,6 +110,7 @@ export const MANIFEST = {
     animations: { idle: '2H_Melee_Idle', run: 'Running_A', attack: '2H_Melee_Attack_Slice', smash: '2H_Melee_Attack_Chop',
       spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' },
     build: { ...DWARF, attack: 'slash', scale: 1.08 },
+    ...K('Barbarian', { idle: 'Melee_2H_Idle', run: 'Running_A', attack: 'Melee_2H_Attack_Slice', smash: 'Melee_2H_Attack_Chop', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W),
   },
   hero_custom: {      // берсерк из модели автора: чтобы вернуть, укажите model: 'hero_custom' у класса в data.js
     model: FILES.m_berserker, scale: 1.4, rotationY: 0,
@@ -89,26 +120,26 @@ export const MANIFEST = {
   },
   // Лучник, маг и паладин: временные модели из набора KayKit, пока нет своих
   hero_archer: { model: FILES.Rogue_Hooded, scale: 1, hide: ['Knife_Offhand', '1H_Crossbow', 'Knife', 'Throwable'],
-    animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', smash: '2H_Ranged_Shoot', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c) },
+    animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', smash: '2H_Ranged_Shoot', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c), ...K('Ranger', { idle: 'Ranged_Bow_Idle', run: 'Running_HoldingBow', attack: 'Ranged_Bow_Release', smash: 'Ranged_Bow_Release_Up', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
   hero_mage: { model: FILES.Mage, scale: 1, hide: ['Spellbook', 'Spellbook_open', '1H_Wand'],
-    animations: { idle: 'Idle', run: 'Running_A', attack: 'Spellcast_Shoot', smash: 'Spellcast_Raise', spin: 'Spellcast_Long', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x5b3a78, 0x3a2a4a) },
+    animations: { idle: 'Idle', run: 'Running_A', attack: 'Spellcast_Shoot', smash: 'Spellcast_Raise', spin: 'Spellcast_Long', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x5b3a78, 0x3a2a4a), ...K('Mage', { idle: 'Idle_A', run: 'Running_A', attack: 'Ranged_Magic_Shoot', smash: 'Ranged_Magic_Raise', spin: 'Ranged_Magic_Spellcasting_Long', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
   hero_paladin: { model: FILES.Knight, scale: 1, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'],
-    animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', smash: '1H_Melee_Attack_Chop', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a5a78, 0x2c3448) },
-  strongman: { model: FILES.Barbarian, scale: 1.25, tint: 0xffb0a0, hide: ['1H_Axe', '1H_Axe_Offhand', 'Barbarian_Round_Shield', 'Mug'], animations: { idle: '2H_Melee_Idle', run: 'Running_A', attack: '2H_Melee_Attack_Chop', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x8a2a22, hood: 0x3c2f28, scale: 1.2 } },
-  ringmaster: { model: FILES.Knight, scale: 1.7, tint: 0xd090ff, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', 'Rectangle_Shield'], animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Chop', death: 'Death_A' }, build: { ...GREM, skin: 0x8a5ab4, cloth: 0x7a2c22, crown: true, scale: 2.1, stride: 9 } },
+    animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', smash: '1H_Melee_Attack_Chop', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a5a78, 0x2c3448), ...K('Paladin', { idle: 'Idle_A', run: 'Running_A', attack: 'Melee_1H_Attack_Slice_Diagonal', smash: 'Melee_1H_Attack_Chop', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
+  strongman: { model: FILES.Barbarian, scale: 1.25, tint: 0xffb0a0, hide: ['1H_Axe', '1H_Axe_Offhand', 'Barbarian_Round_Shield', 'Mug'], animations: { idle: '2H_Melee_Idle', run: 'Running_A', attack: '2H_Melee_Attack_Chop', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x8a2a22, hood: 0x3c2f28, scale: 1.2 }, ...K('Barbarian_Large', A_BIGFIST, { rig: 'large', scale: 0.82 }) },
+  ringmaster: { model: FILES.Knight, scale: 1.7, tint: 0xd090ff, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', 'Rectangle_Shield'], animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Chop', death: 'Death_A' }, build: { ...GREM, skin: 0x8a5ab4, cloth: 0x7a2c22, crown: true, scale: 2.1, stride: 9 }, ...K('Clown', A_2H, { scale: 1.9, tint: 0xc8a0ff, attach: [hand('w_hammer2')] }) },
   // Воины на привале сидят у костра
   soldier_sit: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword'], animations: { idle: 'Sit_Floor_Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x4a5a78, 0x2c3448) },
   soldier_sit2: { model: FILES.Rogue_Hooded, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Sit_Floor_Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c) },
   // Жители
   npc_knight: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Spike_Shield', '2H_Sword'], animations: K_ANIM, build: villager(0x4a5a78, 0x2c3448) },
-  npc_knight2: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', 'Knight_Helmet'], animations: K_ANIM, build: villager(0x5a4a3a, 0x3a2c22) },
-  npc_mage: { model: FILES.Mage, hide: ['Spellbook', '1H_Wand', '2H_Staff'], animations: K_ANIM, build: villager(0x5b3a78, 0x3a2a4a) },
+  npc_knight2: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', 'Knight_Helmet'], animations: K_ANIM, build: villager(0x5a4a3a, 0x3a2c22), ...K('Paladin', A_NPC) },
+  npc_mage: { model: FILES.Mage, hide: ['Spellbook', '1H_Wand', '2H_Staff'], animations: K_ANIM, build: villager(0x5b3a78, 0x3a2a4a), ...K('Witch', A_NPC) },
   npc_smith: { model: FILES.Barbarian, hide: ['1H_Axe_Offhand', 'Barbarian_Round_Shield', '2H_Axe', 'Mug', 'Barbarian_Hat', 'Barbarian_Cape'], animations: K_ANIM, build: villager(0x6a4a32, 0x3c2f28) },
   npc_mentor: { model: FILES.Barbarian, scale: 1.15, hide: ['1H_Axe', '1H_Axe_Offhand', 'Barbarian_Round_Shield', 'Mug'], animations: { idle: '2H_Melee_Idle', run: 'Running_A', death: 'Death_A' }, build: villager(0x7a2c22, 0x3c1c18) },
   // Прохожие на улицах города
-  walker_a: { model: FILES.Rogue_Hooded, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c) },
-  walker_b: { model: FILES.Mage, hide: ['Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff', 'Mage_Hat'], animations: { idle: 'Idle', run: 'Walking_B', death: 'Death_A' }, build: villager(0x6a4a6a, 0x3d2c3d) },
-  walker_c: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', 'Knight_Helmet', 'Knight_Cape'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x6a5a3a, 0x3d3422) },
+  walker_a: { model: FILES.Rogue_Hooded, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c), ...K('Farmer_A', A_NPC) },
+  walker_b: { model: FILES.Mage, hide: ['Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff', 'Mage_Hat'], animations: { idle: 'Idle', run: 'Walking_B', death: 'Death_A' }, build: villager(0x6a4a6a, 0x3d2c3d), ...K('Farmer_B', A_NPC) },
+  walker_c: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', 'Knight_Helmet', 'Knight_Cape'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x6a5a3a, 0x3d3422), ...K('Hiker', A_NPC) },
   // Звери
   pup: { build: { ...WOLF, color: 0x8a7a66, dark: 0x4a4036, scale: 0.68 } },
   wolf: { model: FILES.m_wolf, scale: 1.35, animations: { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' }, build: { ...WOLF, scale: 1 } },
@@ -122,25 +153,43 @@ export const MANIFEST = {
   seawisp: { build: { kind: 'wisp', color: 0x4fe0ff } },
   minewisp: { build: { kind: 'wisp', color: 0xffa24a } },
   // Люди и великаны
-  bandit: { model: FILES.Rogue_Hooded, scale: 1, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x6a4a32, hood: 0x3c2f28 } },
-  archer: { model: FILES.Rogue_Hooded, scale: 1, tint: 0x9fd0a0, hide: ['Knife_Offhand', '1H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'shoot', weapon: 'bow', cloth: 0x3f5a34, hood: 0x2b3d26, scale: 0.97 } },
-  quarrier: { build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x6a6860, hood: 0x44423c, scale: 1.05 } },
-  cliffgiant: { build: { kind: 'humanoid', look: 'giant', attack: 'smash', scale: 1.5, stride: 8, legLen: 0.85, torsoH: 1.0, torsoW: 0.62, armLen: 1.2, headR: 0.27 } },
+  // Жители заставы: заняты делом (анимации из набора Tools и Simulation)
+  camp_sitter: { build: villager(0x6a7a4a, 0x4a3a2a), ...K('Farmer_B', { idle: 'Sit_Chair_Idle', run: 'Walking_A' }) },
+  camp_eater: { build: villager(0x7a5a3a, 0x4a3a2a), ...K('Hiker', { idle: 'Sit_Chair_Idle', run: 'Walking_A' }) },
+  camp_trainee: { build: { ...HUMAN, look: 'knight' }, ...K('Rogue', { idle: 'Melee_1H_Attack_Chop', run: 'Running_A' }, { attach: [hand('w_sword')] }) },
+  camp_archer: { build: villager(0x4a6a3a, 0x2a3a22), ...K('Ranger', { idle: 'Ranged_Bow_Aiming_Idle', run: 'Running_A' }, { attach: [offhand('w_bow')] }) },
+  camp_chopper: { build: villager(0x8a5a3a, 0x4a3a2a), ...K('Farmer_A', { idle: 'Chopping', run: 'Walking_A' }, { attach: [hand('w_axe')] }) },
+  camp_porter: { build: villager(0x6a6a5a, 0x3a3a34), ...K('Caveman', { idle: 'Working_A', run: 'Walking_A' }) },
+  camp_farmer: { build: villager(0x7a8a4a, 0x4a3a2a), ...K('Farmer_B', { idle: 'Digging', run: 'Walking_A' }) },
+  camp_waver: { build: villager(0x5a6a8a, 0x3a3a4a), ...K('Hiker', { idle: 'Waving', run: 'Walking_A' }) },
+  // Полный набор KayKit: циркачи, нежить и прочие
+  clown: { build: villager(0xb03a3a, 0xe8d24a), ...K('Clown', A_THROW) },
+  skel_warrior: { build: { ...HUMAN, look: 'knight' }, ...K('Skeleton_Warrior', A_1H, { attach: [hand('w_sword2'), offhand('w_shield')] }) },
+  skel_rogue: { build: villager(0x4a4a52, 0x2a2a30), ...K('Skeleton_Rogue', A_1H, { attach: [hand('w_dagger')] }) },
+  skel_mage: { build: villager(0x3a3a6a, 0x2a2a4a), ...K('Skeleton_Mage', A_MAGIC, { attach: [hand('w_staff')] }) },
+  skel_minion: { build: villager(0x5a5a52, 0x3a3a34), ...K('Skeleton_Minion', A_FIST, { scale: 0.85 }) },
+  skel_golem: { build: { ...HUMAN, look: 'giant', scale: 1.5 }, ...K('Skeleton_Golem', A_BIG, { rig: 'large', scale: 0.9, attach: [hand('w_axe2', { scale: 1.6 })] }) },
+  necromancer: { build: villager(0x3a2a4a, 0x1a1420), ...K('Necromancer', A_MAGIC, { scale: 1.8, attach: [hand('w_staff')] }) },
+
+  bandit: { model: FILES.Rogue_Hooded, scale: 1, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x6a4a32, hood: 0x3c2f28 }, ...K('Rogue', A_1H, { attach: [hand('w_dagger')] }) },
+  archer: { model: FILES.Rogue_Hooded, scale: 1, tint: 0x9fd0a0, hide: ['Knife_Offhand', '1H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'shoot', weapon: 'bow', cloth: 0x3f5a34, hood: 0x2b3d26, scale: 0.97 }, ...K('Ranger', A_BOW, { attach: [offhand('w_bow')] }) },
+  quarrier: { build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x6a6860, hood: 0x44423c, scale: 1.05 }, ...K('Caveman', A_2H, { attach: [hand('w_hammer')] }) },
+  cliffgiant: { build: { kind: 'humanoid', look: 'giant', attack: 'smash', scale: 1.5, stride: 8, legLen: 0.85, torsoH: 1.0, torsoW: 0.62, armLen: 1.2, headR: 0.27 }, ...K('FrostGolem', A_BIGFIST, { rig: 'large', scale: 0.95 }) },
   // Гремлины
-  gremlin: { build: { ...GREM } },
-  slinger: { build: { ...GREM, weapon: 'sling', cloth: 0x4a5a6a, attack: 'shoot' } },
-  minion: { build: { ...GREM, skin: 0x8aa84a, scale: 0.78 } },
-  gremlin_king: { build: { ...GREM, skin: 0x5a8a34, cloth: 0x7a2c22, crown: true, scale: 2.3, stride: 9 } },
+  gremlin: { build: { ...GREM }, ...K('OrcRaider', A_1H, { scale: 0.7, attach: [hand('w_axe')] }) },
+  slinger: { build: { ...GREM, weapon: 'sling', cloth: 0x4a5a6a, attack: 'shoot' }, ...K('OrcRaider', A_THROW, { scale: 0.7, tint: 0xa8c8ff }) },
+  minion: { build: { ...GREM, skin: 0x8aa84a, scale: 0.78 }, ...K('OrcRaider', A_FIST, { scale: 0.55, tint: 0xd8ff9a }) },
+  gremlin_king: { build: { ...GREM, skin: 0x5a8a34, cloth: 0x7a2c22, crown: true, scale: 2.3, stride: 9 }, ...K('OrcBrute', A_BIG, { rig: 'large', scale: 0.9, attach: [hand('w_axe2', { scale: 1.6 })] }) },
   // Пауки
   spiderling: { build: { ...SPIDER, color: 0x4a4038, dark: 0x2a2420, mark: 0xc8a23a, scale: 0.55 } },
   spider: { build: { ...SPIDER, scale: 1 } },
   spitter: { build: { ...SPIDER, color: 0x2c3a26, dark: 0x161e14, mark: 0x7dff4a, eye: 0x7dff4a, scale: 0.95 } },
   spider_queen: { build: { ...SPIDER, color: 0x1e1a22, dark: 0x0e0c10, mark: 0xd8281a, scale: 2.6, stride: 9 } },
   // Гномы
-  miner: { build: { ...DWARF, attack: 'smash', weapon: 'pick', helmet: true, steel: 0x6a5a48, trim: 0x8a7a5a, cloth: 0x3a2c20, beard: 0xb8642a, scale: 0.92 } },
-  guard: { build: { ...DWARF, attack: 'slash', helmet: true, steel: 0x5a6068, trim: 0x9aa0a8, beard: 0x3a2a1c, scale: 0.98 } },
-  hammerer: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x4a3a34, trim: 0xb8722a, beard: 0x1c1410, scale: 1.05 } },
-  gnome_lord: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x34363e, trim: 0xd8a83a, beard: 0xd8d2c8, scale: 2.05, stride: 7 } },
+  miner: { build: { ...DWARF, attack: 'smash', weapon: 'pick', helmet: true, steel: 0x6a5a48, trim: 0x8a7a5a, cloth: 0x3a2c20, beard: 0xb8642a, scale: 0.92 }, ...K('Engineer', { ...A_2H, attack: 'Pickaxe' }, { scale: 0.82, attach: [hand('w_hammer')] }) },
+  guard: { build: { ...DWARF, attack: 'slash', helmet: true, steel: 0x5a6068, trim: 0x9aa0a8, beard: 0x3a2a1c, scale: 0.98 }, ...K('Engineer', A_1H, { scale: 0.86, tint: 0xa8b4c8, attach: [hand('w_sword'), offhand('w_shield')] }) },
+  hammerer: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x4a3a34, trim: 0xb8722a, beard: 0x1c1410, scale: 1.05 }, ...K('Engineer', A_2H, { scale: 0.9, tint: 0xd8a070, attach: [hand('w_hammer2')] }) },
+  gnome_lord: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x34363e, trim: 0xd8a83a, beard: 0xd8d2c8, scale: 2.05, stride: 7 }, ...K('Hoarder', A_2H, { scale: 1.9, attach: [hand('w_hammer2')] }) },
 };
 
 const BUILDERS = { humanoid: buildHumanoid, quadruped: buildQuadruped, wisp: buildWisp, spider: buildSpider };
@@ -261,6 +310,7 @@ export class Actor {
         const bone = model.getObjectByName(a.bone.replace(/[.:[\]/]/g, ''));     // three.js убирает точки из имён
         if (!bone) { console.warn('Нет кости', a.bone, 'в', this.def.model); continue; }
         const item = g.scene.clone(true);
+        if (a.scale) item.scale.setScalar(a.scale);
         item.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         bone.add(item);
       }
@@ -273,8 +323,10 @@ export class Actor {
       this.body.add(model);
       this.parts = null;
       this.mixer = new THREE.AnimationMixer(model);
+      let clips = gltf.animations;
+      if (this.def.rig) clips = clips.concat(...(await Promise.all(RIG_FILES[this.def.rig].map((k) => loadGLTF(FILES[k]).then(([g]) => g.animations)))));
       for (const [state, clipName] of Object.entries(this.def.animations ?? {})) {
-        const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
+        const clip = THREE.AnimationClip.findByName(clips, clipName);
         if (!clip) { console.warn('Нет анимации', clipName, 'в', this.def.model); continue; }
         const action = this.mixer.clipAction(clip);
         if (state !== 'idle' && state !== 'run') {
@@ -303,11 +355,17 @@ export class Actor {
     this.weaponObjs = [];
     const own = (on) => { for (const name of cfg.own) { const o = m.getObjectByName(name); if (o) o.visible = on; } };
     own(!!w && !w.model);
+    if (w?.off && FILES[w.off]) loadGLTF(FILES[w.off]).then(([g]) => {            // предмет во второй руке (щит)
+      if (turn !== this.weaponTurn) return;
+      const bone = m.getObjectByName(cfg.sockets[1]); if (!bone) return;
+      const item = g.scene.clone(true); item.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      bone.add(item); this.weaponObjs.push(item);
+    }).catch(() => {});
     if (!w?.model) return;
     try {
       const [g] = await loadGLTF(FILES[w.model] ?? w.model);
       if (turn !== this.weaponTurn) return;                   // пока файл грузился, оружие сменили ещё раз
-      for (const socket of w.hands === 'right' ? cfg.sockets.slice(0, 1) : cfg.sockets) {
+      for (const socket of w.hands === 'right' ? cfg.sockets.slice(0, 1) : w.hands === 'left' ? cfg.sockets.slice(1, 2) : cfg.sockets) {
         const bone = m.getObjectByName(socket);
         if (!bone) { console.warn('Нет кости для оружия:', socket); continue; }
         const item = g.scene.clone(true);

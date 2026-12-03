@@ -35,6 +35,13 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 - Resource Bits: брёвна и руда на местах сбора.
 - Fantasy Weapons Bits и Character Animations: получены, пока не подключены.
 
+## The Complete KayKit Collection v8 (Kay Lousberg), куплен автором игры
+
+- Mystery Monthly Series 4–6, Skeletons 1.1, Adventurers 2.0: персонажи.
+- Character Animations 1.1: общие анимации.
+- Fantasy Weapons Bits: оружие в руках противников.
+- Dungeon Pack 1.1: зал героев (окна выбора и создания персонажа) — стены, пол, колонны, знамёна, факелы, сундуки, бочки, мебель; собраны в `models/d_hall.glb`.
+
 ## Каталог KayKit
 
 - Модели и анимации для локального каталога `/kaykit.html` загружаются из The Complete KayKit Collection v8 (Kay Lousberg, CC0).

@@ -63,7 +63,7 @@ export function groundWeights(x, z, ny, out) {
   if (!onIsland(x, z, 30)) add(5, onIsland(x, z, 14) ? 0.6 + fine * 0.3 : 1);
   for (const p of PONDS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 9) { add(5, 1 - smooth(p.r + 1, p.r + 7, d + (fine - 0.5) * 4)); add(6, (1 - smooth(p.r - 4, p.r + 1.5, d)) * 0.8); } }
   { const d = distToBrook(x, z); if (d < 14) { add(5, 1 - smooth(6, 11, d + (fine - 0.5) * 4)); add(6, (1 - smooth(2.5, 6.5, d)) * 0.8); } }
-  if (Math.hypot(x - CONFIG.city.x, z - CONFIG.city.z) < CONFIG.city.r + 3) add(4, 0.5);      // под городской брусчаткой
+  if (Math.hypot(x - CONFIG.city.x, z - CONFIG.city.z) < CONFIG.city.r + 3) add(4, 0.38);      // дворы города: утоптанная земля с травой; улицы выложены плитами (js/world/town.js). Было: под городской брусчаткой
   let sum = 0; for (let j = 0; j < 8; j++) sum += out[j];
   for (let j = 0; j < 8; j++) out[j] /= sum || 1;
   return out;

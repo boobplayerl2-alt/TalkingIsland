@@ -10,8 +10,8 @@ import { CONFIG, CAMP, LAIRS, BELFRY, FARM, COAST, islandR, BROOK, CROSSING, dis
 
 // Ровные площадки: [x, z, радиус ровного места, радиус, где рельеф уже в полную силу]
 const FLATS = [
-  [CONFIG.city.x, CONFIG.city.z, 82, 170],
-  [CAMP.x, CAMP.z, 24, 80],
+  [CONFIG.city.x, CONFIG.city.z, 122, 205],
+  [CAMP.x, CAMP.z, 50, 100],
   ...Object.values(LAIRS).map((l) => [l.x, l.z, l.r + 10, l.r + 90]),
   [BELFRY.x, BELFRY.z, 10, 45],
   [FARM.x, FARM.z, 24, 70],
@@ -49,7 +49,18 @@ function ponds(x, z, h) {
   }
   return h;
 }
-export function groundH(x, z) { return ponds(x, z, brook(x, z, hills(x, z))); }
+// Город в три уровня: окраина у стен на земле, средний город выше, площадь на самом верху. Между уровнями ровные скаты
+// шириной 5: на улицах поверх них лежат лестницы, в остальных местах это травяные откосы (js/world/town.js).
+// На странице claude.ai, где нового города нет, уровни выключены.
+const LOCAL_BUILD = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname);
+export const CITY_LEVELS = { on: LOCAL_BUILD, step: 2.5, outer: [66, 71], inner: [27, 32] };       // [верх ската, низ ската] по расстоянию от центра
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+export function cityH(x, z) {
+  if (!CITY_LEVELS.on) return 0;
+  const r = Math.hypot(x - CONFIG.city.x, z - CONFIG.city.z), L = CITY_LEVELS;
+  return r >= L.outer[1] ? 0 : L.step * (clamp01((L.outer[1] - r) / (L.outer[1] - L.outer[0])) + clamp01((L.inner[1] - r) / (L.inner[1] - L.inner[0])));
+}
+export function groundH(x, z) { return ponds(x, z, brook(x, z, hills(x, z))) + cityH(x, z); }
 function hills(x, z) {
   let m = 1;
   for (const f of FLATS) { m *= smooth(f[2], f[3], Math.hypot(x - f[0], z - f[1])); if (m <= 0) return 0; }
@@ -94,6 +105,8 @@ float terrainH(vec2 p) {
     h *= smoothstep(r + 2.0, r + 34.0, d);
     h -= ${f(POND_DEPTH)} * (1.0 - smoothstep(r * 0.55, r + 1.5, d));
   }` : ''}
+  ${CITY_LEVELS.on ? `{ float r = distance(p, vec2(${f(CONFIG.city.x)}, ${f(CONFIG.city.z)}));
+    h += ${f(CITY_LEVELS.step)} * (clamp((${f(CITY_LEVELS.outer[1])} - r) / ${f(CITY_LEVELS.outer[1] - CITY_LEVELS.outer[0])}, 0.0, 1.0) + clamp((${f(CITY_LEVELS.inner[1])} - r) / ${f(CITY_LEVELS.inner[1] - CITY_LEVELS.inner[0])}, 0.0, 1.0)); }` : ''}
   return h;
 }
 float terrainBrook(vec2 p) {

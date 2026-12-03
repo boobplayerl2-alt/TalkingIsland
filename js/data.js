@@ -6,8 +6,8 @@
 
 export const CONFIG = {
   heroSpeed: 8,
-  city: { x: 0, z: 0, r: 62, name: 'Причал Ветров' },
-  campRadius: 14,
+  city: { x: 0, z: 0, r: 100, name: 'Причал Ветров' },
+  campRadius: 33,
   pickupRange: 2.4,
   bagSize: 42,
   packDensity: 2.7,          // во сколько раз стай больше, чем в первой версии острова
@@ -41,6 +41,7 @@ export const onIsland = (x, z, pad = 0) => Math.hypot(x, z) < islandR(Math.atan2
 // ---------------------------------------------------------------------------
 export const ZONES = {
   city: { name: 'Причал Ветров', lv: null, tint: '#8a8272', safe: true, amb: 'town' },
+  dng: { name: 'Костяные чертоги', lv: [2, 10], tint: '#2a2a30', amb: 'thicket', packs: 0, mobs: [], veg: { p: 0, mix: {} } },
   s1: { name: 'Стартовые поля', lv: [1, 3], tint: '#6f8a3a', amb: 'field', packs: 0,
     mobs: [{ t: 'pup', lv: [1, 1], w: 3 }, { t: 'boarlet', lv: [2, 2], w: 2 }, { t: 'wolf', lv: [3, 3], w: 1 }],
     veg: { p: 0.07, mix: { oak: 3, bush: 3, rock: 1 } } },
@@ -48,13 +49,13 @@ export const ZONES = {
     mobs: [{ t: 'tusker', lv: [4, 5], w: 3 }, { t: 'seawisp', lv: [5, 6], w: 2 }],
     veg: { p: 0.1, mix: { bush: 5, birch: 1, rock: 1 } } },
   s3: { name: 'Дальние утёсы', lv: [7, 10], tint: '#77786a', amb: 'coast', packs: 16,
-    mobs: [{ t: 'cliffwolf', lv: [7, 8], w: 3 }, { t: 'brigand', lv: [8, 9], w: 2 }, { t: 'cliffgiant', lv: [10, 10], w: 1 }],
+    mobs: [{ t: 'cliffwolf', lv: [7, 8], w: 3 }, { t: 'brigand', lv: [8, 9], w: 2 }, { t: 'skel_rogue', lv: [8, 9], w: 1 }, { t: 'cliffgiant', lv: [10, 10], w: 1 }],
     veg: { p: 0.3, mix: { rock: 4, bigrock: 3, pine: 2 } } },
   e1: { name: 'Сады', lv: [1, 3], tint: '#7d9a40', amb: 'garden', packs: 13,
     mobs: [{ t: 'fox', lv: [1, 2], w: 3 }, { t: 'badger', lv: [2, 3], w: 2 }],
     veg: { p: 0.05, mix: { bush: 3, oak: 1 } } },
   e2: { name: 'Овраги гремлинов', lv: [4, 6], tint: '#7a6444', amb: 'ravine', packs: 16,
-    mobs: [{ t: 'gremlin', lv: [4, 5], w: 3 }, { t: 'slinger', lv: [5, 6], w: 2 }],
+    mobs: [{ t: 'gremlin', lv: [4, 5], w: 3 }, { t: 'slinger', lv: [5, 6], w: 2 }, { t: 'skel_minion', lv: [4, 5], w: 1 }],
     veg: { p: 0.24, mix: { dead: 3, rock: 3, bigrock: 2, bush: 1 } } },
   n1: { name: 'Берёзовая опушка', lv: [1, 3], tint: '#7c9c48', amb: 'forest', packs: 13,
     mobs: [{ t: 'fox', lv: [1, 2], w: 2 }, { t: 'spiderling', lv: [2, 3], w: 2 }],
@@ -63,7 +64,7 @@ export const ZONES = {
     mobs: [{ t: 'wolf', lv: [4, 5], w: 3 }, { t: 'bandit', lv: [5, 6], w: 2 }, { t: 'archer', lv: [6, 6], w: 1 }],
     veg: { p: 0.85, mix: { pine: 6, oak: 4, bush: 2 } } },
   n3: { name: 'Паучья чаща', lv: [7, 8], tint: '#34452c', amb: 'thicket', packs: 15,
-    mobs: [{ t: 'spider', lv: [7, 8], w: 3 }, { t: 'spitter', lv: [8, 8], w: 2 }],
+    mobs: [{ t: 'spider', lv: [7, 8], w: 3 }, { t: 'spitter', lv: [8, 8], w: 2 }, { t: 'skel_warrior', lv: [7, 8], w: 2 }, { t: 'skel_mage', lv: [8, 8], w: 1 }],
     veg: { p: 0.75, mix: { dead: 5, pine: 4, bush: 1 } } },
   w1: { name: 'Пастбища', lv: [1, 3], tint: '#8aa648', amb: 'field', packs: 13,
     mobs: [{ t: 'ram', lv: [1, 2], w: 3 }, { t: 'wolf', lv: [3, 3], w: 1 }],
@@ -147,9 +148,9 @@ export const ROADS = [
   { id: 'trail', kind: 'stone', width: 5, pts: TRAIL },
   { id: 'south', kind: 'dirt', width: 4, pts: [END, [END[0] - 20, END[1] + 70], [10, 1000], [-30, 1100], [0, 1190]] },
   { id: 'farm', kind: 'dirt', width: 3.5, pts: [FORK, [FORK[0] + 45, FORK[1] - 6], [FARM.x - 8, FARM.z + 6]] },
-  { id: 'north', kind: 'dirt', width: 5, pts: [[0, -62], [-8, -150], [14, -260], [-18, -380], [10, -500], [-12, -620], [30, -735]] },
-  { id: 'east', kind: 'dirt', width: 5, pts: [[62, 0], [150, 10], [250, -14], [350, 12], [450, -22], [540, -8], [585, -36]] },
-  { id: 'west', kind: 'dirt', width: 5, pts: [[-62, 0], [-150, -12], [-260, 14], [-380, -16], [-500, 12], [-640, -14], [-760, 16], [-868, 26]] },
+  { id: 'north', kind: 'dirt', width: 5, pts: [[0, -100], [-8, -150], [14, -260], [-18, -380], [10, -500], [-12, -620], [30, -735]] },
+  { id: 'east', kind: 'dirt', width: 5, pts: [[100, 0], [150, 10], [250, -14], [350, 12], [450, -22], [540, -8], [585, -36]] },
+  { id: 'west', kind: 'dirt', width: 5, pts: [[-100, 0], [-150, -12], [-260, 14], [-380, -16], [-500, 12], [-640, -14], [-760, 16], [-868, 26]] },
 ];
 export function distToRoads(x, z) {
   let best = 1e9;
@@ -214,37 +215,37 @@ export const SKILLS = {
   rage: { cls: 'berserker', name: 'Ярость берсерка', icon: 'rage', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.4, haste: 0.3,
     desc: 'На 12 секунд: +40% к урону и быстрые удары. Награда за испытание профессии.', learn: { trial: true } },
   // Лучник
-  volley: { cls: 'archer', name: 'Пробивной выстрел', icon: 'charge', type: 'cone', cd: 2.5, mp: 8, mult: 1.9, range: 15, angle: 0.34, color: 0xffe9a8,
+  volley: { cls: 'archer', fx: 'arrow', name: 'Пробивной выстрел', icon: 'charge', type: 'cone', cd: 2.5, mp: 8, mult: 1.9, range: 15, angle: 0.34, color: 0xffe9a8,
     desc: 'Стрела летит по прямой и пробивает всех на пути.' },
-  tumble: { cls: 'archer', name: 'Кувырок', icon: 'dash', type: 'charge', cd: 6, mp: 10, mult: 0.8, length: 10, width: 2.4, color: 0xbfe3ff,
+  tumble: { cls: 'archer', fx: 'wind', name: 'Кувырок', icon: 'dash', type: 'charge', cd: 6, mp: 10, mult: 0.8, length: 10, width: 2.4, color: 0xbfe3ff,
     desc: 'Быстрый рывок к курсору. В рывке герой неуязвим.', learn: { level: 2, sp: 30 } },
-  arrowrain: { cls: 'archer', name: 'Дождь стрел', icon: 'earthshatter', type: 'ground', cd: 10, mp: 24, mult: 3.0, radius: 5.5, castRange: 16, delay: 0.6, color: 0xffe9a8,
+  arrowrain: { cls: 'archer', fx: 'arrow', name: 'Дождь стрел', icon: 'earthshatter', type: 'ground', cd: 10, mp: 24, mult: 3.0, radius: 5.5, castRange: 16, delay: 0.6, color: 0xffe9a8,
     desc: 'Стрелы накрывают область под курсором.', learn: { level: 4, sp: 120 } },
-  fan: { cls: 'archer', name: 'Веер стрел', icon: 'cleave', type: 'cone', cd: 8, mp: 20, mult: 2.4, range: 11, angle: 1.5, color: 0xffd27a,
+  fan: { cls: 'archer', fx: 'arrow', name: 'Веер стрел', icon: 'cleave', type: 'cone', cd: 8, mp: 20, mult: 2.4, range: 11, angle: 1.5, color: 0xffd27a,
     desc: 'Пять стрел широким веером перед собой.', learn: { level: 7, sp: 350 } },
-  focus: { cls: 'archer', name: 'Глаз ястреба', icon: 'rage', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.3, haste: 0.4, color: 0xffe9a8,
+  focus: { cls: 'archer', fx: 'wind', name: 'Глаз ястреба', icon: 'rage', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.3, haste: 0.4, color: 0xffe9a8,
     desc: 'На 12 секунд: +30% к урону и намного более частые выстрелы. Награда за испытание профессии.', learn: { trial: true } },
   // Маг
-  fireball: { cls: 'mage', name: 'Огненный шар', icon: 'rage', type: 'ground', cd: 2.8, mp: 10, mult: 1.9, radius: 3.4, castRange: 15, delay: 0.3, color: 0xff7a2a,
+  fireball: { cls: 'mage', fx: 'fire', name: 'Огненный шар', icon: 'rage', type: 'ground', cd: 2.8, mp: 10, mult: 1.9, radius: 3.4, castRange: 15, delay: 0.3, color: 0xff7a2a,
     desc: 'Взрыв в точке под курсором.' },
-  frostwave: { cls: 'mage', name: 'Ледяная волна', icon: 'cleave', type: 'cone', cd: 8, mp: 18, mult: 1.7, range: 9, angle: 1.5, stun: 1.2, color: 0x9fd8ff,
+  frostwave: { cls: 'mage', fx: 'frost', name: 'Ледяная волна', icon: 'cleave', type: 'cone', cd: 8, mp: 18, mult: 1.7, range: 9, angle: 1.5, stun: 1.2, color: 0x9fd8ff,
     desc: 'Волна холода перед собой. Замораживает врагов на секунду.', learn: { level: 2, sp: 30 } },
-  blink: { cls: 'mage', name: 'Скачок', icon: 'dash', type: 'charge', cd: 7, mp: 14, mult: 0.6, length: 12, width: 2.2, color: 0xb9a8ff,
+  blink: { cls: 'mage', fx: 'arcane', name: 'Скачок', icon: 'dash', type: 'charge', cd: 7, mp: 14, mult: 0.6, length: 12, width: 2.2, color: 0xb9a8ff,
     desc: 'Мгновенный перенос к курсору. В скачке герой неуязвим.', learn: { level: 4, sp: 120 } },
-  meteor: { cls: 'mage', name: 'Метеор', icon: 'earthshatter', type: 'ground', cd: 16, mp: 40, mult: 5.2, radius: 6.5, castRange: 15, delay: 0.85, stun: 1.2, color: 0xff5a2a,
+  meteor: { cls: 'mage', fx: 'fire', name: 'Метеор', icon: 'earthshatter', type: 'ground', cd: 16, mp: 40, mult: 5.2, radius: 6.5, castRange: 15, delay: 0.85, stun: 1.2, color: 0xff5a2a,
     desc: 'Огромный взрыв с задержкой. Оглушает уцелевших.', learn: { level: 7, sp: 350 } },
-  arcane: { cls: 'mage', name: 'Чародейская мощь', icon: 'whirlwind', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.45, haste: 0.2, color: 0xb9a8ff,
+  arcane: { cls: 'mage', fx: 'arcane', name: 'Чародейская мощь', icon: 'whirlwind', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.45, haste: 0.2, color: 0xb9a8ff,
     desc: 'На 12 секунд: +45% к урону заклинаний. Награда за испытание профессии.', learn: { trial: true } },
   // Паладин
-  shieldbash: { cls: 'paladin', name: 'Удар щитом', icon: 'cleave', type: 'cone', cd: 3, mp: 8, mult: 1.4, range: 4.6, angle: 1.7, stun: 0.9, color: 0xfff0b0,
+  shieldbash: { cls: 'paladin', fx: 'holy', name: 'Удар щитом', icon: 'cleave', type: 'cone', cd: 3, mp: 8, mult: 1.4, range: 4.6, angle: 1.7, stun: 0.9, color: 0xfff0b0,
     desc: 'Короткий удар перед собой. Оглушает.' },
-  onslaught: { cls: 'paladin', name: 'Натиск', icon: 'charge', type: 'charge', cd: 8, mp: 14, mult: 1.8, length: 10, width: 3.4, color: 0xfff0b0,
+  onslaught: { cls: 'paladin', fx: 'holy', name: 'Натиск', icon: 'charge', type: 'charge', cd: 8, mp: 14, mult: 1.8, length: 10, width: 3.4, color: 0xfff0b0,
     desc: 'Рывок со щитом к курсору. Ранит всех на пути.', learn: { level: 2, sp: 30 } },
-  consecrate: { cls: 'paladin', name: 'Освящение', icon: 'whirlwind', type: 'spin', cd: 10, mp: 24, mult: 0.75, radius: 5.5, hits: 5, interval: 0.25, color: 0xffe08a,
+  consecrate: { cls: 'paladin', fx: 'holy', name: 'Освящение', icon: 'whirlwind', type: 'spin', cd: 10, mp: 24, mult: 0.75, radius: 5.5, hits: 5, interval: 0.25, color: 0xffe08a,
     desc: 'Пять волн света вокруг героя. Во время освящения можно двигаться.', learn: { level: 4, sp: 120 } },
-  lighthammer: { cls: 'paladin', name: 'Молот света', icon: 'earthshatter', type: 'ground', cd: 15, mp: 34, mult: 3.8, radius: 5.5, castRange: 11, delay: 0.55, stun: 1.8, color: 0xffe08a,
+  lighthammer: { cls: 'paladin', fx: 'holy', name: 'Молот света', icon: 'earthshatter', type: 'ground', cd: 15, mp: 34, mult: 3.8, radius: 5.5, castRange: 11, delay: 0.55, stun: 1.8, color: 0xffe08a,
     desc: 'Молот падает с неба на область под курсором. Надолго оглушает.', learn: { level: 7, sp: 350 } },
-  blessing: { cls: 'paladin', name: 'Благословение', icon: 'toughness', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.25, haste: 0.15, heal: 0.35, color: 0xfff0b0,
+  blessing: { cls: 'paladin', fx: 'holy', name: 'Благословение', icon: 'toughness', type: 'buff', cd: 40, mp: 30, time: 12, atk: 0.25, haste: 0.15, heal: 0.35, color: 0xfff0b0,
     desc: 'Сразу лечит 35% здоровья и на 12 секунд даёт +25% к урону. Награда за испытание профессии.', learn: { trial: true } },
   toughness: { name: 'Закалка', icon: 'armor', type: 'passive', hp: 0.15, desc: 'Навсегда: +15% к здоровью.', learn: { level: 3, sp: 60 } },
   bloodlust: { name: 'Жажда крови', icon: 'cleave', type: 'passive', crit: 0.1, desc: 'Навсегда: +10% к шансу крита.', learn: { level: 5, sp: 180 } },
@@ -274,10 +275,17 @@ export const ENEMY_TYPES = {
   spider: { name: 'Чащобный паук', model: 'spider', speed: 6.8, radius: 0.95, height: 1.4, hp: 1.1, trophy: 'silk', ...melee, aggro: 13 },
   spitter: { name: 'Паук-плевун', model: 'spitter', speed: 5.6, radius: 0.9, height: 1.4, hp: 0.8, atk: 1.1, trophy: 'silk', aggro: 15, range: 11, attackInterval: 2.4, windup: 0.6, ranged: true, projectile: 'venom', projectileSpeed: 14 },
   strongman: { name: 'Цирковой силач', model: 'strongman', speed: 5.6, radius: 0.9, height: 2.7, hp: 1.3, trophy: 'coinpurse', ...melee, aggro: 12, range: 2.5, noRespawn: false },
-  knifer: { name: 'Метатель ножей', model: 'archer', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 14, range: 12, attackInterval: 1.9, windup: 0.5, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
+  knifer: { name: 'Метатель ножей', model: 'clown', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 14, range: 12, attackInterval: 1.9, windup: 0.5, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
   circuswolf: { name: 'Дрессированный волк', model: 'wolf', speed: 7.4, radius: 0.8, height: 1.5, trophy: 'pelt', ...melee, aggro: 12 },
   bandit: { name: 'Разбойник', model: 'bandit', speed: 6, radius: 0.8, height: 2.4, trophy: 'coinpurse', ...melee, aggro: 13, range: 2.4 },
   archer: { name: 'Разбойник-лучник', model: 'archer', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 16, range: 14, attackInterval: 2.1, windup: 0.55, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
+  // Нежить: модели из набора KayKit Skeletons
+  skel_golem: { name: 'Костяной голем', model: 'skel_golem', speed: 4.8, radius: 1.2, height: 3.6, hp: 3.2, atk: 1.5, xp: 2.6, trophy: 'amulet', ...melee, aggro: 15, range: 3.4, attackInterval: 2.1, windup: 0.6 },
+  bone_servant: { name: 'Костяной слуга', model: 'skel_minion', speed: 6.6, radius: 0.7, height: 2.1, hp: 0.45, atk: 0.8, xp: 0.2, ...melee, aggro: 40, noRespawn: true, dngSummon: true },
+  skel_minion: { name: 'Костяной прислужник', model: 'skel_minion', speed: 6.4, radius: 0.7, height: 2.1, hp: 0.7, trophy: 'amulet', ...melee, aggro: 12 },
+  skel_warrior: { name: 'Скелет-воин', model: 'skel_warrior', speed: 5.8, radius: 0.8, height: 2.4, hp: 1.15, trophy: 'amulet', ...melee, aggro: 13, range: 2.4 },
+  skel_rogue: { name: 'Скелет-головорез', model: 'skel_rogue', speed: 7, radius: 0.75, height: 2.4, hp: 0.85, atk: 1.1, trophy: 'coinpurse', ...melee, aggro: 14, attackInterval: 1.2 },
+  skel_mage: { name: 'Скелет-чародей', model: 'skel_mage', speed: 5.2, radius: 0.75, height: 2.5, hp: 0.7, atk: 1.15, trophy: 'spark', aggro: 16, range: 13, attackInterval: 2.3, windup: 0.6, ranged: true, projectile: 'orb', projectileSpeed: 14 },
   stoneboar: { name: 'Каменный вепрь', model: 'stoneboar', speed: 5.8, radius: 1.0, height: 1.6, hp: 1.3, trophy: 'tusk', ...melee, aggro: 12 },
   quarrier: { name: 'Камнелом', model: 'quarrier', speed: 5.8, radius: 0.8, height: 2.4, hp: 1.1, trophy: 'ore', ...melee, aggro: 12, range: 2.4 },
   miner: { name: 'Гном-рудокоп', model: 'miner', speed: 5.6, radius: 0.8, height: 2.0, hp: 1.15, trophy: 'ore', ...melee, aggro: 12, range: 2.5 },
@@ -302,6 +310,14 @@ export function enemyStats(type, level) {
 //  Мировые боссы. cycle — серия приёмов, идущих по кругу; приёмы описаны в BOSS_MOVES.
 // ---------------------------------------------------------------------------
 export const BOSSES = {
+  // Босс подземелья: появляется после сотого скелета (js/dungeon.js), здоровье и урон подстраиваются под уровень героя
+  bonelord: {
+    name: 'Повелитель костей', model: 'necromancer', level: 8, boss: true, dungeon: true,
+    speed: 5.2, radius: 1.4, height: 4.3, aggro: 45, leash: 70, range: 3.6, attackInterval: 1.9, windup: 0.5,
+    fixed: { hp: 4000, atk: 30, def: 9, xp: 900, sp: 220, coins: [260, 400] },
+    cycle: ['bone_call', 'grave_circles', 'bone_sweep', 'rest_short', 'bone_quake', 'grave_circles', 'bone_leap', 'rest_long'], gap: 1.5,
+    respawn: 0, loot: { item: 'ring_2', mats: { shard: 20 } },
+  },
   ringmaster: {
     name: 'Хозяин цирка', model: 'ringmaster', level: 5, boss: true, lair: 'circus',
     speed: 6, radius: 1.3, height: 3.4, aggro: 20, leash: 30, range: 3.2, attackInterval: 1.8, windup: 0.5,
@@ -332,6 +348,11 @@ export const BOSSES = {
   },
 };
 export const BOSS_MOVES = {
+  bone_call: { kind: 'summon', type: 'bone_servant', count: 4, max: 8, cast: 1.0 },
+  grave_circles: { kind: 'circles', radius: 4.2, time: 1.0, mult: 1.3, count: 5, gap: 0.35, cast: 0.9, pool: { life: 6, dps: 0.4 } },
+  bone_sweep: { kind: 'cone', range: 11, angle: 2.8, time: 1.0, mult: 2.0, cast: 1.15 },
+  bone_quake: { kind: 'quake', radius: 7, time: 1.2, mult: 2.2, wave: { speed: 14, reach: 30, mult: 1.4 }, cast: 1.4 },
+  bone_leap: { kind: 'leap', radius: 6, time: 1.2, mult: 1.9, air: 0.5 },
   leap: { kind: 'leap', radius: 5, time: 1.15, mult: 1.9, air: 0.45 },
   summon: { kind: 'summon', type: 'minion', count: 3, max: 6, cast: 1.0 },
   webs: { kind: 'webs', time: 1.3, life: 9, cast: 1.3 },
@@ -389,6 +410,12 @@ TIER_LV.forEach((L, i) => {
   ITEMS[`ring_${n}`] = { slot: 'ring', name: `Кольцо ${WEARERS[i]}`, level: L, atk: Math.round(1.5 + L * 0.9), price: Math.round(TIER_PRICE[i] * 0.6) };
   ITEMS[`bracelet_${n}`] = { slot: 'bracelet', name: `Браслет ${WEARERS[i]}`, level: L, hp: Math.round(hp * 0.5), def: Math.round(1 + L * 0.8), price: Math.round(TIER_PRICE[i] * 0.6) };
 });
+// Модель оружия в руке по ступени вещи (ключи из FILES, набор KayKit Fantasy Weapons). hands: в какой руке держать.
+const WEAPON_MODELS = { bow: ['w_bow', 'w_bow', 'w_bow2', 'w_bow2', 'w_bow3'], staff: ['w_wand', 'w_staff', 'w_staff2', 'w_staff3', 'w_staff4'], mace: ['w_hammer', 'w_hammer3', 'w_hammer2', 'w_hammer2', 'w_hammer4'] };
+for (const [kind, list] of Object.entries(WEAPON_MODELS)) list.forEach((model, i) => Object.assign(ITEMS[`${kind}_${i + 1}`], { model, hands: kind === 'bow' ? 'left' : 'right' }));
+for (const [id, model] of Object.entries({ watch_axe: 'w_axe', lumber_axe: 'w_axe3', battle_axe: 'w_axe2', gremlin_axe: 'w_axe4', bardiche: 'w_halberd', knight_axe: 'w_axe2', lord_axe: 'w_axe4' })) if (ITEMS[id]) Object.assign(ITEMS[id], { model, hands: 'right' });
+['w_shield', 'w_shield2', 'w_shield2', 'w_shield3', 'w_shield4'].forEach((model, i) => { ITEMS[`off_paladin_${i + 1}`].model = model; });
+
 const ids = (test) => Object.keys(ITEMS).filter((id) => ITEMS[id].price > 0 && test(ITEMS[id])).sort((a, b) => ITEMS[a].level - ITEMS[b].level);
 export const SHOP = {
   alchemist: { hp: 25, mp: 30, items: ids((it) => ['necklace', 'earring', 'ring', 'bracelet'].includes(it.slot)) },
@@ -425,6 +452,8 @@ export const NPCS = [
     lines: ['Красное от ран, синее от усталости. Не перепутай.'] },
   { id: 'armorer', role: 'armorer', name: 'Бронник Гордей', title: 'Доспехи', model: 'npc_knight2', at: 'city', x: 15, z: -9, ry: -1.0,
     lines: ['Хорошая куртка дешевле похорон.'] },
+  { id: 'prokhor', role: 'dungeon', name: 'Прохор', title: 'Смотритель Костяных чертогов', model: 'walker_c', at: 'city', x: 8, z: -19, ry: 0,
+    lines: ['Под городом лежат старые чертоги. Сто скелетов, а за ними их хозяин. Спустишься — получишь на время все приёмы своего ремесла.'] },
   { id: 'smith', role: 'smith', name: 'Кузнец Бьорн', title: 'Оружие и скупка', model: 'npc_smith', at: 'city', x: 22, z: 12, ry: -1.1,
     lines: ['Неси обломки, выправлю твой топор. Трофеи тоже возьму.'] },
   { id: 'mentor', role: 'mentor', name: 'Наставник Рагнар', title: 'Умения берсерка', model: 'npc_mentor', at: 'city', x: -14, z: 12, ry: 2.2,
