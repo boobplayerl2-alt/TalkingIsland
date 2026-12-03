@@ -24,11 +24,11 @@ PALETTE = {
 SLOTS = {key: index for index, key in enumerate(PALETTE)}
 
 
-def create_atlas():
+def create_atlas(palette=PALETTE, filename="beast-atlas.png"):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
-    colors = [(bytes.fromhex(low), bytes.fromhex(high)) for low, high in PALETTE.values()]
+    colors = [(bytes.fromhex(low), bytes.fromhex(high)) for low, high in palette.values()]
     data = bytearray()
     for y in range(256):
         data.append(0)
@@ -36,7 +36,7 @@ def create_atlas():
         for low, high in colors[(y // 64) * 4:(y // 64 + 1) * 4]:
             color = bytes(round(a + (b - a) * amount) for a, b in zip(low, high))
             data.extend(color * 64)
-    path = PREVIEW / "beast-atlas.png"
+    path = PREVIEW / filename
     header = struct.pack(">IIBBBBB", 256, 256, 8, 2, 0, 0, 0)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"sRGB", b"\0")
                      + chunk(b"IDAT", zlib.compress(data, 9)) + chunk(b"IEND", b""))
@@ -210,6 +210,61 @@ def wolf(beast, cub=False, circus=False):
         beast.gem("Бубенчик", (0,-.77,.68), (.073,.083,.073), "trim", "Head", 2)
 
 
+def fox(beast):
+    beast.bone("Body", (0,0,0))
+    beast.bone("Head", (0,-.56,.94), "Body")
+    beast.bone("Jaw", (0,-.91,.891), "Head")
+    beast.bone("Tail", (0,.59,.79), "Body")
+    beast.loft("Туловище", [(-.55,.79,.246,.25),(-.22,.84,.30,.282),(.26,.79,.249,.241),(.65,.73,.208,.18)], "pup")
+    beast.loft("Белая грудь", [(-.67,.75,.19,.207),(-.45,.676,.236,.205),(-.21,.65,.199,.168)], "cream")
+    beast.loft("Голова", [(-1.07,.965,.195,.16),(-.84,1.05,.263,.20),(-.60,1.015,.248,.18),(-.45,.91,.165,.14)], "pup", "Head")
+    beast.loft("Острая морда", [(-1.49,.914,.063,.048),(-1.33,.931,.10,.079),(-1.02,.985,.191,.102)], "pup", "Head")
+    beast.loft("Челюсть", [(-1.455,.876,.059,.03),(-1.285,.885,.10,.038),(-1.008,.921,.17,.061)], "cream", "Jaw")
+    beast.gem("Нос", (0,-1.477,.931), (.081,.059,.052), "iris", "Head")
+    beast.tube("Пушистый хвост", [((0,.58,.80),.081),((.04,.89,.77),.162),((.12,1.17,.73),.23),
+                                  ((.19,1.44,.68),.215),((.254,1.61,.62),.169)], "pup", "Tail")
+    beast.tube("Белый кончик хвоста", [((.254,1.60,.621),.17),((.31,1.78,.574),.133),
+                                      ((.34,1.94,.53),.012)], "cream", "Tail")
+    for i, side in enumerate((-1,1)):
+        beast.mesh("Ухо", [(side*.092,-.827,1.185),(side*.278,-.889,1.135),
+                          (side*.229,-.591,1.147),(side*.304,-.695,1.57)],
+                   [(0,1,3),(1,2,3),(0,3,2),(0,2,1)], "pup-dark", "Head")
+        beast.mesh("Внутри уха", [(side*.137,-.85,1.196),(side*.251,-.882,1.17),
+                                (side*.288,-.758,1.461)], [(0,1,2)], "ear", "Head")
+        beast.gem("Белая щека", (side*.193,-.997,.9), (.085,.218,.088), "cream", "Head")
+        beast.gem("Глаз", (side*.181,-1.130,1.026), (.028,.045,.026), "iris", "Head", 2)
+        beast.leg(i, 1, (.19,-.445,.75), (.223,-.48,.39), (.229,-.53,.112), .109, "pup-dark", "iris")
+        beast.leg(i, 0, (.177,.458,.71), (.217,.37,.391), (.218,.507,.112), .115, "pup-dark", "iris")
+
+
+def badger(beast):
+    beast.bone("Body", (0,0,0))
+    beast.bone("Head", (0,-.56,.69), "Body")
+    beast.bone("Jaw", (0,-.86,.50), "Head")
+    beast.bone("Tail", (0,.68,.67), "Body")
+    beast.loft("Приземистое туловище", [(-.69,.67,.33,.29),(-.28,.737,.464,.35),
+                                       (.24,.72,.454,.34),(.68,.658,.384,.26),(.80,.64,.20,.18)], "grey")
+    beast.loft("Грудь", [(-.68,.46,.27,.15),(-.34,.455,.379,.186),(.16,.42,.35,.146)], "dark")
+    head = [(-1.26,.545,.092,.082),(-1.07,.592,.142,.133),(-.78,.681,.237,.191),(-.54,.70,.249,.201)]
+    beast.loft("Белая голова", head, "ivory", "Head")
+    beast.loft("Челюсть", [(-1.24,.491,.085,.044),(-1.058,.48,.13,.064),(-.769,.503,.202,.084)], "dark", "Jaw")
+    beast.gem("Нос", (0,-1.247,.567), (.109,.071,.061), "iris", "Head")
+    beast.tube("Короткий хвост", [((0,.69,.67),.081),((.044,.894,.633),.071),((.08,1.017,.568),.014)], "grey", "Tail")
+    for i, side in enumerate((-1,1)):
+        # Полоса повторяет профиль белой головы вдоль грани и скоса.
+        stripe = [(side*x, y, z + fraction*height + .009) for y,z,width,height in head
+                  for fraction,x in [(0.23,width+.016),(.58,width+.016),(.94,width*.66+.015)]]
+        faces = [(a,a+1,a+4,a+3) for row in range(len(head)-1) for a in (row*3,row*3+1)]
+        beast.mesh("Чёрная полоса на морде", stripe, faces, "iris", "Head")
+        beast.gem("Ухо", (side*.218,-.62,.858), (.078,.085,.108), "dark", "Head", 2)
+        beast.gem("Светлая кромка уха", (side*.233,-.667,.906), (.048,.044,.049), "ivory", "Head")
+        beast.gem("Глаз", (side*.177,-1.036,.678), (.028,.031,.026), "amber", "Head", 2)
+        beast.leg(i, 1, (.289,-.473,.625), (.329,-.516,.299), (.339,-.571,.112), .136, "dark", "iris")
+        beast.leg(i, 0, (.291,.483,.617), (.335,.424,.315), (.347,.502,.112), .127, "dark", "iris")
+        for offset in (-.053,0,.053):
+            beast.gem("Коготь", (side*.33+offset,-.702,.048), (.021,.045,.022), "ivory", f"Shin_1_{i}")
+
+
 def boar(beast):
     beast.bone("Body", (0,0,0))
     beast.bone("Head", (0,-.54,.76), "Body")
@@ -331,7 +386,8 @@ def studio(rigs):
 
     pad = material("Пьедестал", (.112,.134,.173))
     floor = material("Фон", (.065,.078,.099))
-    for x, rig in zip((-4.8,-1.6,1.6,4.8), rigs):
+    for i, rig in enumerate(rigs):
+        x = (i - (len(rigs) - 1) / 2) * 3.2
         rig.location = (x,0,.17)
         rig.rotation_euler.z = math.radians(-38)
         bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.48, depth=.17, location=(x,0,.085))
@@ -358,11 +414,11 @@ def studio(rigs):
     camera = bpy.context.object
     aim(camera, (0,0,.76))
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 13.45
+    camera.data.ortho_scale = max(13.45, len(rigs) * 3.27)
     scene = bpy.context.scene
     scene.camera = camera
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1600
+    scene.render.resolution_x = max(1600, 400 * len(rigs))
     scene.render.resolution_y = 625
     scene.render.resolution_percentage = 100
     scene.render.filepath = "//preview.png"
@@ -392,6 +448,17 @@ def main():
         else:
             wolf(beast, cub=kind == "cub", circus=kind == "circus")
         rigs.append(export(beast, filename, pig=kind == "pig", cub=kind == "cub"))
+    forest_material = create_atlas(PALETTE | {
+        "pup": ("983b21", "f9a651"), "pup-dark": ("39242c", "97542f"),
+        "grey": ("34363c", "849097"), "cream": ("a59d8c", "f2e8d4")
+    }, "forest-beast-atlas.png")
+    for title, filename, size, build in [
+        ("Лисица", "beast_fox", (.79,.73,.71), fox),
+        ("Барсук", "beast_badger", (.88,.81,.88), badger),
+    ]:
+        beast = Beast(title, size, forest_material)
+        build(beast)
+        rigs.append(export(beast, filename, cub=build == fox, pig=build == badger))
     studio(rigs)
 
 

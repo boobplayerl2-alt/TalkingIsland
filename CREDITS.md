@@ -52,4 +52,6 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 - `beast_boarlet` — кабанчик.
 - `beast_forest_wolf` — лесной волк.
 - `beast_circus_wolf` — дрессированный волк.
+- `beast_fox` — лисица.
+- `beast_badger` — барсук.
 - Модели, атлас и анимации созданы для «Говорящего Острова» в Blender.

@@ -72,6 +72,7 @@ const LOCAL_ONLY = [
   'a_med_general', 'a_med_move', 'a_med_melee', 'a_med_ranged', 'a_med_sim', 'a_med_tools', 'a_lrg_general', 'a_lrg_move', 'a_lrg_melee',
   'w_sword', 'w_sword2', 'w_axe', 'w_axe2', 'w_hammer', 'w_hammer2', 'w_staff', 'w_bow', 'w_dagger', 'w_shield', 'w_spear', 'w_wand',
   'beast_pup', 'beast_boarlet', 'beast_forest_wolf', 'beast_circus_wolf',
+  'beast_fox', 'beast_badger',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -146,9 +147,9 @@ export const MANIFEST = {
   pup: { model: FILES.beast_pup, animations: BEAST_ANIM, build: { ...WOLF, color: 0x8a7a66, dark: 0x4a4036, scale: 0.68 } },
   wolf: { model: FILES.beast_forest_wolf ?? FILES.m_wolf, scale: FILES.beast_forest_wolf ? 1 : 1.35, animations: BEAST_ANIM, build: { ...WOLF, scale: 1 } },
   cliffwolf: { model: FILES.m_wolf, scale: 1.55, tint: 0x8a8690, animations: { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' }, build: { ...WOLF, color: 0x4a4c56, dark: 0x1e1f26, eye: 0x9ad8ff, scale: 1.25 } },
-  fox: { build: { ...WOLF, color: 0xc8642a, dark: 0x5a2a12, scale: 0.7 } },
+  fox: { model: FILES.beast_fox, animations: BEAST_ANIM, build: { ...WOLF, color: 0xc8642a, dark: 0x5a2a12, scale: 0.7 } },
   boarlet: { model: FILES.beast_boarlet, animations: BEAST_ANIM, build: { ...BOAR, scale: 0.78 } },
-  badger: { build: { ...BOAR, color: 0x76767a, dark: 0x1c1c20, scale: 0.68 } },
+  badger: { model: FILES.beast_badger, animations: BEAST_ANIM, build: { ...BOAR, color: 0x76767a, dark: 0x1c1c20, scale: 0.68 } },
   ram: { build: { ...BOAR, color: 0xd8d2c4, dark: 0x6a6258, eye: 0xffd24a, horns: true, scale: 0.95 } },
   tusker: { build: { ...BOAR, scale: 1.2 } },
   stoneboar: { build: { ...BOAR, color: 0x6c6a66, dark: 0x3a3836, scale: 1.2 } },
