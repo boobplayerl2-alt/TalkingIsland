@@ -34,3 +34,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 - Forest Nature Pack: деревья, камни, кусты, трава.
 - Resource Bits: брёвна и руда на местах сбора.
 - Fantasy Weapons Bits и Character Animations: получены, пока не подключены.
+
+## Каталог KayKit
+
+- Модели и анимации для локального каталога `/kaykit.html` загружаются из The Complete KayKit Collection v8 (Kay Lousberg, CC0).

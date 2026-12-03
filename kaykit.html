@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Каталог KayKit — Говорящий Остров</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/kaykit-catalog.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+  </script>
+  <script type="module" src="./js/kaykit-catalog.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./kaykit.html" aria-label="Каталог KayKit">
+        <span class="brand-mark" aria-hidden="true">K</span>
+        <span>KayKit <small>Collection v8</small></span>
+      </a>
+      <a class="back" href="./">Говорящий Остров <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="collection-name">THE COMPLETE KAYKIT COLLECTION V8</p>
+      <h1>Персонажи и монстры</h1>
+    </div>
+    <div class="layout">
+      <section class="viewer" aria-label="Предпросмотр модели">
+        <div id="stage" class="stage">
+          <canvas id="preview" tabindex="0" aria-label="3D-модель. Стрелки вращают камеру, плюс и минус меняют масштаб."></canvas>
+          <span class="stage-label">3D-ПРОСМОТР</span>
+          <p id="stage-message" role="status">Загружаем модель…</p>
+          <div class="camera-controls" aria-label="Управление камерой">
+            <button type="button" id="rotate" aria-label="Автовращение" aria-pressed="false" title="Автовращение">↻</button>
+            <button type="button" id="zoom-in" aria-label="Приблизить" title="Приблизить">+</button>
+            <button type="button" id="zoom-out" aria-label="Отдалить" title="Отдалить">−</button>
+            <button type="button" id="reset" aria-label="Сбросить ракурс" title="Сбросить ракурс">⌂</button>
+          </div>
+          <p class="stage-help">Перетаскивание — обзор · колёсико — масштаб</p>
+        </div>
+        <div class="model-details">
+          <div class="model-title">
+            <p id="model-pack"></p>
+            <h2 id="model-name">Выберите модель</h2>
+          </div>
+          <div class="file">
+            <a id="source-file" title="Скачать оригинальный файл"></a>
+            <button id="copy-path" class="text-button" type="button" hidden>Копировать путь</button>
+            <span id="copy-status" class="visually-hidden" role="status"></span>
+          </div>
+          <div class="animation">
+            <label for="animation">Анимация</label>
+            <select id="animation" disabled><option>Выберите модель</option></select>
+            <button id="play" type="button" disabled>Пауза</button>
+          </div>
+        </div>
+      </section>
+      <section class="catalog" aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <h2 id="catalog-title">Каталог</h2>
+          <span id="count" role="status"></span>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <span aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="Поиск моделей" aria-label="Поиск моделей" autocomplete="off">
+          </label>
+          <select id="pack-filter" aria-label="Набор"><option value="">Все наборы</option></select>
+        </div>
+        <div id="kinds" class="kinds" role="group" aria-label="Тип модели">
+          <button type="button" value="" aria-pressed="true">Все</button>
+          <button type="button" value="person" aria-pressed="false">Персонажи</button>
+          <button type="button" value="monster" aria-pressed="false">Монстры</button>
+          <button type="button" value="animal" aria-pressed="false">Животные</button>
+          <button type="button" value="dummy" aria-pressed="false">Манекены</button>
+        </div>
+        <div class="catalog-scroll">
+          <div id="cards" class="cards"></div>
+          <p id="empty" class="empty" hidden>По вашему запросу ничего не найдено.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Модели и анимации — Kay Lousberg · CC0</footer>
+</body>
+</html>
