@@ -31,9 +31,6 @@ const MAP_SERVICES = NPCS.filter(n => n.at === 'city' && SERVICE_ICONS[n.role])
 MAP_SERVICES.push(['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z]);
 const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'], ['lake', 'Озеро'],
   ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
-const mapLabelOffsets = [];
-for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) mapLabelOffsets.push([x * 26, y * 24]);
-mapLabelOffsets.sort(([ax, ay], [bx, by]) => ax * ax + ay * ay - bx * bx - by * by);
 const INTERACTIONS = {
   npc: { height: 2.85, name: (o) => o.def.name, action: () => 'Говорить', icon: (o) => SERVICE_ICONS[o.def.role] ?? 'talk' },
   fire: { height: 1.45, name: (o) => o.fire.name, action: () => 'Отдохнуть', icon: () => 'fire' },
@@ -61,6 +58,18 @@ export class UI {
     $('portrait-fallback').outerHTML = art('portrait-' + game.P.clsId, 'portrait-fallback');
     $('objective-marker').innerHTML = art('quest', 'flat');
     $('map-legend').innerHTML = legend.map(([id, name]) => `<span>${art(id, 'flat')}${name}</span>`).join('');
+    const map = $('mapcanvas');
+    const pointAt = (ev) => {
+      const rect = map.getBoundingClientRect();
+      this.mapPointer = [
+        (ev.clientX - rect.left - map.clientLeft) * map.width / map.clientWidth,
+        (ev.clientY - rect.top - map.clientTop) * map.height / map.clientHeight,
+      ];
+      this.updateMapTip();
+    };
+    map.addEventListener('pointermove', (ev) => { if (ev.pointerType !== 'touch') pointAt(ev); });
+    map.addEventListener('pointerup', (ev) => { if (ev.pointerType === 'touch') pointAt(ev); });
+    map.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'touch') this.clearMapTip(); });
     for (const [id, key] of Object.entries({ 'btn-bag': 'bag', 'btn-menu': 'menu', 'btn-tp': 'teleport', quality: 'quality' })) {
       $(id).insertAdjacentHTML(id === 'quality' ? 'beforeend' : 'afterbegin', art(key, 'flat'));
     }
@@ -428,9 +437,9 @@ export class UI {
     const { P } = this.g, out = [];
     for (const id of this.tracked()) {
       const q = QUESTS[id], st = P.quests[id];
-      if (st.s === 'ready') out.push(id === 'trial' ? { x: 0, z: 0, icon: 'ready' } : { ...CITY_SPOTS.board, icon: 'ready' });
-      else if (q.goal.reach) out.push({ x: 0, z: Math.hypot(P.pos.x, P.pos.z) > CONFIG.city.r + 10 ? CONFIG.city.r : 0, icon: 'quest' });
-      else if (q.goal.boss) { const l = LAIRS[BOSSES[q.goal.boss].lair] ?? this.g.storyNpc(q.at); if (l) out.push({ x: l.x, z: l.z, icon: 'bossquest' }); }      // у босса подземелья логова нет: метка стоит у смотрителя
+      if (st.s === 'ready') out.push({ ...(id === 'trial' ? { x: 0, z: 0 } : CITY_SPOTS.board), icon: 'ready', name: q.name });
+      else if (q.goal.reach) out.push({ x: 0, z: Math.hypot(P.pos.x, P.pos.z) > CONFIG.city.r + 10 ? CONFIG.city.r : 0, icon: 'quest', name: q.name });
+      else if (q.goal.boss) { const l = LAIRS[BOSSES[q.goal.boss].lair] ?? this.g.storyNpc(q.at); if (l) out.push({ x: l.x, z: l.z, icon: 'bossquest', name: q.name }); }      // у босса подземелья логова нет: метка стоит у смотрителя
     }
     return out;
   }
@@ -453,6 +462,7 @@ export class UI {
     this.stack.splice(i, 1);
     if (n === 'dialog') { this.dialog = null; $('dialog').classList.add('hidden'); }
     else $(WINS[n]).classList.add('hidden');
+    if (n === 'map') this.clearMapTip();
     this.hideTip();
     return true;
   }
@@ -480,6 +490,28 @@ export class UI {
   closeChat() { if (!$('chat').classList.contains('on')) return; $('chat').classList.remove('on'); $('chatinput').blur(); }
 
   // ----- карта острова (M) --------------------------------------------------------
+  clearMapTip() {
+    this.mapPointer = null;
+    this.updateMapTip();
+  }
+  updateMapTip() {
+    const canvas = $('mapcanvas'), tip = $('map-point-tip'), pointer = this.mapPointer;
+    let active = null, nearest = Infinity;
+    if (pointer) for (const mark of this.mapPoints ?? []) {
+      const distance = Math.hypot(mark.x - pointer[0], mark.y - pointer[1]);
+      if (distance <= mark.radius && distance <= nearest) { nearest = distance; active = mark; }
+    }
+    tip.hidden = !active;
+    canvas.style.cursor = active ? 'pointer' : '';
+    if (!active) return;
+    tip.firstElementChild.textContent = active.name;
+    tip.lastElementChild.textContent = active.detail;
+    const px = canvas.clientLeft + active.x * canvas.clientWidth / canvas.width;
+    const py = canvas.clientTop + active.y * canvas.clientHeight / canvas.height;
+    const gap = 13, w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${Math.max(4, Math.min(canvas.clientWidth - w - 4, px - w / 2))}px`;
+    tip.style.top = `${py >= h + gap + 4 ? py - h - gap : Math.min(py + gap, canvas.clientHeight - h - 4)}px`;
+  }
   drawMap() {
     const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), { width, height } = c;
     const base = this.miniBase();
@@ -503,54 +535,33 @@ export class UI {
     }
     const { canvas, point } = this.islandMap;
     x.drawImage(canvas, 0, 0);
-    const iconAt = (id, wx, wz, size, angle = 0) => {
+    this.mapPoints = [];
+    const pin = (name, detail, px, py, radius) => {
+      this.mapPoints.push({ name, detail, x: px, y: py, radius });
+    };
+    const iconAt = (id, wx, wz, size, name, detail = '', rise = 2, angle = 0) => {
       const [px, py] = point(wx, wz);
-      return paintIcon(x, id, px, py - 2, size, angle);
+      if (paintIcon(x, id, px, py - rise, size, angle)) pin(name, detail, px, py - rise, Math.max(10, size / 2));
     };
-
-    // Названия занимают ближайшее свободное место. Линии к сдвинутым меткам лежат под всеми подписями.
-    const labels = [];
-    const label = (name, px, py, size, color, detail = '', anchorY = py) => {
-      x.font = font(size);
-      const w = x.measureText(name).width + 12, h = size + (detail ? 21 : 8);
-      for (const [dx, dy] of mapLabelOffsets) {
-        const bx = px + dx, by = py + dy, left = bx - w / 2, top = by - size - 1;
-        if (left < 15 || top < 15 || left + w > width - 15 || top + h > height - 15) continue;
-        if (labels.some(b => left < b.right && left + w > b.left && top < b.bottom && top + h > b.top)) continue;
-        labels.push({ name, bx, by, size, color, detail, left, right: left + w, top, bottom: top + h,
-          leader: Math.hypot(dx, dy) > 24 ? [px, anchorY] : null });
-        return;
-      }
-    };
-    const [cityX, cityY] = point(CONFIG.city.x, CONFIG.city.z);
-    const [campX, campY] = point(CAMP.x, CAMP.z);
-    label(CONFIG.city.name, cityX + 4, cityY - 34, 20, '#ffe3a3');
-    label('Лагерь дозора', campX + 58, campY + 9, 14, '#ffe3a3');
+    iconAt('city', CONFIG.city.x, CONFIG.city.z, 22, CONFIG.city.name, 'Город', 25);
+    iconAt('camp', CAMP.x, CAMP.z, 19, 'Лагерь дозора', 'Стартовая застава', 17);
     for (const [id, z] of Object.entries(ZONES)) {
       const sample = base.zoneSamples[id];
       if (!sample) continue;
       const [px, py, n] = sample;
       const [sx, sy] = point(base.x0 + px / n / base.k, base.z0 + py / n / base.k);
-      label(z.name, sx, sy, 16, '#fff3d4', `ур. ${z.lv[0]}–${z.lv[1]}`);
+      x.beginPath(); x.arc(sx, sy, 7, 0, Math.PI * 2);
+      x.fillStyle = '#243133'; x.fill();
+      x.strokeStyle = '#e6cc98'; x.lineWidth = 1.6; x.stroke();
+      x.beginPath(); x.arc(sx, sy, 3.2, 0, Math.PI * 2);
+      x.fillStyle = z.lv[1] <= 3 ? '#aaca7c' : z.lv[1] <= 6 ? '#e5c27c' : '#dc8d70';
+      x.fill();
+      pin(z.name, `Уровни ${z.lv[0]}–${z.lv[1]}`, sx, sy, 11);
     }
     for (const [id, b] of Object.entries(BOSSES)) {
       if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
-      const l = LAIRS[b.lair], [px, py] = point(l.x, l.z);
-      label(`${b.name} · ${b.level}`, px, py - 16, 14, '#ffbf93', '', py);
-      paintIcon(x, 'boss-' + id, px, py, 22);
-    }
-    x.strokeStyle = '#f2e9d4a0'; x.lineWidth = 1;
-    for (const b of labels) {
-      if (!b.leader) continue;
-      x.beginPath(); x.moveTo(b.leader[0], b.leader[1]); x.lineTo(b.bx, b.by - 7); x.stroke();
-    }
-    for (const b of labels) {
-      if (b.detail) {
-        x.fillStyle = '#152524b8';
-        x.beginPath(); x.roundRect(b.left, b.top, b.right - b.left, b.bottom - b.top, 5); x.fill();
-      }
-      text(b.name, b.bx, b.by, b.size, b.color);
-      if (b.detail) text(b.detail, b.bx, b.by + 15, 12, '#e9c78b');
+      const l = LAIRS[b.lair];
+      iconAt('boss-' + id, l.x, l.z, 22, b.name, `Логово босса · уровень ${b.level}`);
     }
     const [originX, originY] = point(0, 0, 0), direction = (wx, wz) => {
       const [vx, vy] = point(wx, wz, 0);
@@ -564,16 +575,21 @@ export class UI {
       text(letter, roseX + Math.sin(angle) * 21, roseY - Math.cos(angle) * 21 + 4, 11, '#ead5ae');
     }
     paintIcon(x, 'hero', roseX, roseY, 20, direction(0, -1));
-    for (const g of world.gates) iconAt('gate', g.x, g.z, 14);
-    for (const f of world.fires) iconAt('fire', f.x, f.z, 18);
-    for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; iconAt('teleport', p.x, p.z, 21); x.globalAlpha = 1; }
-    for (const h of HAMLETS) iconAt('home', h.x, h.z, 15);
-    for (const p of PONDS) iconAt('lake', p.x, p.z, 14);
+    for (const g of world.gates) iconAt('gate', g.x, g.z, 14, g.name ?? 'Городские ворота');
+    for (const f of world.fires) iconAt('fire', f.x, f.z, 18, f.name ?? 'Костёр');
+    for (const p of world.portals ?? []) {
+      x.globalAlpha = p.open ? 1 : .5;
+      iconAt('teleport', p.x, p.z, 21, p.name, p.open ? 'Открыт' : `Закрыт · цена открытия ${p.price} монет`);
+      x.globalAlpha = 1;
+    }
+    for (const h of HAMLETS) iconAt('home', h.x, h.z, 15, h.name ?? 'Хутор', ZONES[zoneAt(h.x, h.z)].name);
+    for (const p of PONDS) iconAt('lake', p.x, p.z, 14, p.name ?? 'Озеро', ZONES[zoneAt(p.x, p.z)].name);
     const story = this.g.storyTarget();
-    if (story) iconAt('quest', story.x, story.z, 18);
-    for (const m of this.questMarks()) iconAt(m.icon, m.x, m.z, 15);
+    if (story) iconAt('quest', story.x, story.z, 18, QUESTS[this.g.storyStep()]?.name ?? 'Сюжетная цель', 'Сюжетная цель');
+    for (const m of this.questMarks()) iconAt(m.icon, m.x, m.z, 15, m.name, m.icon === 'ready' ? 'Готово к сдаче' : 'Цель задания');
     const ry = P.actor.root.rotation.y;
-    iconAt('hero', P.pos.x, P.pos.z, 25, direction(Math.sin(ry), Math.cos(ry)));
+    iconAt('hero', P.pos.x, P.pos.z, 25, P.name ?? 'Герой', 'Вы здесь', 2, direction(Math.sin(ry), Math.cos(ry)));
+    this.updateMapTip();
   }
 
   // ----- всплывающий текст, журнал, баннер -------------------------------------

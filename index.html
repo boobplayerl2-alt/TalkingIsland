@@ -262,7 +262,12 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* карта, журнал, разговор, справка */
 #bigmap { left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: calc(100% - 1.5em); }
 #bigmap .body { display: grid; gap: 0.5em; overflow: hidden; }
+#map-stage { position: relative; justify-self: start; max-width: 100%; }
 #mapcanvas { width: min(74em, calc(100vw - 4em), calc((100vh - 11em) * 1.3125)); height: auto; aspect-ratio: 21 / 16; display: block; }
+#map-point-tip { position: absolute; z-index: 1; pointer-events: none; max-width: calc(100% - 1em); padding: .45em .7em; border: 1px solid #ba9b62; border-radius: .28em; background: #12282bf5; color: #fff0d0; box-shadow: 0 .25em .8em #09171abb; white-space: normal; }
+#map-point-tip strong, #map-point-tip small { display: block; }
+#map-point-tip small { margin-top: .12em; color: #d7be92; }
+#map-point-tip small:empty { display: none; }
 #bigmap p { font-size: 0.8em; color: var(--muted); margin: 0; max-width: 50em; }
 #questlog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(32em, calc(100% - 2em)); max-height: calc(100% - 6em); }
 #questlog-body { display: grid; gap: 0.4em; }
@@ -446,7 +451,10 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
   <section id="bigmap" class="win hidden" aria-label="Карта острова">
     <header><h3>Говорящий Остров</h3><button class="x" type="button" data-close="map" aria-label="Закрыть карту">×</button></header>
     <div class="body">
-      <canvas id="mapcanvas" width="840" height="640" aria-label="Объёмная карта Говорящего Острова"></canvas>
+      <div id="map-stage">
+        <canvas id="mapcanvas" width="840" height="640" aria-label="Карта Говорящего Острова. Наведите курсор на метку или коснитесь её, чтобы узнать название."></canvas>
+        <div id="map-point-tip" role="tooltip" hidden><strong></strong><small></small></div>
+      </div>
       <div id="map-legend" class="map-legend" aria-label="Обозначения карты"></div>
     </div>
   </section>
