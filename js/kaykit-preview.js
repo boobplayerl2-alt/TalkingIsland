@@ -1,14 +1,35 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { collectionUrl } from './kaykit-catalog-data.js';
+import { loadOBJ } from './kaykit-obj.js';
 
 const loader = new GLTFLoader();
 const clipLibraries = new Map();
-const target = new THREE.Vector3(0, .85, 0);
+
+async function applyOrcTexture(model) {
+  const file = 'KayKit Mystery Monthly Series 4 (1.1)/1 - July 2023 - Orc Raider/textures/orc_texture_A.png';
+  const texture = await new THREE.TextureLoader().loadAsync(collectionUrl(file));
+  texture.flipY = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  model.traverse(object => {
+    if (object.material?.name === 'orc_texture_A') object.material.map = texture;
+  });
+}
 
 export async function loadModel(entry) {
-  const gltf = await loader.loadAsync(entry.url);
-  const model = gltf.scene;
+  const isClipPack = entry.kind === 'animation';
+  const original = /\.obj$/i.test(entry.filename) ? await loadOBJ(entry.url) : await loader.loadAsync(entry.url);
+  let model = original.scene;
+  if (entry.filename === 'OrcRaider.glb') {
+    // В оригинальном GLB есть UV, сама текстура поставляется рядом с моделью.
+    await applyOrcTexture(model).catch(() => {});
+  }
+  if (isClipPack) {
+    const rig = /Rig_Large/i.test(entry.filename) ? 'Large' : 'Medium';
+    const mannequin = `KayKit Character Animations 1.1/Mannequin Character/characters/Mannequin_${rig}.glb`;
+    disposeModel({ group: model });
+    ({ scene: model } = await loader.loadAsync(collectionUrl(mannequin)));
+  }
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model, true);
   const size = bounds.getSize(new THREE.Vector3());
@@ -18,7 +39,9 @@ export async function loadModel(entry) {
   group.add(model);
   group.scale.setScalar(scale);
   group.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-  return { group, model, clips: gltf.animations };
+  const flat = size.y < .38 * Math.max(size.x, size.z);
+  const focusY = Math.max(.17, size.y * scale * .53);
+  return { group, model, clips: original.animations, isClipPack, flat, focusY };
 }
 
 export function disposeModel({ group }) {
@@ -57,9 +80,9 @@ function library(rig) {
   return clipLibraries.get(rig);
 }
 
-export async function compatibleClips({ model, clips }) {
+export async function compatibleClips({ model, clips, isClipPack }) {
   const rig = ['Rig_Medium', 'Rig_Large'].find(name => model.getObjectByName(name));
-  const all = rig ? [...clips, ...await library(rig)] : clips;
+  const all = rig && !isClipPack ? [...clips, ...await library(rig)] : clips;
   const names = new Set();
   return all.flatMap(clip => {
     if (names.has(clip.name)) return [];
@@ -82,6 +105,7 @@ export function createView(canvas, stage = false) {
   if (stage) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, .05, 32);
+  const target = new THREE.Vector3(0, .85, 0);
   scene.add(new THREE.HemisphereLight('#fff3ef', '#9994c3', 2.45));
   const key = new THREE.DirectionalLight('#fff3e1', 2.45);
   key.position.set(3, 5, 6);
@@ -103,16 +127,21 @@ export function createView(canvas, stage = false) {
     scene.add(ring);
   }
 
-  let yaw, elevation, distance;
+  let yaw, elevation, distance, flat;
   function reset() {
     yaw = stage ? .43 : .36;
-    elevation = stage ? .20 : .10;
+    elevation = flat ? .52 : stage ? .20 : .13;
     distance = stage ? 4.65 : 3.7;
   }
   reset();
 
   return {
     scene, reset,
+    frame(model) {
+      flat = model.flat;
+      target.y = model.focusY;
+      reset();
+    },
     orbit(horizontal, vertical) {
       yaw += horizontal;
       elevation = THREE.MathUtils.clamp(elevation + vertical, -.35, 1.3);

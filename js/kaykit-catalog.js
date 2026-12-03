@@ -1,5 +1,6 @@
 import { AnimationMixer } from 'three';
-import { models } from './kaykit-catalog-data.js';
+import { collectionUrl, models as namedModels } from './kaykit-catalog-data.js';
+import { categories, modelName, searchAliases } from './kaykit-model-categories.js';
 import { compatibleClips, createView, disposeModel, idleIndex, loadModel } from './kaykit-preview.js';
 
 const byId = id => document.getElementById(id);
@@ -7,7 +8,11 @@ const canvas = byId('preview'), stage = byId('stage'), message = byId('stage-mes
 const search = byId('search'), packs = byId('pack-filter'), cards = byId('cards');
 const kinds = byId('kinds'), animation = byId('animation'), play = byId('play');
 const source = byId('source-file'), copy = byId('copy-path'), rotate = byId('rotate');
-const cardByEntry = new Map();
+const formats = byId('source-format'), kindFilter = byId('kind-filter');
+const previous = byId('previous-page'), next = byId('next-page');
+const cardByEntry = new Map(), entryByCard = new WeakMap(), thumbnails = new Map();
+const pageSize = 24;
+let entries = [], page = 1;
 let active, current, mixer, clips = [], paused = false, autoRotate = false, pointer;
 let selection = 0;
 let view;
@@ -18,8 +23,16 @@ try {
   stage.querySelectorAll('button').forEach(button => { button.disabled = true; });
 }
 
-for (const pack of new Set(models.map(model => model.pack))) {
-  packs.add(new Option(pack, pack));
+for (const [kind, label] of Object.entries(categories)) {
+  kindFilter.add(new Option(label, kind));
+}
+
+function showThumbnail(button, url) {
+  const image = document.createElement('img');
+  image.className = 'thumb';
+  image.alt = '';
+  image.src = url;
+  button.firstElementChild.replaceWith(image);
 }
 
 // Миниатюры рисуются по мере прокрутки через один общий графический контекст.
@@ -48,21 +61,25 @@ async function drawThumbnails() {
       observer.unobserve(button);
       let loaded;
       try {
-        loaded = await loadModel(models[Number(button.dataset.model)]);
-        const available = await compatibleClips(loaded);
-        const idle = available[idleIndex(available)];
-        if (idle) {
-          const pose = new AnimationMixer(loaded.model);
-          pose.clipAction(idle).play();
-          pose.setTime(.25);
+        const entry = entryByCard.get(button);
+        loaded = await loadModel(entry);
+        if (!button.isConnected) continue;
+        if (['person', 'monster', 'dummy'].includes(entry.kind)) {
+          const available = await compatibleClips(loaded);
+          const idle = available[idleIndex(available)];
+          if (idle) {
+            const pose = new AnimationMixer(loaded.model);
+            pose.clipAction(idle).play();
+            pose.setTime(.25);
+          }
         }
         thumbnailView.scene.add(loaded.group);
+        thumbnailView.frame(loaded);
         thumbnailView.render();
-        const img = document.createElement('img');
-        img.className = 'thumb';
-        img.alt = '';
-        img.src = thumbnailCanvas.toDataURL('image/webp', .82);
-        button.firstElementChild.replaceWith(img);
+        const url = thumbnailCanvas.toDataURL('image/webp', .82);
+        thumbnails.set(entry, url);
+        if (thumbnails.size > 96) thumbnails.delete(thumbnails.keys().next().value);
+        showThumbnail(button, url);
       } catch {
         button.firstElementChild.title = 'Миниатюра недоступна';
       } finally {
@@ -79,16 +96,23 @@ async function drawThumbnails() {
   }
 }
 
-function makeCard(entry, index) {
+function makeCard(entry) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'card';
-  button.dataset.model = index;
   button.dataset.kind = entry.kind;
   button.title = entry.filename;
   button.innerHTML = '<span class="thumb" aria-hidden="true"></span><span class="card-info"><span class="card-name"></span><span class="card-pack"></span></span>';
   button.querySelector('.card-name').textContent = entry.name;
   button.querySelector('.card-pack').textContent = entry.pack;
+  entryByCard.set(button, entry);
+  if (entry.kind === 'source' || entry.kind === 'animation') {
+    button.firstElementChild.dataset.label = entry.kind === 'source' ? 'Blender' : 'Анимация';
+  } else if (thumbnails.has(entry)) {
+    showThumbnail(button, thumbnails.get(entry));
+  } else {
+    observer.observe(button);
+  }
   button.addEventListener('click', () => {
     void selectModel(entry);
     if (matchMedia('(max-width: 740px)').matches) stage.scrollIntoView({ block: 'start' });
@@ -97,29 +121,30 @@ function makeCard(entry, index) {
 }
 
 const searchable = text => text.toLowerCase().replaceAll('ё', 'е').replace(/[_-]/g, ' ');
-const searchText = new Map(models.map(entry => [
-  entry,
-  searchable(`${entry.name} ${entry.path} ${entry.filename.replace(/([a-z])([A-Z])/g, '$1 $2')}`)
-]));
-let kind = '';
 function filter() {
   const words = searchable(search.value).trim().split(/\s+/).filter(Boolean);
-  const matches = models.filter(entry =>
-    (!kind || entry.kind === kind) && (!packs.value || entry.pack === packs.value) &&
-    words.every(word => searchText.get(entry).includes(word))
+  const matches = entries.filter(entry =>
+    (!kindFilter.value || entry.kind === kindFilter.value) && (!packs.value || entry.pack === packs.value) &&
+    words.every(word => entry.searchText.includes(word))
   );
+  const totalPages = Math.ceil(matches.length / pageSize);
+  page = Math.min(page, Math.max(totalPages, 1));
   observer.disconnect();
   visibleCards.clear();
-  const buttons = matches.map(entry => {
-    const button = cardByEntry.get(entry);
+  cardByEntry.clear();
+  const buttons = matches.slice((page - 1) * pageSize, page * pageSize).map(entry => {
+    const button = makeCard(entry);
+    cardByEntry.set(entry, button);
     button.setAttribute('aria-pressed', String(entry === active));
-    if (button.firstElementChild.tagName !== 'IMG') observer.observe(button);
     return button;
   });
   cards.replaceChildren(...buttons);
   cards.parentElement.scrollTop = 0;
   byId('empty').hidden = matches.length > 0;
-  byId('count').textContent = `${matches.length} / ${models.length}`;
+  byId('count').textContent = `${matches.length} / ${entries.length}`;
+  byId('page-number').textContent = totalPages ? `${page} из ${totalPages}` : '';
+  previous.disabled = page <= 1;
+  next.disabled = page >= totalPages;
 }
 
 function resetAnimation(label) {
@@ -139,19 +164,16 @@ function applyAnimation() {
 async function selectModel(entry) {
   if (entry === active && current) return;
   cardByEntry.get(active)?.setAttribute('aria-pressed', 'false');
-  cardByEntry.get(entry).setAttribute('aria-pressed', 'true');
+  cardByEntry.get(entry)?.setAttribute('aria-pressed', 'true');
   active = entry;
   const request = ++selection;
   byId('model-name').textContent = entry.name;
   byId('model-pack').textContent = entry.pack;
-  source.href = entry.url;
-  if (entry.filename.endsWith('.glb')) source.download = entry.filename;
-  else source.removeAttribute('download');
-  source.title = source.hasAttribute('download') ? 'Скачать оригинальный GLB' : 'Открыть файл GLTF';
-  source.textContent = entry.filename;
-  copy.hidden = false;
-  byId('copy-status').textContent = '';
-  copy.textContent = 'Копировать путь';
+  formats.replaceChildren(...entry.sources.map((file, index) =>
+    new Option(file.path.split('/').slice(1).join('/'), index)
+  ));
+  formats.disabled = entry.sources.length < 2;
+  updateSource();
   if (!view) {
     resetAnimation('Просмотр недоступен');
     return;
@@ -164,6 +186,12 @@ async function selectModel(entry) {
     disposeModel(current);
     current = mixer = null;
   }
+  if (entry.kind === 'source') {
+    message.textContent = 'Исходник Blender. Скачайте файл, чтобы открыть его в Blender.';
+    message.hidden = false;
+    resetAnimation('Исходник Blender');
+    return;
+  }
   message.textContent = 'Загружаем модель…';
   message.hidden = false;
   try {
@@ -174,7 +202,7 @@ async function selectModel(entry) {
     }
     current = loaded;
     view.scene.add(loaded.group);
-    view.reset();
+    view.frame(loaded);
     message.hidden = true;
     clips = [];
     const available = await compatibleClips(loaded);
@@ -189,7 +217,7 @@ async function selectModel(entry) {
       new Option('Исходная поза', '-1'),
       ...clips.map((clip, index) => new Option(clip.name.replace(/_/g, ' '), index))
     );
-    const idle = idleIndex(clips);
+    const idle = loaded.isClipPack ? Math.max(0, idleIndex(clips)) : idleIndex(clips);
     animation.value = String(idle);
     animation.disabled = false;
     play.disabled = idle === -1;
@@ -205,25 +233,56 @@ async function selectModel(entry) {
   }
 }
 
-search.addEventListener('input', filter);
-packs.addEventListener('change', filter);
+function applyFilters() {
+  page = 1;
+  filter();
+}
+
+function setCategory() {
+  kinds.querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.value === kindFilter.value));
+  });
+  applyFilters();
+}
+
+function updateSource() {
+  const file = active.sources[Number(formats.value)];
+  source.href = file.url;
+  source.download = file.filename;
+  source.title = 'Скачать исходный файл';
+  source.textContent = file.filename;
+  copy.hidden = false;
+  byId('copy-status').textContent = '';
+  copy.textContent = 'Копировать путь';
+}
+
+search.addEventListener('input', applyFilters);
+packs.addEventListener('change', applyFilters);
+kindFilter.addEventListener('change', setCategory);
+formats.addEventListener('change', updateSource);
 kinds.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  kinds.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false');
-  button.setAttribute('aria-pressed', 'true');
-  kind = button.value;
-  filter();
+  kindFilter.value = button.value;
+  setCategory();
 });
+for (const [button, step] of [[previous, -1], [next, 1]]) {
+  button.addEventListener('click', () => {
+    page += step;
+    filter();
+    if (matchMedia('(max-width: 740px)').matches) cards.closest('.catalog').scrollIntoView({ block: 'start' });
+  });
+}
 copy.addEventListener('click', async () => {
   const entry = active;
+  const format = formats.value;
   try {
-    await navigator.clipboard.writeText(decodeURIComponent(entry.url.slice(2)));
-    if (entry !== active) return;
+    await navigator.clipboard.writeText(decodeURIComponent(entry.sources[Number(format)].url.slice(2)));
+    if (entry !== active || format !== formats.value) return;
     copy.textContent = 'Путь скопирован';
     byId('copy-status').textContent = 'Путь скопирован.';
   } catch {
-    if (entry === active) copy.textContent = 'Буфер обмена недоступен';
+    if (entry === active && format === formats.value) copy.textContent = 'Буфер обмена недоступен';
   }
 });
 animation.addEventListener('change', () => {
@@ -290,6 +349,34 @@ if (view) {
   requestAnimationFrame(draw);
 }
 
-models.forEach((entry, index) => cardByEntry.set(entry, makeCard(entry, index)));
-void selectModel(models[0]);
-filter();
+try {
+  const response = await fetch(new URL('./kaykit-models-index.json', import.meta.url));
+  if (!response.ok) throw new Error('Индекс недоступен');
+  const index = await response.json();
+  const named = new Map(namedModels.map(entry => [entry.path.toLowerCase(), entry]));
+  const packLabels = new Map(namedModels.map(entry => [entry.path.split('/')[0], entry.pack]));
+  entries = index.entries.map(([category, encoded]) => {
+    const sources = encoded.map(([id, filename]) => {
+      const path = index.directories[id] + '/' + filename;
+      return { filename, path, url: collectionUrl(path) };
+    });
+    const main = sources[0], known = named.get(main.path.toLowerCase());
+    const kind = known?.kind ?? category;
+    const name = known?.name ?? modelName(main.filename);
+    const folder = main.path.split('/')[0];
+    const pack = packLabels.get(folder) ?? folder.replace(/^KayKit /, '').replace(/ \(?\d+\.\d+(?:\.\d+)?\)?$/, '');
+    const terms = modelName(main.filename);
+    const searchText = searchable([name, main.path, terms, pack, categories[kind], searchAliases(terms)].join(' '));
+    return { ...main, sources, name, kind, pack, searchText };
+  });
+  const examples = ['Knight.glb', 'building_A.gltf', 'Tree_1_A_Color1.gltf', 'sword_A.gltf',
+    'bench.gltf', 'car_hatchback.gltf', 'road_straight.gltf', 'OrcRaider.glb'];
+  const featured = examples.map(filename => entries.find(entry => entry.filename === filename)).filter(Boolean);
+  entries = [...featured, ...entries.filter(entry => !featured.includes(entry))];
+  const packNames = [...new Set(entries.map(entry => entry.pack))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  for (const pack of packNames) packs.add(new Option(pack, pack));
+  filter();
+  if (entries.length) void selectModel(entries[0]);
+} catch {
+  message.textContent = 'Не удалось прочитать индекс моделей.';
+}

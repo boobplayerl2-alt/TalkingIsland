@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Каталог KayKit — Говорящий Остров</title>
+  <title>Все модели KayKit — Говорящий Остров</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./css/kaykit-catalog.css">
   <script type="importmap">
@@ -25,10 +25,10 @@
       <a class="back" href="./">Говорящий Остров <span aria-hidden="true">↗</span></a>
     </div>
   </header>
-  <main>
+  <main class="model-catalog-page">
     <div class="intro">
       <p class="collection-name">THE COMPLETE KAYKIT COLLECTION V8</p>
-      <h1>Персонажи и монстры</h1>
+      <h1>Библиотека 3D-моделей</h1>
     </div>
     <div class="layout">
       <section class="viewer" aria-label="Предпросмотр модели">
@@ -54,6 +54,10 @@
             <button id="copy-path" class="text-button" type="button" hidden>Копировать путь</button>
             <span id="copy-status" class="visually-hidden" role="status"></span>
           </div>
+          <div class="format">
+            <label for="source-format">Исходный файл</label>
+            <select id="source-format" disabled><option>Выберите модель</option></select>
+          </div>
           <div class="animation">
             <label for="animation">Анимация</label>
             <select id="animation" disabled><option>Выберите модель</option></select>
@@ -66,24 +70,31 @@
           <h2 id="catalog-title">Каталог</h2>
           <span id="count" role="status"></span>
         </div>
-        <div class="filters">
+        <div class="filters model-filters">
           <label class="search">
             <span aria-hidden="true">⌕</span>
             <input id="search" type="search" placeholder="Поиск моделей" aria-label="Поиск моделей" autocomplete="off">
           </label>
+          <select id="kind-filter" aria-label="Категория"><option value="">Все категории</option></select>
           <select id="pack-filter" aria-label="Набор"><option value="">Все наборы</option></select>
         </div>
         <div id="kinds" class="kinds" role="group" aria-label="Тип модели">
           <button type="button" value="" aria-pressed="true">Все</button>
+          <button type="button" value="building" aria-pressed="false">Здания</button>
+          <button type="button" value="nature" aria-pressed="false">Природа</button>
+          <button type="button" value="weapon" aria-pressed="false">Оружие</button>
           <button type="button" value="person" aria-pressed="false">Персонажи</button>
           <button type="button" value="monster" aria-pressed="false">Монстры</button>
-          <button type="button" value="animal" aria-pressed="false">Животные</button>
-          <button type="button" value="dummy" aria-pressed="false">Манекены</button>
         </div>
         <div class="catalog-scroll">
           <div id="cards" class="cards"></div>
           <p id="empty" class="empty" hidden>По вашему запросу ничего не найдено.</p>
         </div>
+        <nav class="catalog-pagination" aria-label="Страницы каталога">
+          <button id="previous-page" type="button" disabled>‹ Назад</button>
+          <span id="page-number" role="status"></span>
+          <button id="next-page" type="button" disabled>Далее ›</button>
+        </nav>
       </section>
     </div>
   </main>
