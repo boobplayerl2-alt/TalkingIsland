@@ -41,7 +41,7 @@ export async function loadModel(entry) {
   group.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
   const flat = size.y < .38 * Math.max(size.x, size.z);
   const focusY = Math.max(.17, size.y * scale * .53);
-  return { group, model, clips: original.animations, isClipPack, flat, focusY };
+  return { group, model, clips: original.animations, isClipPack, flat, focusY, embeddedClips: entry.embeddedClips };
 }
 
 export function disposeModel({ group }) {
@@ -80,9 +80,9 @@ function library(rig) {
   return clipLibraries.get(rig);
 }
 
-export async function compatibleClips({ model, clips, isClipPack }) {
+export async function compatibleClips({ model, clips, isClipPack, embeddedClips }) {
   const rig = ['Rig_Medium', 'Rig_Large'].find(name => model.getObjectByName(name));
-  const all = rig && !isClipPack ? [...clips, ...await library(rig)] : clips;
+  const all = rig && !isClipPack && !embeddedClips ? [...clips, ...await library(rig)] : clips;
   const names = new Set();
   return all.flatMap(clip => {
     if (names.has(clip.name)) return [];

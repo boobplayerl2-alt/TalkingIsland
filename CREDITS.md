@@ -62,4 +62,4 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 
 ## Крылатые герои
 
-- `models/catalog/winged_guard.glb` и `models/catalog/winged_archer.glb` — оригинальные прототипы «Говорящего Острова» для каталога. Модели, материалы и анимации собраны в Blender по концепту.
+- `models/catalog/winged_guard.glb` и `models/catalog/winged_archer.glb` собраны на основе Knight, Ranger и Rogue, щита и лука из Adventurers 2.0 и клипов Character Animations 1.1 (Kay Lousberg, CC0). Расцветки, крылья и анимация взмаха созданы для «Говорящего Острова» в Blender.
