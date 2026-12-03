@@ -58,6 +58,12 @@ const BAR_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', quests: 'questlog', help: 'help' };
 const CENTER = ['char', 'skills', 'map', 'quests', 'help'];       // окна по центру экрана: открыто только одно
 const INV_TABS = [['all', 'Все'], ['gear', 'Снаряжение'], ['use', 'Расходники'], ['mat', 'Материалы']];
+const INTERACTIONS = {
+  npc: { height: 2.85, name: (o) => o.def.name, action: () => 'Говорить' },
+  fire: { height: 1.45, name: (o) => o.fire.name, action: () => 'Отдохнуть' },
+  board: { height: 3.1, name: () => 'Доска поручений', action: () => 'Открыть' },
+  node: { height: 1.65, name: (o) => CRAFTS[o.node.type].node, action: (o) => o.label },
+};
 
 export class UI {
   constructor(game) {
@@ -233,14 +239,7 @@ export class UI {
     }
     np.classList.toggle('hidden', !shown);
 
-    // подсказка взаимодействия рядом с объектом
-    const pr = $('prompt'), o = !this.dialog && !P.dead && !P.interact ? this.g.nearInteract() : null;
-    if (o) {
-      const p = this.g.screenOf(o, 1.5);
-      $('prompt-text').textContent = o.kind === 'node' ? o.label : o.kind === 'fire' ? 'Отдохнуть' : o.kind === 'board' ? 'Открыть' : 'Говорить';
-      pr.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(1.4em, -50%)`;
-    }
-    pr.classList.toggle('hidden', !o);
+    this.updateWorldLabels();
 
     const z = ZONES[G.zoneId];
     const zone = G.zone + (z?.lv && G.zone === z.name ? `<small>ур. ${z.lv[0]}–${z.lv[1]}</small>` : '');
@@ -250,6 +249,40 @@ export class UI {
     this.tick++;
     if (this.tick % 10 === 0) { this.renderBuffs(); if (this.tipEl) this.showTip(); }
     if (this.tick % 30 === 1) { this.renderTracker(); if (this.isOpen('map')) this.drawMap(); }
+  }
+  updateWorldLabels() {
+    const { P, G, screenOf, nearInteract, storyTarget } = this.g;
+    const clear = P.dead || this.stack.length > 0;
+    const canInteract = !clear && !P.interact && !P.attackTarget && P.combatT <= 0;
+    const near = canInteract ? nearInteract() : null;
+    const hover = G.pointerOnField ? G.hoverNpc : null;
+    const hoveredReady = hover && (hover.kind !== 'node' || hover.node.ready);
+    const object = canInteract ? (hoveredReady ? hover : near) : null;
+    const at = (o) => screenOf(o, o.labelHeight ?? INTERACTIONS[o.kind].height);
+    const position = (element, p, offset) => {
+      element.classList.toggle('hidden', !p?.on);
+      if (p?.on) element.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, ${offset})`;
+    };
+
+    const point = object ? at(object) : null;
+    if (point?.on) {
+      const { name, action } = INTERACTIONS[object.kind];
+      const values = [name(object), object === near ? 'F' : 'ЛКМ', action(object)];
+      const key = values.join('|');
+      if (this.promptKey !== key) {
+        this.promptKey = key;
+        [$('prompt-name').textContent, $('prompt-key').textContent, $('prompt-text').textContent] = values;
+      }
+    }
+    position($('prompt'), point, 'calc(-100% - 0.25em)');
+
+    const target = storyTarget();
+    let marker = null;
+    if (!clear && target) {
+      if (target.kind === 'npc') marker = at(target);
+      else if (!P.attackTarget && P.combatT <= 0) marker = screenOf(target, 1.1);
+    }
+    position($('objective-marker'), marker, target === object && point?.on ? '-3.85em' : '-1.5em');
   }
   renderBuffs() {
     const { P } = this.g, list = [];
@@ -468,7 +501,7 @@ export class UI {
     const html = this.tracked().slice(0, 4).map((id) =>
       `<div class="${P.quests[id].s === 'ready' ? 'ready' : QUESTS[id].goal.boss ? 'boss' : ''}"><i></i><b>${QUESTS[id].name}</b><span>${this.goalLine(id)}</span></div>`).join('');
     const nid = this.g.storyStep(), nq = nid && !P.quests[nid] ? QUESTS[nid] : null, giver = nq && this.g.storyNpc(nq.from);
-    const offer = nq ? `<div><i></i><b>Новое задание: ${nq.name}</b><span>Подойдите к жителю: ${giver ? giver.def.name : 'он отмечен золотым столбом'}. Золотые стрелки на земле ведут к цели.</span></div>` : '';
+    const offer = nq ? `<div><i></i><b>Новое задание: ${nq.name}</b><span>Подойдите к жителю: ${giver ? giver.def.name : 'он отмечен золотым ромбом'}. Золотые стрелки на земле ведут к цели.</span></div>` : '';
     if (offer + html !== this.trackHtml) { this.trackHtml = offer + html; $('tracker').innerHTML = offer + html; }
   }
   renderQuests() {

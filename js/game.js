@@ -811,7 +811,7 @@ function updateEnemy(e, dt) {
     return;
   }
   if (!e.actor) return;
-  e.bar.visible = !e.boss && (e.hp < e.st.hp || P.target === e);
+  e.bar.visible = !e.boss && P.target === e;
   if (e.bar.visible) {
     const r = Math.max(e.hp / e.st.hp, 0.001);
     e.barFg.scale.x = 1.8 * r;
@@ -1185,18 +1185,6 @@ function updatePlayer(dt) {
 // ---------------------------------------------------------------------------
 //  Жители, костры, доска поручений
 // ---------------------------------------------------------------------------
-function label(text, sub) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const x = c.getContext('2d');
-  x.textAlign = 'center'; x.lineJoin = 'round';
-  x.font = '600 44px Georgia, serif'; x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText(text, 256, 50); x.fillStyle = '#ffe6a8'; x.fillText(text, 256, 50);
-  x.font = '500 32px Georgia, serif'; x.lineWidth = 7; x.strokeText(sub, 256, 100); x.fillStyle = '#e8e2d2'; x.fillText(sub, 256, 100);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(6.4, 1.6, 1); s.renderOrder = 15;
-  return s;
-}
 function clickable(obj, x, z, r, h) {
   const m = new THREE.Mesh(hitGeo, hitMat);
   m.scale.set(r, h, r); m.position.set(x, h / 2, z);
@@ -1209,7 +1197,6 @@ for (const def of NPCS) {
   const ox = def.at === 'camp' ? CAMP.x : city.x, oz = def.at === 'camp' ? CAMP.z : city.z;
   const actor = new Actor(def.model), n = { kind: 'npc', def, actor, x: ox + def.x, z: oz + def.z, reach: 3.4 };
   actor.root.position.set(n.x, 0, n.z); actor.root.rotation.y = def.ry;
-  const l = label(def.name, def.title); l.position.y = 3.6; actor.root.add(l);
   scene.add(actor.root);
   world.obst.add(n.x, n.z, 0.9);
   clickable(n, n.x, n.z, 1.3, 3);
@@ -1236,13 +1223,11 @@ function storyTalk(it) {                                    // задание «
   const id = storyStep(), q = id && QUESTS[id], st = id && P.quests[id];
   if (q && st?.s === 'active' && q.goal.talk && q.goal.talk === it.def.id) { questDone(id); ui.refresh(); }
 }
-const guide = { target: null, t: 0, dots: null, pillar: null };
+const guide = { target: null, t: 0, dots: null };
 {
   const tri = new THREE.CircleGeometry(0.5, 3); tri.rotateX(-Math.PI / 2);
   const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd76a).multiplyScalar(1.6), transparent: true, opacity: 0.85, depthWrite: false });
   guide.dots = new THREE.InstancedMesh(tri, gm, 14); guide.dots.frustumCulled = false; guide.dots.renderOrder = 9; scene.add(guide.dots);
-  guide.pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd76a).multiplyScalar(1.5), transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  guide.pillar.renderOrder = 9; scene.add(guide.pillar);
 }
 const gObj = new THREE.Object3D();
 function updateGuide(dt) {
@@ -1261,7 +1246,7 @@ function updateGuide(dt) {
     guide.target = tg;
   }
   const tg = guide.target, d = tg ? Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) : 0, show = !!tg && d > 5 && !P.dead;
-  guide.dots.visible = guide.pillar.visible = show;
+  guide.dots.visible = show;
   if (!show) return;
   const dx = (tg.x - P.pos.x) / d, dz = (tg.z - P.pos.z) / d, ph = (G.time * 2.2) % 2.4;
   for (let i = 0; i < 14; i++) {
@@ -1270,7 +1255,6 @@ function updateGuide(dt) {
     guide.dots.setMatrixAt(i, gObj.matrix);
   }
   guide.dots.instanceMatrix.needsUpdate = true;
-  guide.pillar.position.set(tg.x, 7, tg.z);
 }
 // ----- Мастерства: добыча на местах сбора -----
 for (const nd of world.nodes) { const c = CRAFTS[nd.type]; clickable({ kind: 'node', node: nd, x: nd.x, z: nd.z, reach: nd.type === 'fish' ? 5 : 3, label: c.verb }, nd.x, nd.z, 1.5, 2.2); }
@@ -1311,9 +1295,8 @@ const folk = world.folk.map((f, i) => {
   scene.add(actor.root);
   if (f.talk) {
     const lines = FOLK_LINES[f.kind], name = f.name ?? (f.kind === 'soldier' ? `Воин ${FOLK_NAMES[i % FOLK_NAMES.length]}` : FOLK_NAMES[i % FOLK_NAMES.length]);
-    const n = { kind: 'npc', def: { id: STORY_KEYS[f.key] ?? f.key, name, title: f.title ?? (f.kind === 'soldier' ? 'Дозор на привале' : 'Хуторянин'), role: 'folk', lines: [lines[i % lines.length]] }, actor, x: f.x, z: f.z, reach: 3.4 };
+    const n = { kind: 'npc', def: { id: STORY_KEYS[f.key] ?? f.key, name, title: f.title ?? (f.kind === 'soldier' ? 'Дозор на привале' : 'Хуторянин'), role: 'folk', lines: [lines[i % lines.length]] }, actor, x: f.x, z: f.z, reach: 3.4, labelHeight: f.sit ? 2.15 : undefined };
     if (n.def.id) storyNpc[n.def.id] = n;
-    const l = label(n.def.name, n.def.title); l.position.y = f.sit ? 2.6 : 3.6; actor.root.add(l);
     world.obst.add(f.x, f.z, 0.8);
     clickable(n, f.x, f.z, 1.3, 3);
   }
@@ -1358,7 +1341,6 @@ function updateWalkers(dt) {
 for (const f of world.fires) {
   const o = { kind: 'fire', fire: f, x: f.x, z: f.z, reach: 3.6 };
   clickable(o, f.x, f.z, 1.6, 2);
-  const l = label(f.name, 'Отдых и точка возрождения'); l.position.set(f.x, 3.4, f.z); scene.add(l);
 }
 {
   const o = { kind: 'board', x: city.x + CITY_SPOTS.board.x, z: city.z + CITY_SPOTS.board.z - 1.2, reach: 3.4 };
@@ -1373,6 +1355,7 @@ const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let held = false;
 
 function setPointer(ev) {
+  G.pointerOnField = true;
   const r = canvas.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
 }
@@ -1396,6 +1379,7 @@ function updateCursor() {
   canvas.style.cursor = G.hoverNpc ? 'pointer' : G.hover ? 'crosshair' : 'default';
 }
 canvas.addEventListener('pointermove', setPointer);
+canvas.addEventListener('pointerleave', () => { G.pointerOnField = false; });
 canvas.addEventListener('pointerdown', (ev) => {
   sfx.unlock();
   setPointer(ev);
@@ -1658,6 +1642,7 @@ function tick() {
   const fh = groundH(focus.x, focus.z);                      // камера и солнце поднимаются вместе с землёй под героем
   camera.position.set(focus.x + rand(-sh, sh), fh + 27 * zoom + rand(-sh, sh), focus.z + 20 * zoom + rand(-sh, sh));
   camera.lookAt(focus.x, fh + 1, focus.z);
+  camera.updateMatrixWorld();
   sun.position.set(focus.x + Math.sin(sunAz) * 30, fh + 34, focus.z + Math.cos(sunAz) * 22);
   sun.target.position.set(focus.x, fh, focus.z);
 
