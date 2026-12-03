@@ -157,6 +157,12 @@ export const MANIFEST = {
   seawisp: { build: { kind: 'wisp', color: 0x4fe0ff } },
   minewisp: { build: { kind: 'wisp', color: 0xffa24a } },
   // Люди и великаны
+  // Праздник на площади города: артист, зрители, силач
+  fest_clown: { build: villager(0xb03a3a, 0xe8d24a), ...K('Clown', { idle: 'Cheering', run: 'Walking_A' }) },
+  fest_cheer_a: { build: villager(0x8a5a3a, 0x4a3a2a), ...K('Farmer_A', { idle: 'Cheering', run: 'Walking_A' }) },
+  fest_cheer_b: { build: villager(0x6a7a4a, 0x4a3a2a), ...K('Farmer_B', { idle: 'Cheering', run: 'Walking_A' }) },
+  fest_cheer_c: { build: villager(0x5a6a8a, 0x3a3a4a), ...K('Hiker', { idle: 'Waving', run: 'Walking_A' }) },
+  fest_strongman: { build: { ...HUMAN, look: 'giant', scale: 1.3 }, ...K('Barbarian_Large', { idle: 'Melee_Unarmed_Idle', run: 'Walking_A' }, { rig: 'large', scale: 0.8 }) },
   // Жители заставы: заняты делом (анимации из набора Tools и Simulation)
   camp_sitter: { build: villager(0x6a7a4a, 0x4a3a2a), ...K('Farmer_B', { idle: 'Sit_Chair_Idle', run: 'Walking_A' }) },
   camp_eater: { build: villager(0x7a5a3a, 0x4a3a2a), ...K('Hiker', { idle: 'Sit_Chair_Idle', run: 'Walking_A' }) },
@@ -174,6 +180,13 @@ export const MANIFEST = {
   skel_minion: { build: villager(0x5a5a52, 0x3a3a34), ...K('Skeleton_Minion', A_FIST, { scale: 0.85 }) },
   skel_golem: { build: { ...HUMAN, look: 'giant', scale: 1.5 }, ...K('Skeleton_Golem', A_BIG, { rig: 'large', scale: 0.9, attach: [hand('w_axe2', { scale: 1.6 })] }) },
   necromancer: { build: villager(0x3a2a4a, 0x1a1420), ...K('Necromancer', A_MAGIC, { scale: 1.8, attach: [hand('w_staff')] }) },
+  // Горожане Причала Ветров из моделей героев (со своими вещами: кружка, раскрытая книга, щит). Расставляет js/world/town.js.
+  tw_hero_barb: { model: FILES.Barbarian, hide: ['1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe'], animations: { idle: 'Cheer', run: 'Walking_A', death: 'Death_A' }, build: villager(0x7a4a32, 0x3c2f28) },
+  tw_hero_barb_sit: { model: FILES.Barbarian, tint: 0xffe2c8, hide: ['1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Barbarian_Hat'], animations: { idle: 'Sit_Chair_Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x7a4a32, 0x3c2f28) },
+  tw_hero_mage: { model: FILES.Mage, hide: ['Spellbook', '1H_Wand', '2H_Staff'], animations: { idle: 'Spellcasting', run: 'Walking_B', death: 'Death_A' }, build: villager(0x5b3a78, 0x3a2a4a) },
+  tw_hero_knight: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Spike_Shield', '2H_Sword'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, tint: 0xd8e4ff, build: villager(0x4a5a78, 0x2c3448) },
+  tw_hero_rogue: { model: FILES.Rogue_Hooded, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Walking_C', death: 'Death_A' }, build: villager(0x3f5a34, 0x2b3d26) },
+  tw_hero_rogue_sit: { model: FILES.Rogue_Hooded, tint: 0xe8d8ff, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Sit_Floor_Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x4a3f5a, 0x2b263d) },
 
   bandit: { model: FILES.Rogue_Hooded, scale: 1, hide: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth: 0x6a4a32, hood: 0x3c2f28 }, ...K('Rogue', A_1H, { attach: [hand('w_dagger')] }) },
   archer: { model: FILES.Rogue_Hooded, scale: 1, tint: 0x9fd0a0, hide: ['Knife_Offhand', '1H_Crossbow', 'Knife', 'Throwable'], animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', death: 'Death_A' }, build: { ...HUMAN, look: 'rogue', attack: 'shoot', weapon: 'bow', cloth: 0x3f5a34, hood: 0x2b3d26, scale: 0.97 }, ...K('Ranger', A_BOW, { attach: [offhand('w_bow')] }) },
@@ -197,6 +210,54 @@ export const MANIFEST = {
   circuswolf: { model: FILES.beast_circus_wolf ?? FILES.m_wolf, scale: FILES.beast_circus_wolf ? 1 : 1.35, animations: BEAST_ANIM, build: { ...WOLF, scale: 1 } },
   npc_savva: { model: FILES.npc_savva, rig: 'medium', animations: { idle: 'Idle_B' }, build: villager(0x304865, 0x4b3b32) },
 };
+// Горожане Причала Ветров (расставляет js/world/town.js): весь набор героев и жителей KayKit в разных нарядах и за разными занятиями.
+// Строка: ключ, модель набора, анимация покоя, цвет заглушки, прочее (hide: что снять, tint: оттенок, attach: что в руках, walk: походка, scale).
+const TOWN_CAST = [
+  ['tw_knight', 'Knight', 'Idle_A', 0x4a5a78, { attach: [hand('w_sword'), offhand('w_shield2')] }],
+  ['tw_knight_b', 'Knight', 'Idle_B', 0x6a5a4a, { hide: ['Knight_Helmet', 'Knight_HelmetVisor'], tint: 0xffdcc4, walk: 'Walking_B' }],
+  ['tw_paladin', 'Paladin', 'Idle_B', 0x8a8a6a, { attach: [hand('w_hammer')] }],
+  ['tw_paladin_b', 'Paladin', 'Idle_A', 0x5a6a8a, { hide: ['Paladin_Cape'], tint: 0xccdcff, walk: 'Walking_C' }],
+  ['tw_halberd', 'Paladin', 'Idle_A', 0x5a5a62, { tint: 0xd4d4dc, attach: [hand('w_halberd')] }],
+  ['tw_mage', 'Mage', 'Idle_A', 0x5b3a78, { attach: [hand('w_staff')], walk: 'Walking_C' }],
+  ['tw_mage_b', 'Mage', 'Idle_B', 0x3a6a4a, { hide: ['Mage_Hat'], tint: 0xd4ffd0, walk: 'Walking_B' }],
+  ['tw_mage_cast', 'Mage', 'Ranged_Magic_Spellcasting_Long', 0x3a4a8a, { tint: 0xc8dcff, attach: [hand('w_wand')] }],
+  ['tw_witch', 'Witch', 'Idle_A', 0x4a3a5a, { walk: 'Walking_B' }],
+  ['tw_witch_b', 'Witch', 'Idle_B', 0x8a4a6a, { hide: ['Witch_Hat', 'Witch_Glasses'], tint: 0xffd4e8 }],
+  ['tw_rogue', 'Rogue', 'Idle_A', 0x3f5a34, { attach: [hand('w_dagger')] }],
+  ['tw_rogue_b', 'Rogue', 'Idle_B', 0x7a6a3a, { hide: ['Rogue_Cape'], tint: 0xfff0b8, walk: 'Walking_C' }],
+  ['tw_ranger', 'Ranger', 'Idle_A', 0x3f5a34, { attach: [offhand('w_bow2')] }],
+  ['tw_ranger_b', 'Ranger', 'Idle_B', 0x6a5a3a, { hide: ['Ranger_Cape', 'Ranger_Quiver'], tint: 0xffdcc4, walk: 'Walking_B' }],
+  ['tw_ranger_aim', 'Ranger', 'Ranged_Bow_Aiming_Idle', 0x3f5a34, { attach: [offhand('w_bow')] }],
+  ['tw_barb', 'Barbarian', 'Idle_A', 0x7a4a32, { attach: [hand('w_axe')] }],
+  ['tw_barb_b', 'Barbarian', 'Idle_B', 0x4a5a6a, { hide: ['Barbarian_BearHat'], tint: 0xd8e8ff, walk: 'Walking_B' }],
+  ['tw_engineer', 'Engineer', 'Hammering', 0x6a5a3a, { attach: [hand('w_hammer')] }],
+  ['tw_engineer_b', 'Engineer', 'Idle_A', 0x5a6a4a, { hide: ['Engineer_Goggles', 'Engineer_Backpack'], tint: 0xe4ffd0 }],
+  ['tw_hoarder', 'Hoarder', 'Idle_B', 0x6a5a4a, { walk: 'Walking_C' }],
+  ['tw_hoarder_sit', 'Hoarder', 'Sit_Floor_Idle', 0x6a5a4a, { hide: ['Hoarder_FaceMask'], tint: 0xffe8c8 }],
+  ['tw_caveman', 'Caveman', 'Idle_B', 0x6a6a5a, { tint: 0xfff0d8 }],
+  ['tw_farmer', 'Farmer_A', 'Idle_B', 0x7a8a4a, { hide: ['Farmer_A_Hat'], tint: 0xdcffd4 }],
+  ['tw_farmer_b', 'Farmer_B', 'Idle_A', 0x8a6a4a, { tint: 0xffe0c4, walk: 'Walking_B' }],
+  ['tw_hiker', 'Hiker', 'Waving', 0x5a6a8a, { hide: ['Hiker_Backpack'] }],
+  ['tw_hiker_b', 'Hiker', 'Idle_A', 0x7a5a3a, { hide: ['Hiker_Hat'], tint: 0xe8dcff, walk: 'Walking_C' }],
+  ['tw_cheer_knight', 'Knight', 'Cheering', 0x4a5a78, { hide: ['Knight_Helmet', 'Knight_HelmetVisor'] }],
+  ['tw_cheer_mage', 'Mage', 'Cheering', 0x5b3a78, {}],
+  ['tw_cheer_barb', 'Barbarian', 'Cheering', 0x7a4a32, {}],
+  ['tw_cheer_ranger', 'Ranger', 'Waving', 0x3f5a34, { hide: ['Ranger_Quiver'] }],
+  ['tw_cheer_witch', 'Witch', 'Cheering', 0x4a3a5a, { tint: 0xe0ffe8 }],
+  ['tw_cheer_eng', 'Engineer', 'Cheering', 0x6a5a3a, { hide: ['Engineer_Backpack'] }],
+  ['tw_cheer_rogue', 'Rogue', 'Cheering', 0x3f5a34, { hide: ['Rogue_Cape'], tint: 0xffe8d0 }],
+  ['tw_cheer_paladin', 'Paladin', 'Waving', 0x8a8a6a, { tint: 0xfff4d0 }],
+  ['tw_sit_knight', 'Knight', 'Sit_Chair_Idle', 0x4a5a78, { hide: ['Knight_Helmet', 'Knight_HelmetVisor', 'Knight_Cape'], tint: 0xe0e8ff }],
+  ['tw_sit_mage', 'Mage', 'Sit_Chair_Idle', 0x5b3a78, { tint: 0xffe0d0 }],
+  ['tw_sit_witch', 'Witch', 'Sit_Chair_Idle', 0x4a3a5a, {}],
+  ['tw_sit_ranger', 'Ranger', 'Sit_Chair_Idle', 0x3f5a34, { hide: ['Ranger_Quiver'], tint: 0xe8ffd8 }],
+  ['tw_pushups', 'Rogue', 'Push_Ups', 0x3f5a34, { hide: ['Rogue_Cape'] }],
+  ['tw_situps', 'Barbarian', 'Sit_Ups', 0x7a4a32, { hide: ['Barbarian_BearHat'] }],
+  ['tw_drill', 'Knight', 'Melee_1H_Attack_Chop', 0x4a5a78, { attach: [hand('w_sword2')] }],
+  ['tw_block', 'Paladin', 'Melee_Blocking', 0x8a8a6a, { hide: ['Paladin_Cape'], attach: [hand('w_sword'), offhand('w_shield3')] }],
+  ['tw_lie', 'Farmer_A', 'Lie_Idle', 0x7a8a4a, { hide: ['Farmer_A_Hat'], tint: 0xffe8d0 }],
+];
+for (const [key, name, idle, cloth, { walk = 'Walking_A', ...o }] of TOWN_CAST) MANIFEST[key] = { build: villager(cloth, 0x3a3a34), ...K(name, { idle, run: walk, death: 'Death_A' }, o) };
 
 const BUILDERS = { humanoid: buildHumanoid, quadruped: buildQuadruped, wisp: buildWisp, spider: buildSpider };
 

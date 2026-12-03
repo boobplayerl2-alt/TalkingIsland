@@ -4,8 +4,11 @@
 //  Окна: рюкзак (I), персонаж (P), умения (K), карта (M), журнал (J).
 // ============================================================================
 import { CONFIG, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
-  xpToNext, zoneAt, onIsland, NPCS } from './data.js';
+  xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS, NPCS } from './data.js';
 import { MAP_VIEW } from './world.js';
+import { groundH } from './terrain.js';
+import { DNG } from './dungeon.js';
+import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +28,7 @@ const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor
 const MAP_SERVICES = NPCS.filter(n => n.at === 'city' && SERVICE_ICONS[n.role])
   .map(n => [SERVICE_ICONS[n.role], n.x + CONFIG.city.x, n.z + CONFIG.city.z]);
 MAP_SERVICES.push(['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z]);
-const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['home', 'Хутор'],
+const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'],
   ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
 const INTERACTIONS = {
   npc: { height: 2.85, name: (o) => o.def.name, action: () => 'Говорить', icon: (o) => SERVICE_ICONS[o.def.role] ?? 'talk' },
@@ -33,6 +36,10 @@ const INTERACTIONS = {
   board: { height: 3.1, name: () => 'Доска поручений', action: () => 'Открыть', icon: () => 'board' },
   node: { height: 1.65, name: (o) => CRAFTS[o.node.type].node, action: (o) => o.label, icon: (o) => CRAFTS[o.node.type].mat },
   portal: { height: 3.4, name: () => 'Выход из чертогов', action: () => 'Вернуться в город', icon: () => 'teleport' },
+  castle_npc: { height: 2.9, name: () => 'Комендант Ратмир', action: () => 'Подземелья: защита замка', icon: () => 'gate' },
+  castle_exit: { height: 3.2, name: () => 'Выход в город', action: () => 'Покинуть замок', icon: () => 'teleport' },
+  castle_banner: { height: 9.5, name: () => 'Замок гарнизона', action: castleBannerAction, icon: () => 'quest' },
+  tport: { height: 4.6, name: (o) => o.portal.name, action: (o) => o.portal.open ? 'Телепорт' : `Открыть за ${o.portal.price} монет`, icon: () => 'teleport' },
 };
 
 export class UI {
@@ -299,39 +306,82 @@ export class UI {
   }
 
   // ----- мини-карта: фрагмент местности вокруг героя ------------------------------
+  // Подложка мини-карты: весь остров одной картинкой. Море с отмелью, песок у берега, районы своим цветом с лёгким шумом,
+  // рельеф светотенью, поверх дороги, ручей, озёра, город, застава, хутора, усадьбы, привалы, цирк.
+  // Считается понемногу, по нескольку десятков строк за вызов, чтобы игра не замирала на старте.
+  miniBase() {
+    const S = 1280;
+    if (!this.mb) { const cv = document.createElement('canvas'); cv.width = cv.height = S; this.mb = { cv, x: cv.getContext('2d'), row: 0, done: false, S, k: S / MAP_VIEW.size, x0: MAP_VIEW.cx - MAP_VIEW.size / 2, z0: MAP_VIEW.cz - MAP_VIEW.size / 2, tints: {} }; }
+    const mb = this.mb;
+    if (mb.done) return mb;
+    const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    for (const [id, z] of Object.entries(ZONES)) mb.tints[id] ??= rgb(z.tint);
+    const rows = Math.min(48, S - mb.row), img = mb.x.createImageData(S, rows), d = img.data;
+    for (let r = 0; r < rows; r++) for (let px = 0; px < S; px++) {
+      const wx = mb.x0 + (px + 0.5) / mb.k, wz = mb.z0 + (mb.row + r + 0.5) / mb.k, i = (r * S + px) * 4;
+      let c;
+      if (!onIsland(wx, wz)) c = onIsland(wx, wz, -22) ? [58, 124, 150] : onIsland(wx, wz, -70) ? [40, 96, 126] : [28, 70, 100];      // отмель, вода, глубина
+      else if (!onIsland(wx, wz, 12)) c = [214, 198, 150];                                                                    // песок
+      else {
+        const t = mb.tints[zoneAt(wx, wz)] ?? [110, 138, 60];
+        const sh = Math.max(-1, Math.min(1, (groundH(wx - 3, wz - 3) - groundH(wx + 3, wz + 3)) * 0.22));                   // свет с северо-запада
+        const n = ((Math.sin(wx * 0.37 + wz * 0.21) + Math.sin(wx * 0.11 - wz * 0.43)) * 0.5) * 7;
+        const k = 1.12 + sh * 0.38;
+        c = [t[0] * k + n, t[1] * k + n, t[2] * k + n * 0.6];
+      }
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+    mb.x.putImageData(img, 0, mb.row); mb.row += rows;
+    if (mb.row < S) return mb;
+    // векторный слой: рисуется один раз, когда подложка готова
+    const x = mb.x, X = (v) => (v - mb.x0) * mb.k, Z = (v) => (v - mb.z0) * mb.k, k = mb.k;
+    x.lineCap = x.lineJoin = 'round';
+    const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([px, pz], i) => (i ? x.lineTo(X(px), Z(pz)) : x.moveTo(X(px), Z(pz)))); x.stroke(); };
+    for (const p of PONDS) { x.fillStyle = '#d8c896'; x.beginPath(); x.arc(X(p.x), Z(p.z), (p.r + 3) * k, 0, 7); x.fill(); x.fillStyle = '#4fb4c8'; x.beginPath(); x.arc(X(p.x), Z(p.z), p.r * k, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,0.25)'; x.beginPath(); x.arc(X(p.x) - p.r * k * 0.25, Z(p.z) - p.r * k * 0.25, p.r * k * 0.45, 0, 7); x.fill(); }
+    line(BROOK, 4.2, '#d8c896'); line(BROOK, 2.4, '#4fb4c8');
+    for (const road of ROADS) { const st = road.kind === 'stone'; line(road.pts, st ? 4.4 : 3.4, 'rgba(40,32,24,0.55)'); line(road.pts, st ? 2.8 : 2, st ? '#d9d2c2' : '#b89a6a'); }
+    const house = (wx, wz, col = '#e9dcc0', roof = '#a8553a') => { const px = X(wx), pz = Z(wz); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(px - 2.6, pz - 1.6, 6, 5); x.fillStyle = col; x.fillRect(px - 3, pz - 2, 6, 4.5); x.fillStyle = roof; x.beginPath(); x.moveTo(px - 4, pz - 2); x.lineTo(px, pz - 5.5); x.lineTo(px + 4, pz - 2); x.closePath(); x.fill(); };
+    for (const h of HAMLETS) { house(h.x - 8, h.z); house(h.x + 8, h.z + 5); house(h.x, h.z - 9); }
+    for (const h of STEADS) house(h.x, h.z);
+    for (const c of CAMPSITES) { const px = X(c.x), pz = Z(c.z); x.fillStyle = '#e6d6a8'; x.beginPath(); x.moveTo(px - 4.5, pz + 3); x.lineTo(px, pz - 4.5); x.lineTo(px + 4.5, pz + 3); x.closePath(); x.fill(); x.strokeStyle = '#5a4630'; x.lineWidth = 1; x.stroke(); }
+    { const px = X(CIRCUS.x), pz = Z(CIRCUS.z); x.fillStyle = '#e8dcc0'; x.beginPath(); x.arc(px, pz, 25 * k, 0, 7); x.fill(); x.strokeStyle = '#b8342a'; x.lineWidth = 2.2; x.setLineDash([3, 3]); x.stroke(); x.setLineDash([]); }
+    { const px = X(CAMP.x), pz = Z(CAMP.z), r = 30 * k; x.fillStyle = '#b89a68'; x.beginPath(); x.arc(px, pz, r, 0, 7); x.fill(); x.strokeStyle = '#6a4a2a'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#3f6fb0'; x.fillRect(px - 2.5, pz - 6, 5, 4); }
+    { const px = X(CONFIG.city.x), pz = Z(CONFIG.city.z), R = CONFIG.city.r * k;                                              // город: кварталы по цветам крыш, улицы, площадь, стена
+      [['#4a78b8', -Math.PI / 2, 0], ['#b8463a', 0, Math.PI / 2], ['#4c9a52', Math.PI / 2, Math.PI], ['#d8a83a', Math.PI, Math.PI * 1.5]].forEach(([col, a, b]) => { x.fillStyle = '#9c9484'; x.beginPath(); x.moveTo(px, pz); x.arc(px, pz, R, a, b); x.closePath(); x.fill(); x.fillStyle = col; x.globalAlpha = 0.5; x.beginPath(); x.moveTo(px, pz); x.arc(px, pz, R * 0.93, a, b); x.closePath(); x.fill(); x.globalAlpha = 1; });
+      x.strokeStyle = '#d9d2c2'; x.lineWidth = 11 * k; x.beginPath(); x.moveTo(px - R, pz); x.lineTo(px + R, pz); x.moveTo(px, pz - R); x.lineTo(px, pz + R); x.stroke();
+      x.lineWidth = 8 * k; x.beginPath(); x.arc(px, pz, 60 * k, 0, 7); x.stroke();
+      x.fillStyle = '#e6dfcc'; x.beginPath(); x.arc(px, pz, 25 * k, 0, 7); x.fill();
+      x.strokeStyle = '#5a5648'; x.lineWidth = 3; x.beginPath(); x.arc(px, pz, R, 0, 7); x.stroke(); x.strokeStyle = '#e9e2d0'; x.lineWidth = 1; x.stroke(); }
+    mb.done = true;
+    return mb;
+  }
+
   drawMinimap() {
     const { P, G, world } = this.g;
-    const c = $('minimap'), x = c.getContext('2d'), W = c.width, H = c.height, u = W / 300, cs = 9;
+    const c = $('minimap'), x = c.getContext('2d'), W = c.width, H = c.height, u = W / 300;
     const cx = W / 2, cy = H / 2;
     const mx = (v) => (v - P.pos.x) * u + cx, mz = (v) => (v - P.pos.z) * u + cy;
-    for (let py = 0; py < H; py += cs) for (let px = 0; px < W; px += cs) {
-      const wx = P.pos.x + (px + cs / 2 - W / 2) / u, wz = P.pos.z + (py + cs / 2 - H / 2) / u;
-      x.fillStyle = !onIsland(wx, wz) ? '#2c5f7c' : onIsland(wx, wz, 14) ? ZONES[zoneAt(wx, wz)].tint : '#c8b98a';
-      x.fillRect(px, py, cs, cs);
-    }
-    x.fillStyle = 'rgba(26,26,54,0.72)'; x.fillRect(0, 0, W, H);
-    // рельеф: холмы с тенью и светлой макушкой
-    for (const h of world.hills ?? []) {
-      const hx = mx(h.x), hz = mz(h.z), r = h.r * u;
-      if (hx < -r || hx > W + r || hz < -r || hz > H + r) continue;
-      x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.arc(hx + 1.2, hz + 1.6, r, 0, 7); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.14)'; x.beginPath(); x.arc(hx - 0.6, hz - 0.8, r * 0.8, 0, 7); x.fill();
-    }
     x.lineCap = x.lineJoin = 'round';
-    for (const road of ROADS) {
-      x.strokeStyle = road.kind === 'stone' ? '#bcb1ac' : '#91847f'; x.lineWidth = road.kind === 'stone' ? 4 : 2.5;
-      x.beginPath();
-      road.pts.forEach(([px, pz], i) => { if (i === 0) x.moveTo(mx(px), mz(pz)); else x.lineTo(mx(px), mz(pz)); });
-      x.stroke();
+    if (G.dng) {                                              // подземелье: план комнат и коридоров вместо острова
+      x.fillStyle = '#0b0b12'; x.fillRect(0, 0, W, H);
+      for (const [name, [x0, z0, w, h]] of Object.entries(DNG.rects)) {
+        x.fillStyle = name === 'boss' ? '#5a2f3a' : name === 'start' ? '#3f5a4a' : name[0] === 'c' ? '#3a3a48' : '#4a4a5c';
+        x.fillRect(mx(DNG.ox + x0 * DNG.cell), mz(DNG.oz + z0 * DNG.cell), w * DNG.cell * u, h * DNG.cell * u);
+        x.strokeStyle = 'rgba(190,184,210,0.55)'; x.lineWidth = 1.2; x.strokeRect(mx(DNG.ox + x0 * DNG.cell), mz(DNG.oz + z0 * DNG.cell), w * DNG.cell * u, h * DNG.cell * u);
+      }
+    } else if (G.castle) {                                   // испытание «Защита замка»: план двора и направления атаки
+      castleMini(x, mx, mz, u);
+    } else {
+      const mb = this.miniBase(), span = (W / u) * mb.k;
+      x.fillStyle = '#1c4664'; x.fillRect(0, 0, W, H);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(mb.cv, (P.pos.x - mb.x0) * mb.k - span / 2, (P.pos.z - mb.z0) * mb.k - span / 2, span, span, 0, 0, W, H);
+      for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 13);
+      for (const [id, wx, wz] of MAP_SERVICES) paintIcon(x, id, mx(wx), mz(wz), 12);
     }
-    x.strokeStyle = '#5fd0cc'; x.lineWidth = 3; x.beginPath(); BROOK.forEach(([px, pz], i) => { if (i === 0) x.moveTo(mx(px), mz(pz)); else x.lineTo(mx(px), mz(pz)); }); x.stroke();
-    x.fillStyle = '#5fd0cc'; for (const p of PONDS) { x.beginPath(); x.arc(mx(p.x), mz(p.z), p.r * u, 0, 7); x.fill(); }
-    x.fillStyle = '#e8d9a8'; for (const h of HAMLETS) { x.fillRect(mx(h.x) - 4, mz(h.z) - 4, 4, 4); x.fillRect(mx(h.x) + 1, mz(h.z) - 1, 4, 4); }
-    x.strokeStyle = '#efe9d8'; x.lineWidth = 2; x.fillStyle = 'rgba(232,226,210,0.2)';
-    x.beginPath(); x.arc(mx(0), mz(0), CONFIG.city.r * u, 0, 7); x.fill(); x.stroke();
-    for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 13);
-    for (const [id, wx, wz] of MAP_SERVICES) paintIcon(x, id, mx(wx), mz(wz), 12);
+    { const g = x.createRadialGradient(cx, cy, Math.min(cx, cy) * 0.62, cx, cy, Math.min(cx, cy) * 1.02); g.addColorStop(0, 'rgba(10,12,24,0)'); g.addColorStop(1, 'rgba(10,12,24,0.62)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }      // затемнение к краю
     for (const f of world.fires) paintIcon(x, 'fire', mx(f.x), mz(f.z), 15);
+    for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; paintIcon(x, 'teleport', mx(p.x), mz(p.z), 15); x.globalAlpha = 1; }      // закрытые порталы бледнее
     for (const e of G.enemies) {
       if (!e.actor || e.state === 'dead') continue;
       if (e.boss) paintIcon(x, 'boss-' + e.type, mx(e.pos.x), mz(e.pos.z), 16);
@@ -359,7 +409,7 @@ export class UI {
       const q = QUESTS[id], st = P.quests[id];
       if (st.s === 'ready') out.push(id === 'trial' ? { x: 0, z: 0, icon: 'ready' } : { ...CITY_SPOTS.board, icon: 'ready' });
       else if (q.goal.reach) out.push({ x: 0, z: Math.hypot(P.pos.x, P.pos.z) > CONFIG.city.r + 10 ? CONFIG.city.r : 0, icon: 'quest' });
-      else if (q.goal.boss) { const l = LAIRS[BOSSES[q.goal.boss].lair]; out.push({ x: l.x, z: l.z, icon: 'bossquest' }); }
+      else if (q.goal.boss) { const l = LAIRS[BOSSES[q.goal.boss].lair] ?? this.g.storyNpc(q.at); if (l) out.push({ x: l.x, z: l.z, icon: 'bossquest' }); }      // у босса подземелья логова нет: метка стоит у смотрителя
     }
     return out;
   }
@@ -447,6 +497,7 @@ export class UI {
     text(CONFIG.city.name, mx(0), mz(0) - 26, 15, '#ffe6a8');
     for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 14);
     for (const f of world.fires) paintIcon(x, 'fire', mx(f.x), mz(f.z), 18);
+    for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; paintIcon(x, 'teleport', mx(p.x), mz(p.z), 18); x.globalAlpha = 1; }
     for (const h of HAMLETS) paintIcon(x, 'home', mx(h.x), mz(h.z), 16);
     for (const p of PONDS) paintIcon(x, 'lake', mx(p.x), mz(p.z), 14);
     text('Лагерь', mx(CAMP.x) + 34, mz(CAMP.z) + 5, 13);

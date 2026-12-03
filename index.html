@@ -324,12 +324,17 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 </style>
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/game-icons.css">
+<link rel="stylesheet" href="css/skin.css">
 </head>
 <body>
 <main id="login" aria-labelledby="login-title">
   <canvas id="login-scene" aria-hidden="true"></canvas>
   <form id="login-form" method="post">
-    <h1 id="login-title">Говорящий<br>Остров</h1>
+    <header class="login-brand">
+      <div class="login-brand-ornament" aria-hidden="true"><span></span></div>
+      <h1 id="login-title"><span>Говорящий</span> <strong>Остров</strong></h1>
+      <p class="login-brand-credit"><span>by <b>BOOB</b></span></p>
+    </header>
     <label for="login-name">Логин</label>
     <input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="login-password">Пароль</label>

@@ -6,6 +6,7 @@ import { R, pick, canvasTex, PI } from './paint.js';
 
 export function buildTrail(W) {
   const { fields, blocked, inHill, rng, packNear, ref, obst, std, G, wood, darkWood, lampGlow, CH, parts, lamps, scene, model, barrel, campfire, tent, crate } = W;
+  const { KK, kprop } = W;
 
   // ----- Стартовые поля заполняем плотно: рощи, кусты, камни, скалы -----
   {
@@ -49,14 +50,23 @@ export function buildTrail(W) {
   };
   const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 2 && Math.abs(z - f.z) < f.d / 2 + 2);
   const clear = (x, z, pad) => zoneAt(x, z) === 's1' && !blocked(x, z, pad) && !inField(x, z) && Math.hypot(x - CROSSING.x, z - CROSSING.z) > 40;
+  // Грядка из набора: земляные плитки под посадками и кустики рядами вместо нарисованных кочанов
+  const kdeco = (g2w, gry, W, D) => {                      // огород: пугало посередине и тыквы по углам
+    kprop('scarecrow', ...g2w(0.3, 0.2), gry + 0.4, 1.05, 0.05);
+    kprop('pumpkin_orange', ...g2w(-W / 2 + 0.8, D / 2 - 0.7), gry, 0.85, 0.05); kprop('pumpkin_orange_small', ...g2w(-W / 2 + 1.7, D / 2 - 0.5), gry * 2, 0.85, 0.05); kprop('pumpkin_yellow', ...g2w(W / 2 - 0.9, -D / 2 + 0.7), gry * 3, 0.75, 0.05);
+  };
+  const kbed = (g2w, gry, W, D) => { kdeco(g2w, gry, W, D); const nU = Math.ceil(W / 4.4), nV = Math.ceil(D / 4.4), su = W / nU, sv = D / nV; for (let i = 0; i < nU; i++) for (let j = 0; j < nV; j++) { const [x, z] = g2w(-W / 2 + (i + 0.5) * su, -D / 2 + (j + 0.5) * sv); kprop('floor_dirt_large', x, z, gry + ((i + j) % 2) * PI, Math.max(su, sv) / 4 * 1.02, 0.02); } };
+  const kcrop = (x, z, row) => kprop(row ? 'Bush_4_B' : 'Bush_2_B', x, z, x * 7 + z, row ? 0.34 : 0.3, 0.05);
   const fence = (x, z, ry, n) => {                         // деревянный забор: n пролётов по 2.6
+    if (KK) { const c = Math.cos(ry), sn = Math.sin(ry); for (let i = 0; i < n; i++) { const d = i * 2.6 + 1.3; kprop('fence_wood_straight', x + d * c, z - d * sn, ry + PI / 2, 2.26); if (i % 2 === 0) obst.add(x + d * c, z - d * sn, 1.5); } return; }
     for (let i = 0; i <= n; i++) part('dbox', x, z, ry, i * 2.6, 0.65, 0, 0.2, 1.3, 0.2);
     for (let i = 0; i < n; i++) for (const y of [0.5, 1.0]) part('box', x, z, ry, i * 2.6 + 1.3, y, 0, 2.6, 0.12, 0.08);
     for (let i = 0; i < n; i += 2) { const c = Math.cos(ry), sn = Math.sin(ry); obst.add(x + (i * 2.6 + 1.3) * c, z - (i * 2.6 + 1.3) * sn, 1.5); }
   };
-  const bench = (x, z, ry) => { part('box', x, z, ry, 0, 0.55, 0, 2.2, 0.12, 0.6); part('box', x, z, ry, 0, 1.0, -0.28, 2.2, 0.5, 0.1); for (const sx of [-0.9, 0.9]) part('dbox', x, z, ry, sx, 0.27, 0, 0.14, 0.55, 0.5); obst.add(x, z, 1.0); };
-  const lamp = (x, z) => { part('dbox', x, z, 0, 0, 1.8, 0, 0.2, 3.6, 0.2); part('dbox', x, z, 0, 0, 3.95, 0, 0.5, 0.08, 0.5); part('glow', x, z, 0, 0, 3.62, 0, 1, 1, 1); obst.add(x, z, 0.35); lamps.push({ x, z }); };
+  const bench = (x, z, ry) => { if (KK) { kprop('bench', x, z, ry, 1.2); obst.add(x, z, 1.0); return; } part('box', x, z, ry, 0, 0.55, 0, 2.2, 0.12, 0.6); part('box', x, z, ry, 0, 1.0, -0.28, 2.2, 0.5, 0.1); for (const sx of [-0.9, 0.9]) part('dbox', x, z, ry, sx, 0.27, 0, 0.14, 0.55, 0.5); obst.add(x, z, 1.0); };
+  const lamp = (x, z) => { if (KK) { kprop('post_lantern', x, z, x, 1.3); obst.add(x, z, 0.35); lamps.push({ x, z }); const sp = new THREE.Sprite(W.winGlow); sp.position.set(x, 4.1, z); sp.scale.setScalar(3.2); sp.renderOrder = 6; scene.add(sp); return; } part('dbox', x, z, 0, 0, 1.8, 0, 0.2, 3.6, 0.2); part('dbox', x, z, 0, 0, 3.95, 0, 0.5, 0.08, 0.5); part('glow', x, z, 0, 0, 3.62, 0, 1, 1, 1); obst.add(x, z, 0.35); lamps.push({ x, z }); };
   const wagon = (x, z, ry) => {                            // сломанная повозка: кузов набок, одно колесо отвалилось
+    if (KK) { kprop((Math.round(x + z) & 1) ? 'wagon' : 'wagon_hay', x, z, ry + PI / 2, 1.0); obst.add(x, z, 2.1); return; }
     part('box', x, z, ry, 0, 0.95, 0, 3.4, 0.16, 1.8, 0, 0.22); part('box', x, z, ry, 0, 1.35, 0.86, 3.4, 0.7, 0.1, 0, 0.22); part('box', x, z, ry, 0, 1.35, -0.86, 3.4, 0.7, 0.1, 0, 0.22);
     part('dbox', x, z, ry, 2.6, 0.75, 0, 2.2, 0.1, 0.12, 0, 0.5);
     part('wheel', x, z, ry, 1.1, 0.95, 1.05, 1, 1, 1, PI / 2); part('wheel', x, z, ry, 1.1, 0.95, -1.05, 1, 1, 1, PI / 2); part('wheel', x, z, ry, -1.3, 0.62, 1.05, 1, 1, 1, PI / 2);
@@ -65,9 +75,9 @@ export function buildTrail(W) {
     obst.add(x, z, 2.1);
   };
   const garden = (gx, gz, gry, W, D) => {                  // грядки и деревянная ограда с проходом
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 4, 3), soil); bed.rotation.set(-PI / 2, 0, gry); bed.position.set(gx, 0.06, gz); bed.receiveShadow = true; bed.renderOrder = 3; scene.add(bed);
     const c = Math.cos(gry), sn = Math.sin(gry), g2w = (u, v) => [gx + u * c + v * sn, gz - u * sn + v * c];
-    for (let v = -D / 2 + 1.1; v < D / 2 - 0.4; v += 1.5) for (let u = -W / 2 + 1; u < W / 2 - 0.5; u += 1.25) { const [x, z] = g2w(u + R(-0.15, 0.15), v); crops[Math.floor((v + D) / 3) % 2].push([x, z, R(0.8, 1.25)]); }
+    if (KK) kbed(g2w, gry, W, D); else { const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 4, 3), soil); bed.rotation.set(-PI / 2, 0, gry); bed.position.set(gx, 0.06, gz); bed.receiveShadow = true; bed.renderOrder = 3; scene.add(bed); }
+    for (let v = -D / 2 + 1.1; v < D / 2 - 0.4; v += 1.5) for (let u = -W / 2 + 1; u < W / 2 - 0.5; u += 1.25) { const [x, z] = g2w(u + R(-0.15, 0.15), v); if (KK) kcrop(x, z, Math.floor((v + D) / 3) % 2); else crops[Math.floor((v + D) / 3) % 2].push([x, z, R(0.8, 1.25)]); }
     const nW = Math.round((W + 1) / 2.6), nD = Math.round((D + 1) / 2.6);
     { const [x, z] = g2w(-nW * 1.3, -D / 2 - 0.5); fence(x, z, gry, nW); } { const [x, z] = g2w(-nW * 1.3, D / 2 + 0.5); fence(x, z, gry, Math.max(1, nW - 1)); }
     { const [x, z] = g2w(-W / 2 - 0.5, nD * 1.3); fence(x, z, gry + PI / 2, nD); } { const [x, z] = g2w(W / 2 + 0.5, nD * 1.3); fence(x, z, gry + PI / 2, nD); }
@@ -83,7 +93,8 @@ export function buildTrail(W) {
     const sd = k % 2 ? 1 : -1, gx = h.x + tx * sd * 13, gz = h.z + tz * sd * 13;
     if (clear(gx, gz, -6) || true) garden(gx, gz, along, 10, 7.5);
     const hx = h.x - tx * sd * 9, hz = h.z - tz * sd * 9, s = R(1.2, 1.7);
-    part('hayc', hx, hz, 0, 0, 1.2 * s, 0, 1.5 * s, 2.4 * s, 1.5 * s); obst.add(hx, hz, 1.4 * s);
+    if (KK) { kprop('haybale', hx, hz, s * 4, 1.25 * s); kprop('haybale', hx + 1.2, hz + 1.9, s * 4 + 1.3, 1.1 * s); } else part('hayc', hx, hz, 0, 0, 1.2 * s, 0, 1.5 * s, 2.4 * s, 1.5 * s);
+    obst.add(hx, hz, 1.4 * s);
     barrel(h.x + Math.sin(toRoad) * 5 + tx * 2.5, h.z + Math.cos(toRoad) * 5 + tz * 2.5);
     if (k % 3 === 0) bench(h.x + Math.sin(toRoad) * 6 - tx * 3, h.z + Math.cos(toRoad) * 6 - tz * 3, toRoad + PI);
     folk.push({ key: `stead${k}`, x: h.x + Math.sin(toRoad) * 6.5, z: h.z + Math.cos(toRoad) * 6.5, ry: toRoad, model: ['walker_a', 'walker_b', 'walker_c'][k % 3], kind: 'peasant', talk: true, scale: 0.95 });
@@ -133,5 +144,5 @@ export function buildTrail(W) {
     }
   }
 
-  Object.assign(W, { soil, hay, cabbage, pumpkin, cropGeo, crops, folk, nodes, S3, part, inField, fence, bench, lamp, wagon, garden, tp });
+  Object.assign(W, { soil, hay, cabbage, pumpkin, cropGeo, crops, folk, nodes, S3, part, inField, fence, bench, lamp, wagon, garden, tp, kbed, kcrop });
 }

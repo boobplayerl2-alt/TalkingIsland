@@ -123,9 +123,7 @@ function dash() {
   P.dashCd = c.cd;
   P.hasMove = false; P.resting = null; P.interact = null; P.pending = null;
   P.actor.attack(c.time * 0.5, 'dodge');
-  sfx.play('dash');
-  vfx.streak(P.pos, dir, c.distance, 1.6, 0x8fd0ff, 0.35);
-  vfx.burst(P.pos, { n: 12, y: 0.2, color: [0.8, 1.4, 2.4], speed: 3, up: 2, life: 0.4, size: 0.35 });
+  sfx.play('dash');      // след рывка: пыль из js/look.js и js/roll.js
 }
 
 function usePotion(kind = 'hp') {
@@ -228,7 +226,7 @@ function updatePlayer(dt) {
       }
     } else if (it) {
       if (dist2(P.pos, it) > it.reach) moving = stepPlayer(it, dt);
-      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
+      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else if (it.kind === 'tport') W.portalUse(it.portal); else if (it.kind === 'castle_npc') W.castle.openWindow(true); else if (it.kind === 'castle_exit') W.castle.leave(); else if (it.kind === 'castle_banner') W.castle.begin(); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
     } else if (P.hasMove) {
       if (dist2(P.pos, P.move) < 0.25) P.hasMove = false;
       else moving = stepPlayer(P.move, dt);
@@ -238,7 +236,7 @@ function updatePlayer(dt) {
 
   world.obst.push(P.pos, P_RADIUS);
   const lim = islandR(Math.atan2(P.pos.z, P.pos.x)) - 4, r = Math.hypot(P.pos.x, P.pos.z);
-  if (r > lim && !G.dng) { P.pos.x *= lim / r; P.pos.z *= lim / r; }
+  if (r > lim && !G.dng && !G.castle) { P.pos.x *= lim / r; P.pos.z *= lim / r; }
 
   P.actor.setState(moving ? 'run' : 'idle');
   P.actor.update(dt);

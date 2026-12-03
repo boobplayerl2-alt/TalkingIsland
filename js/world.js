@@ -15,10 +15,13 @@ import { buildCircus } from './world/circus.js';
 import { buildZones } from './world/zones.js';
 import { buildNodes } from './world/nodes.js';
 import { buildCamp } from './world/camp.js';
+import { buildProps } from './world/props.js';
 import { FILES } from './assets.js';
 import { buildPonds } from './world/ponds.js';
 import { buildHamlets } from './world/hamlets.js';
 import { buildCrossing } from './world/crossing.js';
+import { buildDetails } from './world/details.js';
+import { buildPortals } from './world/portals.js';
 import { buildLibrary } from './world/library.js';
 import { buildLairs } from './world/lairs.js';
 export { MAP_VIEW, paintWeb } from './world/paint.js';
@@ -92,6 +95,9 @@ export function buildWorld(scene, rng, packs) {
   buildZones(W);
   buildNodes(W);
   if (FILES.m_camp) buildCamp(W);
+  buildPortals(W);                                       // каменные арки порталов у дорог
+  buildDetails(W);                                       // грибы, брёвна, полевые цветы
+  if (W.KK) buildProps(W);                               // реквизит KayKit, набранный частями выше; логова ниже берут только прежние детали
   if (W.townFolk) W.folk.push(...W.townFolk);            // горожане из js/world/town.js
   buildPonds(W);
   buildHamlets(W);
@@ -100,7 +106,7 @@ export function buildWorld(scene, rng, packs) {
   buildLairs(W);
 
   const { winGlow, gates, webTex, passages, fields, ripple, foamTex, foam, lamps, lampGlow, hills, streamTex, folk, nodes, cover } = W;
-  return { winGlow, obst, emitters, fires, lights, gates, webTex, passages, fields, ripple, foamTex, foam, lamps, lampGlow, hills, streamTex, folk, nodes, cover, smokes: [...HAMLETS.flatMap((h) => [{ x: h.x, z: h.z + 12 }, { x: h.x - 10, z: h.z - 6 }]), ...STEADS.map((h) => ({ x: h.x, z: h.z }))] };
+  return { portals: W.portals ?? [], portalSwirl: W.portalSwirl, townLabels: W.townLabels ?? [], winGlow, obst, emitters, fires, lights, gates, webTex, passages, fields, ripple, foamTex, foam, lamps, lampGlow, hills, streamTex, folk, nodes, cover, smokes: [...HAMLETS.flatMap((h) => [{ x: h.x, z: h.z + 12 }, { x: h.x - 10, z: h.z - 6 }]), ...STEADS.map((h) => ({ x: h.x, z: h.z }))] };
 }
 
 // Карта отражений для металла: небо, тёплый горизонт, зелёная земля и солнце

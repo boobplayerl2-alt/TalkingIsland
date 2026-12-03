@@ -1,10 +1,33 @@
 // Земля, море и дороги
 // Часть сборки мира: вызывается из js/world.js. Общие вещи приходят и уходят через объект W.
 import * as THREE from 'three';
+import { windU } from '../terrain.js';
 import { onIsland, ZONES, zoneAt, LAIRS, CAMP, BROOK, HAMLETS, STEADS, CAMPSITES, PONDS, CIRCUS, islandR, ROADS } from '../data.js';
 import { makeGroundMaterial, noise as gnoise, groundWeights } from '../ground.js';
 import { groundNormal, groundShade } from '../terrain.js';
 import { MAP_VIEW, canvasTex, R, PI, wrap, blotches, pick, paintFlagstones, paintDirtRoad } from './paint.js';
+
+// Живая вода для моря, озёр и ручья: второй слой ряби навстречу первому, блики низкого солнца и медленные светлые пятна.
+// Время берётся из того же счётчика, что и ветер. glint — яркость бликов.
+function waterFx(mat, glint = 0.5) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = windU; sh.uniforms.uGlint = { value: glint };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;\nuniform float uGlint;\n#ifndef WIND\nuniform float uWind;\n#endif')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	{ vec3 n2 = texture2D( normalMap, vWaterP.xz * 0.047 + vec2( -uWind * 0.013, uWind * 0.009 ) ).xyz * 2.0 - 1.0;
+	normal = normalize( normal + tbn * vec3( n2.xy * 0.55, 0.0 ) ); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	{ float g1 = texture2D( normalMap, vWaterP.xz * 0.118 + uWind * vec2( 0.021, 0.013 ) ).r;
+	float g2 = texture2D( normalMap, vWaterP.xz * 0.083 - uWind * vec2( 0.017, 0.023 ) ).g;
+	float sp = smoothstep( 0.31, 0.39, g1 * g2 );
+	float swell = texture2D( normalMap, vWaterP.xz * 0.011 + uWind * 0.004 ).r;
+	diffuseColor.rgb = mix( diffuseColor.rgb * 0.82, diffuseColor.rgb * 1.12 + vec3( 0.0, 0.07, 0.06 ), smoothstep( 0.35, 0.65, swell ) );
+	totalEmissiveRadiance += vec3( 1.0, 0.92, 0.78 ) * sp * uGlint * 1.8; }`);
+  };
+  mat.customProgramCacheKey = () => 'waterFx';
+  return mat;
+}
 
 export function buildLand(W) {
   const { layer, std, scene } = W;
@@ -100,6 +123,7 @@ export function buildLand(W) {
   }, [260, 260]);
   ripple.colorSpace = THREE.NoColorSpace;
   const water = new THREE.Mesh(new THREE.ShapeGeometry(sea), new THREE.MeshStandardMaterial({ color: 0x2a6f98, roughness: 0.12, metalness: 0.15, normalMap: ripple, normalScale: new THREE.Vector2(0.7, 0.7), transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
+  waterFx(water.material, 0.55);
   water.rotation.x = PI / 2;                                // форма задана в (x, z); поворот кладёт её на землю без зеркала по z
   water.position.y = 0.06;
   water.renderOrder = 5;
@@ -159,5 +183,5 @@ export function buildLand(W) {
     scene.add(m);
   }
 
-  Object.assign(W, { ripple, water, foamTex, foam });
+  Object.assign(W, { ripple, water, foamTex, foam, waterFx });
 }

@@ -91,6 +91,7 @@ const actions = {
   enterDungeon() { W.dungeon.enter(); },
   // Телепорт из интерфейса: на площадь города или в стартовый лагерь (к костру)
   teleport(id) {
+    if (W.startTeleport) return W.startTeleport(id);        // подготовка три секунды и переход через экран загрузки: js/game/portals.js
     if (P.dead) return;
     if (G.dng) W.dungeon.exit(true);
     const f = fireById(id);

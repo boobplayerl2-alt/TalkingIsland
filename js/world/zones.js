@@ -11,7 +11,7 @@ export function buildZones(W) {
   {
     G.cocoon = [new THREE.SphereGeometry(1, 8, 6), std({ color: 0xe8e6dc, roughness: 1 })]; G.sbox = [new THREE.BoxGeometry(1, 1, 1), stone]; G.hut = [new THREE.ConeGeometry(1, 1, 7), std({ color: 0x6a4a2c, flatShading: true })];
     const ok2 = (x, z, pad) => !blocked(x, z, pad) && !inField(x, z) && !inHill(x, z, 1);
-    const hayAt = (x, z) => { const s = R(1.2, 1.8); part('hayc', x, z, 0, 0, 1.2 * s, 0, 1.5 * s, 2.4 * s, 1.5 * s); obst.add(x, z, 1.4 * s); };
+    const hayAt = (x, z) => { const s = R(1.2, 1.8); if (W.KK) { W.kprop('haybale', x, z, s * 4, 1.25 * s); obst.add(x, z, 1.4 * s); return; } part('hayc', x, z, 0, 0, 1.2 * s, 0, 1.5 * s, 2.4 * s, 1.5 * s); obst.add(x, z, 1.4 * s); };
     const stumps = (x, z) => { for (let q = 0; q < 3; q++) part('dbox', x + R(-2, 2), z + R(-2, 2), R(0, 6), 0, 0.3, 0, 0.9, 0.6, 0.9); part('box', x, z, R(0, 6), 0, 0.3, 2.4, 3.6, 0.45, 0.45); obst.add(x, z, 1.6); };
     const blocks = (x, z) => { for (let q = 0; q < 4; q++) { const s = R(0.9, 1.7); part('sbox', x + R(-3, 3), z + R(-3, 3), R(0, 6), 0, s * 0.4, 0, s * 1.4, s * 0.8, s); } obst.add(x, z, 2.4); };
     const hut = (x, z) => { const s = R(2.2, 3); part('hut', x, z, R(0, 6), 0, s * 0.8, 0, s, s * 1.6, s); for (let q = 0; q < 3; q++) part('dbox', x + R(-s, s) * 1.2, z + R(-s, s) * 1.2, R(0, 6), 0, 0.9, 0, 0.14, 1.8, 0.14, R(-0.3, 0.3), R(-0.3, 0.3)); obst.add(x, z, s * 0.9); };

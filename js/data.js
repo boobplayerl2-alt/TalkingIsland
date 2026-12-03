@@ -42,6 +42,7 @@ export const onIsland = (x, z, pad = 0) => Math.hypot(x, z) < islandR(Math.atan2
 export const ZONES = {
   city: { name: 'Причал Ветров', lv: null, tint: '#8a8272', safe: true, amb: 'town' },
   dng: { name: 'Костяные чертоги', lv: [2, 10], tint: '#2a2a30', amb: 'thicket', packs: 0, mobs: [], veg: { p: 0, mix: {} } },
+  castle: { name: 'Замок гарнизона', lv: [1, 10], tint: '#77736a', amb: 'hills', packs: 0, mobs: [], veg: { p: 0, mix: {} } },      // арена испытания «Защита замка» (js/castle.js)
   s1: { name: 'Стартовые поля', lv: [1, 3], tint: '#6f8a3a', amb: 'field', packs: 0,
     mobs: [{ t: 'pup', lv: [1, 1], w: 3 }, { t: 'boarlet', lv: [2, 2], w: 2 }, { t: 'wolf', lv: [3, 3], w: 1 }],
     veg: { p: 0.07, mix: { oak: 3, bush: 3, rock: 1 } } },
@@ -519,7 +520,7 @@ export const STEADS = sitesAlongTrail([0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0
 export const CIRCUS = sitesAlongTrail([[0.2, 1, 62, 30], [0.24, -1, 62, 30], [0.3, 1, 66, 30], [0.14, -1, 62, 30], [0.36, -1, 70, 30]], [...HAMLETS, ...PONDS, ...CAMPSITES, ...STEADS], 6, 24)[0];
 LAIRS.circus = { x: CIRCUS.x, z: CIRCUS.z, r: 24, name: 'Арена бродячего цирка' };
 // Стартовая цепочка: from — у кого взять, to — кому сдать (ключи жителей), goal — что сделать, hint — подсказка в списке заданий
-export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8'];
+export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8', 'st9'];
 Object.assign(QUESTS, {
   st1: { story: true, name: 'Первая кровь', from: 'sentinel', to: 'sentinel', goal: { zone: 's1', n: 5 }, where: 'Убейте 5 зверей рядом с лагерем и вернитесь к дозорному Харальду.', say: 'Покажи, что топор держишь не зря: прореди зверьё вокруг лагеря.', reward: { coins: 30, xp: 80, sp: 10 } },
   st2: { story: true, name: 'Вести для привала', from: 'sentinel', to: 'halt', goal: { talk: 'halt' }, where: 'Идите по тропе на север до привала воинов и поговорите с дозором у костра.', say: 'Дальше по тропе стоит наш привал. Передай, что лагерь держится.', reward: { coins: 20, xp: 60, sp: 10 } },
@@ -529,6 +530,8 @@ Object.assign(QUESTS, {
   st6: { story: true, name: 'Бродячий цирк', from: 'stead', to: 'barker', goal: { talk: 'barker' }, where: 'У тропы ближе к городу встал цирк. Поговорите с зазывалой у входа на арену.', say: 'А ещё у дороги цирк встал. Только зрители оттуда не возвращаются. Глянь, что там.', reward: { coins: 20, xp: 90, sp: 10 } },
   st7: { story: true, name: 'Последнее представление', from: 'barker', to: 'barker', goal: { boss: 'ringmaster', n: 1 }, where: 'Войдите на арену цирка, пробейтесь через труппу и победите Хозяина цирка. Потом вернитесь к зазывале.', say: 'Хозяин наш умом тронулся: зверей на людей травит. Останови его, я сам не смею.', reward: { coins: 200, xp: 600, sp: 80 } },
   st8: { story: true, name: 'Дорога в город', from: 'barker', to: null, goal: { reach: 'square' }, where: 'Идите по каменной тропе на север до площади Причала Ветров.', say: 'Спасибо тебе. Ступай в город: там такие руки нужны.', reward: { coins: 60, xp: 120, sp: 20 }, auto: true },
+  // at: к какому жителю ведут подсказки, пока цель не выполнена (вход в подземелье у смотрителя, логова на острове у босса нет)
+  st9: { story: true, name: 'Костяные чертоги', from: 'prokhor', to: 'prokhor', at: 'prokhor', goal: { boss: 'bonelord', n: 1 }, where: 'Спуститесь в Костяные чертоги у смотрителя Прохора на площади, одолейте сто скелетов и Повелителя костей. Потом вернитесь к Прохору.', say: 'Раз уж ты дошёл до города, есть дело по плечу. Под площадью проснулся хозяин старых чертогов. Пройди их до конца и упокой его.', reward: { coins: 400, xp: 1200, sp: 150 } },
 });
 // ---------------------------------------------------------------------------
 //  Мастерства: лесорубство, рыбалка, сбор растений, шахтёрство

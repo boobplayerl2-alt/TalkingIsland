@@ -27,7 +27,7 @@ export function buildCrossing(W) {
     geo.setIndex(idx); geo.computeVertexNormals();
     // вода ровная: рельеф к ней не применяется, она лежит ниже берегов
     const wm = new THREE.MeshStandardMaterial({ color: 0x4fc4c0, map: streamTex, roughness: 0.12, metalness: 0.3, normalMap: ripple, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-    wm.defines = { NO_TERRAIN: 1 };
+    wm.defines = { NO_TERRAIN: 1 }; W.waterFx(wm, 0.35);
     const water = new THREE.Mesh(geo, wm);
     water.position.y = -0.4; water.receiveShadow = true; water.renderOrder = 4; water.frustumCulled = false;
     scene.add(water);

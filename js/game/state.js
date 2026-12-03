@@ -71,7 +71,7 @@ function syncWeapon() {
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };

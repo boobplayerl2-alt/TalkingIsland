@@ -36,6 +36,9 @@ try {
   await page.waitForFunction(() => window.__game.world.cover.length > 50, null, { timeout: 120000 });   // природа расставлена, значит, библиотеки моделей загрузились
   await page.locator('#objective-marker').waitFor({ timeout: 60000 });
   await page.locator('#prompt-name').filter({ hasText: /\S/ }).waitFor({ timeout: 60000 });
+  const namedNpc = await page.evaluate(() => window.__game.npcs.find((npc) =>
+    npc.actor.root.children.some((child) => child.isSprite))?.def.name);
+  if (namedNpc) throw new Error(`У жителя осталась постоянная подпись: ${namedNpc}`);
   await page.waitForTimeout(4000);
   fs.mkdirSync(path.join(ROOT, 'shots'), { recursive: true });
   await page.screenshot({ path: path.join(ROOT, 'shots/smoke.png') });

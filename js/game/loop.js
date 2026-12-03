@@ -9,7 +9,7 @@ import { createDungeon } from '../dungeon.js';
 export async function initLoop(W) {
   const { rand, dist2, city, renderer, scene, camera, sun, world, vfx, sfx, G, makeItem, P, recalc, save, loaded, inCity, inCamp, questDone, preview, actions,
     applyQuality, countFrame, ui, disposeObj, floatAt, makeEnemy, activate, deactivate, damageEnemy, startMove, updateEnemy, spawnProjectile, pickUp,
-    damagePlayer, updatePlayer, label, clickable, npcs, updateGuide, updateGather, updateWalkers, updateCursor } = W;
+    damagePlayer, updatePlayer, clickable, npcs, updateGuide, updateGather, updateWalkers, updateCursor } = W;
 
 // ---------------------------------------------------------------------------
 //  Главный цикл
@@ -38,11 +38,27 @@ const FOG = {                      // оттенок и дальность ту�
   thicket: [0x2c4030, 0.6, 36, 120], forest: [0x6a8a5a, 0.3, 55, 165], mine: [0xa89a80, 0.4, 50, 150], ravine: [0xb09a78, 0.3, 60, 170],
   coast: [0xbfd8e8, 0.3, 80, 230], hills: [0xc0b8a0, 0.2, 70, 200],
 };
+// Оттенок света по районам: [множитель цвета солнца, небесный свет, свет от земли, множитель яркости кадра].
+// Районы без строки берут обычный тёплый вечер. Переход плавный, за пару секунд.
+const GRADE = {
+  base: [[1, 1, 1], 0xcfe2ff, 0x55683a, 1],
+  e1: [[1.0, 1.0, 0.9], 0xdce8d8, 0x64803a, 1.02],        // сады: мягкая зелень
+  s2: [[0.94, 0.99, 1.06], 0xc2e2ff, 0x4f6c5c, 1.02],     // прибрежные луга: морская прохлада
+  s3: [[0.9, 0.95, 1.04], 0xbccfe0, 0x5a5e5a, 0.97],      // дальние утёсы: серо-голубой камень
+  e2: [[1.08, 0.9, 0.7], 0xe2cfa8, 0x6e5434, 0.97],       // овраги гремлинов: сепия
+  n1: [[0.96, 1.04, 0.84], 0xd2ecc6, 0x4c6c34, 1.0],      // берёзовая опушка: свежая зелень
+  n2: [[0.8, 0.98, 0.78], 0xa6d0a6, 0x2e4a2a, 0.93],      // густой лес: глубокая зелень
+  n3: [[0.7, 0.78, 1.0], 0x9088c8, 0x283a36, 0.87],       // паучья чаща: холодный лиловый сумрак
+  w2: [[1.02, 0.96, 0.86], 0xdad4c2, 0x6c6450, 1.0],      // каменистые холмы: сухая охра
+  w3: [[1.06, 0.92, 0.74], 0xd6c4a2, 0x5c4c38, 0.95],     // старые выработки: рыжая пыль
+  w4: [[0.9, 0.94, 1.02], 0xb6c4d2, 0x50545e, 0.95],      // дальний карьер: холодный серый камень
+};
+const gSun = new THREE.Color(1, 1, 1), gSky = new THREE.Color(0xcfe2ff), gGround = new THREE.Color(0x55683a); let gExp = 1;
 const hemiLight = scene.children.find((c) => c.isHemisphereLight);
 const cA = new THREE.Color(), cB = new THREE.Color(), fogTint = new THREE.Color(0xb6cddb);
 let fogMix = 0, fogNear = 70, fogFar = 190, lampPower = 2.6, sunAz = 1.0;
 G.dayT = 0.05;
-function updateSky(dt, amb) {
+function updateSky(dt, amb, zid) {
   G.dayT = (G.dayT + dt / 840) % 1;
   let i = 0;
   while (DAY[i + 1].t < G.dayT) i++;
@@ -50,7 +66,10 @@ function updateSky(dt, amb) {
   sun.color.copy(cA.set(a.sun)).lerp(cB.set(b.sun), k);
   sun.intensity = mix(a.sunI, b.sunI);
   hemiLight.intensity = mix(a.hemi, b.hemi);
-  renderer.toneMappingExposure = mix(a.exp, b.exp);
+  { const g = GRADE[zid] ?? GRADE.base, gs = 1 - Math.exp(-dt * 0.9);
+    gSun.lerp(cB.setRGB(...g[0]), gs); gSky.lerp(cB.set(g[1]), gs); gGround.lerp(cB.set(g[2]), gs); gExp += (g[3] - gExp) * gs;
+    sun.color.multiply(gSun); hemiLight.color.copy(gSky); hemiLight.groundColor.copy(gGround); }
+  renderer.toneMappingExposure = mix(a.exp, b.exp) * gExp;
   sunAz = mix(a.az, b.az); lampPower = mix(a.lamp, b.lamp);
   const f = FOG[amb], s = 1 - Math.exp(-dt * 0.8);
   fogMix += ((f ? f[1] : 0) - fogMix) * s;
@@ -188,15 +207,30 @@ function step(dt) {
   }
   const flick = 1 + Math.sin(G.time * 9) * 0.15 + Math.sin(G.time * 23) * 0.08;
   for (const l of world.lights) l.intensity = 26 * flick * (0.55 + lampPower * 0.24);
+  // Свет фонарей: десять источников переезжают к ближайшим к герою фонарям. Число источников постоянно, поэтому скорость не падает,
+  // сколько бы фонарей ни стояло на острове; дальние фонари светят ореолом. Пересадка идёт, когда источник погашен расстоянием.
+  if (!W.lampLights) { W.lampLights = Array.from({ length: 10 }, () => { const l = new THREE.PointLight(0xffb060, 0, 17, 1.7); l.userData.k = 0; scene.add(l); return l; }); W.lampT = 0; }
+  W.lampT -= dt;
+  if (W.lampT <= 0 && world.lamps?.length) {
+    W.lampT = 0.4;
+    const near = world.lamps.map((p) => [Math.hypot(p.x - focus.x, p.z - focus.z), p]).filter((q) => q[0] < 80).sort((a, b) => a[0] - b[0]).slice(0, W.lampLights.length);
+    const taken = new Set(near.map((q) => q[1])), free = W.lampLights.filter((l) => !taken.has(l.userData.lamp));
+    for (const l of W.lampLights) if (taken.has(l.userData.lamp)) taken.delete(l.userData.lamp);          // уже освещённые фонари оставляем за их источниками
+    for (const p of taken) { const l = free.pop(); if (!l) break; l.userData.lamp = p; l.position.set(p.x, 4 + groundH(p.x, p.z), p.z); }
+    for (const l of free) l.userData.lamp = null;
+  }
+  for (const l of W.lampLights) { const p = l.userData.lamp, d = p ? Math.hypot(p.x - focus.x, p.z - focus.z) : 99; l.intensity = p ? 15 * Math.min(1.4, lampPower * 0.42) * Math.max(0, Math.min(1, (78 - d) / 22)) : 0; }
   if (Math.random() < 0.5) vfx.emit(focus.x + rand(-26, 26), rand(0.3, 5), focus.z + rand(-20, 16), rand(0.1, 0.5), rand(-0.1, 0.3), rand(-0.2, 0.2), rand(3, 6), rand(0.1, 0.18), 1.3, 1.2, 0.7);
   vfx.update(dt);
   for (const n of npcs) if (Math.abs(n.x - focus.x) < 60 && Math.abs(n.z - focus.z) < 60) n.actor.update(dt);
   updateWalkers(dt);
-  updateSky(dt, G.dng ? 'thicket' : inCamp(P.pos) ? 'field' : ZONES[zoneAt(P.pos.x, P.pos.z)].amb);
+  updateSky(dt, G.dng ? 'thicket' : inCamp(P.pos) ? 'field' : ZONES[zoneAt(P.pos.x, P.pos.z)].amb, G.dng || inCamp(P.pos) ? 'base' : zoneAt(P.pos.x, P.pos.z));
   dungeon.update(dt);
+  W.portalsUpdate?.(dt);
+  W.castleUpdate?.(dt);
 
   // район, мирная зона, поручение «дойти до площади»
-  const zid = G.dng ? 'dng' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
+  const zid = G.dng ? 'dng' : G.castle ? 'castle' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
   G.zoneId = zid;
   G.zone = inCamp(P.pos) ? 'Лагерь дозора' : ZONES[zid].name;
   const zoneKey = inCamp(P.pos) ? 'camp' : zid;
@@ -228,6 +262,7 @@ function tick() {
   const fh = groundH(focus.x, focus.z);                      // камера и солнце поднимаются вместе с землёй под героем
   camera.position.set(focus.x + rand(-sh, sh), fh + 27 * W.zoom + rand(-sh, sh), focus.z + 20 * W.zoom + rand(-sh, sh));
   camera.lookAt(focus.x, fh + 1, focus.z);
+  camera.updateMatrixWorld();
   sun.position.set(focus.x + Math.sin(sunAz) * 30, fh + 34, focus.z + Math.cos(sunAz) * 22);
   sun.target.position.set(focus.x, fh, focus.z);
 
@@ -245,7 +280,7 @@ function tick() {
 
 if (!loaded) ui.log('Вы в лагере дозора на юге Говорящего Острова. Поговорите с дозорным у костра.');
 else ui.log(`С возвращением. Уровень ${P.level}, монет: ${P.coins}.`);
-const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, label, sun, hemiLight, renderer }); W.dungeon = dungeon;
+const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, recalc, save, clickable, sun, hemiLight, renderer }); W.dungeon = dungeon;
 window.__game = { dungeon, P, G, actions, world, npcs, save, data: { TRAIL, CAMP, SPAWN, LAIRS, city }, startMove, makeEnemy, activate, recalc, makeItem, damagePlayer, damageEnemy, spawnProjectile, ui,
   walk(points) { P.path = points.map(([x, z]) => ({ x, z })); P.attackTarget = null; P.interact = null; } };
 applyQuality(W.quality);

@@ -93,6 +93,7 @@ function damageEnemy(e, mult, opts = {}) {
 
 function killEnemy(e) {
   if (e.dng) W.dungeon.onKill(e);
+  if (e.castle) W.castle?.onKill(e);
   const st = e.st;
   e.hp = 0; e.state = 'dead'; e.deadT = 0; e.vulnerable = false;
   e.actor.setState('death');
@@ -271,14 +272,14 @@ function updateEnemy(e, dt) {
   if (e.state === 'dead') {
     e.deadT += dt;
     if (e.actor) { if (e.deadT > 2.4) e.actor.root.visible = false; else e.actor.update(dt); }
-    if (e.dng) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
+    if (e.dng || e.castle) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
     else if (e.boss) { if ((G.bossNext[e.type] || 0) <= Date.now() && e.deadT > 3) reviveEnemy(e); }
     else if (tpl.noRespawn) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
     else if (e.deadT > 30 + e.level * 2) reviveEnemy(e);
     return;
   }
   if (!e.actor) return;
-  e.bar.visible = !e.boss && (e.hp < e.st.hp || P.target === e);
+  e.bar.visible = !e.boss && P.target === e;
   if (e.bar.visible) {
     const r = Math.max(e.hp / e.st.hp, 0.001);
     e.barFg.scale.x = 1.8 * r;

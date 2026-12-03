@@ -6,6 +6,7 @@ import { R, PI, pick } from './paint.js';
 
 export function buildHamlets(W) {
   const { folk, rng, model, soil, scene, crops, ref, obst, add, hay, barrel, crate, cabbage, pumpkin, cropGeo, local } = W;
+  const { KK, kprop, kbed, kcrop } = W;
 
   // ----- Хутора: дома крестьян, огороды за каменной оградой, стога, колодец -----
   HAMLETS.forEach((h, hi) => {
@@ -18,12 +19,12 @@ export function buildHamlets(W) {
     // огород: две–три грядки за оградой
     const [gx, gz] = at2(4.45, 14), gry = -(a0 + 4.45) + PI / 2, gc = Math.cos(gry), gs = Math.sin(gry), W = 15, D = 11;
     const g2w = (u, v) => [gx + u * gc + v * gs, gz - u * gs + v * gc];
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 6, 4), soil); bed.rotation.set(-PI / 2, 0, gry); bed.position.set(gx, 0.06, gz); bed.receiveShadow = true; bed.renderOrder = 3; scene.add(bed);
-    for (let v = -D / 2 + 1.4; v < D / 2 - 0.5; v += 1.5) for (let u = -W / 2 + 1.2; u < W / 2 - 0.6; u += 1.25) { const [x, z] = g2w(u + R(-0.15, 0.15), v); crops[Math.floor((v + D) / 3) % 2].push([x, z, R(0.8, 1.25)]); }
+    if (KK) kbed(g2w, gry, W, D); else { const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 6, 4), soil); bed.rotation.set(-PI / 2, 0, gry); bed.position.set(gx, 0.06, gz); bed.receiveShadow = true; bed.renderOrder = 3; scene.add(bed); }
+    for (let v = -D / 2 + 1.4; v < D / 2 - 0.5; v += 1.5) for (let u = -W / 2 + 1.2; u < W / 2 - 0.6; u += 1.25) { const [x, z] = g2w(u + R(-0.15, 0.15), v); if (KK) kcrop(x, z, Math.floor((v + D) / 3) % 2); else crops[Math.floor((v + D) / 3) % 2].push([x, z, R(0.8, 1.25)]); }
     for (const [u, v, ry, len] of [[-W / 2 - 0.6, -2.8, PI / 2, 1], [-W / 2 - 0.6, 2.8, PI / 2, 1], [W / 2 + 0.6, -2.8, PI / 2, 1], [W / 2 + 0.6, 2.8, PI / 2, 1], [-4.6, -D / 2 - 0.6, 0, 1], [0.6, -D / 2 - 0.6, 0, 1], [5.4, -D / 2 - 0.6, 0, 1], [-4.6, D / 2 + 0.6, 0, 1], [5.4, D / 2 + 0.6, 0, 1]]) {
-      const [x, z] = g2w(u, v); ref('low-stone-wall', x, z, 1.25 * len, gry + ry); obst.add(x, z, 2.2);
+      const [x, z] = g2w(u, v); if (KK) kprop('fence_stone_straight', x, z, gry + ry, 3.9 * len); else ref('low-stone-wall', x, z, 1.25 * len, gry + ry); obst.add(x, z, 2.2);
     }
-    for (let k = 0; k < 3; k++) { const [x, z] = at2(5.55 + k * 0.22, 19 + (k % 2) * 4), s = R(1.3, 1.9); add(new THREE.ConeGeometry(1.5 * s, 2.4 * s, 9), hay, x, 1.2 * s, z); obst.add(x, z, 1.4 * s); }
+    for (let k = 0; k < 3; k++) { const [x, z] = at2(5.55 + k * 0.22, 19 + (k % 2) * 4), s = R(1.3, 1.9); if (KK) kprop('haybale', x, z, s * 4, 1.3 * s); else add(new THREE.ConeGeometry(1.5 * s, 2.4 * s, 9), hay, x, 1.2 * s, z); obst.add(x, z, 1.4 * s); }
     { const [x, z] = at2(0.75, 9); barrel(x, z); const [x2, z2] = at2(0.95, 10); crate(x2, z2, rng() * 3); const [x3, z3] = at2(0.75, 23), s = R(1.9, 2.4); ref('oak', x3, z3, s); obst.add(x3, z3, 0.9); const [x4, z4] = at2(3.75, 22); ref('willow-pink', x4, z4, 1.3); obst.add(x4, z4, 0.6); }
     for (let k = 0; k < 14; k++) { const a = rng() * 6.283, d = R(17, 26), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; ref(pick(['meadow-flowers', 'fern', 'sedge']), x, z, R(1.5, 2.4)); }
   });

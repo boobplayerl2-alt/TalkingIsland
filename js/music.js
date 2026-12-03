@@ -1,8 +1,12 @@
 // Локальные треки играют по кругу. Отключение ставит текущий трек на паузу.
 export const MUSIC_FILES = [
-  'SoundPack/skillsound2/Sound/crystal_solitude.wav',
-  'SoundPack/skillsound2/Sound/crystal_love.wav',
-  'SoundPack/skillsound2/Sound/crystal_festival.wav',
+  'SoundPack/Music/NT_Speaking.ogg',
+  'SoundPack/Music/NT_Gludio.ogg',
+  'SoundPack/Music/NT_Dion.ogg',
+  'SoundPack/Music/NT_Giran.ogg',
+  'SoundPack/Music/NT_Oren.ogg',
+  'SoundPack/Music/NT_Heiness.ogg',
+  'SoundPack/Music/NT_Aden.ogg',
 ];
 
 export class Music {

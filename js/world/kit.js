@@ -7,6 +7,13 @@ import { canvasTex, paintThatch, paintLogs, paintStoneWall, paintCloth, PI, text
 export function buildKit(W) {
   const { std, add, obst, scene, lights, emitters, fires } = W;
 
+  // Реквизит из наборов KayKit: имя узла из библиотек m_town, m_camp, m_kaykit. Места копятся здесь, а рисуются разом
+  // в js/world/props.js, когда библиотеки загрузятся. KK: библиотеки есть (игра запущена из папки).
+  const KK = !!FILES.m_town, kjobs = new Map();
+  const kprop = (name, x, z, ry = 0, s = 1, y = 0) => {
+    if (!kjobs.has(name)) kjobs.set(name, []);
+    kjobs.get(name).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)));
+  };
   // ----- общие материалы и детали ------------------------------------------------
   const thatch = std({ map: canvasTex(256, 256, paintThatch, [1, 1]), roughness: 1 });
   const logs = std({ map: canvasTex(256, 256, paintLogs, [1, 1]) });
@@ -17,11 +24,12 @@ export function buildKit(W) {
   const coal = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff6a1a).multiplyScalar(2.6) });
 
   function barrel(x, z, s = 1) {                            // бочка с железными обручами
+    if (KK) { kprop('barrel', x, z, x * 3, 5.2 * s); obst.add(x, z, 0.5 * s); return; }
     add(new THREE.CylinderGeometry(0.36 * s, 0.33 * s, 0.9 * s, 10), wood, x, 0.45 * s, z);
     for (const y of [0.18, 0.45, 0.72]) add(new THREE.CylinderGeometry(0.378 * s, 0.378 * s, 0.05, 10), iron, x, y * s, z);
     obst.add(x, z, 0.5 * s);
   }
-  function crate(x, z, ry = 0, s = 0.8) { add(new THREE.BoxGeometry(s, s, s), logs, x, s / 2, z).rotation.y = ry; obst.add(x, z, s * 0.7); }
+  function crate(x, z, ry = 0, s = 0.8) { if (KK) { kprop('crate_A_big', x, z, ry, s * 4.6); obst.add(x, z, s * 0.7); return; } add(new THREE.BoxGeometry(s, s, s), logs, x, s / 2, z).rotation.y = ry; obst.add(x, z, s * 0.7); }
   // Модель автора игры. onLoad получает готовый объект; при сбое срабатывает запасной вариант из кода.
   function userModel(key, x, z, ry, scale, onLoad, onFail) {
     loadProp(FILES[key]).then((gltf) => {
@@ -34,6 +42,14 @@ export function buildKit(W) {
   }
   const US = 1.3;                                           // модели автора сделаны в метрах, мир игры крупнее
   function campfire(x, z, id, name) {
+    if (KK) {                                                // костёр из набора: камни кругом, поленья, табуреты
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; kprop('Rock_2_C', x + Math.cos(a) * 1.15, z + Math.sin(a) * 1.15, a * 3, 0.42); }
+      for (let i = 0; i < 3; i++) kprop('Wood_Log_A', x, z, (i / 3) * PI, 0.9, 0.1);
+      for (const a of [0.5, 2.6, 4.4]) { kprop('stool', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a, 1.2); obst.add(x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, 0.6); }
+      const light = new THREE.PointLight(0xff8a3c, 26, 18, 1.8); light.position.set(x, 1.3, z); scene.add(light); lights.push(light);
+      obst.add(x, z, 1.2); emitters.push({ kind: 'fire', x, z }); fires.push({ id, name, x, z });
+      return;
+    }
     const own = [];                                          // запасной костёр из кода: виден, пока не загрузилась модель
     for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; own.push(add(new THREE.DodecahedronGeometry(0.22, 0), stone, x + Math.cos(a) * 0.75, 0.1, z + Math.sin(a) * 0.75)); }
     for (let i = 0; i < 4; i++) { const m = add(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 5), darkWood, x, 0.3, z); m.rotation.set(0.9, (i / 4) * PI * 2, 0, 'YXZ'); own.push(m); }
@@ -51,6 +67,7 @@ export function buildKit(W) {
   }
   // Палатка с провисшим полотном: конёк и скаты прогибаются между кольями
   function tent(x, z, ry) {
+    if (KK) { kprop('tent', x, z, ry, 9.2); obst.add(x, z, 2.2); return; }
     const g = new THREE.Group();
     g.position.set(x, 0, z); g.rotation.y = ry;
     const Ln = 4.2, Hh = 2.3, Wd = 1.9, nu = 10, nv = 6;
@@ -124,5 +141,5 @@ export function buildKit(W) {
   }
   const stallObst = (x, z, ry) => { obst.add(x, z, 1.5); obst.add(x + Math.cos(ry) * 1.6, z - Math.sin(ry) * 1.6, 1.1); obst.add(x - Math.cos(ry) * 1.6, z + Math.sin(ry) * 1.6, 1.1); };
 
-  Object.assign(W, { winGlow, wallMat, wood, darkWood, stone, iron, coal, barrel, crate, userModel, US, campfire, tent, sign, model, stall, stallObst });
+  Object.assign(W, { KK, kprop, kjobs, winGlow, wallMat, wood, darkWood, stone, iron, coal, barrel, crate, userModel, US, campfire, tent, sign, model, stall, stallObst });
 }

@@ -164,13 +164,16 @@ THREE.ShaderChunk.alphatest_fragment += /* glsl */`
 export const heroU = { value: new THREE.Vector3(0, -1000, 0) };
 export const windU = { value: 0 };
 // Материал растения: wind — качается на ветру, fade — становится прозрачным, когда заслоняет героя
-export function dress(mat, wind, fade) {
+// amp — во сколько раз усилить качание: мелким моделям (флаги, шары) нужен запас, у них малая собственная высота
+export function dress(mat, wind, fade, amp = 1) {
   const m = mat.clone();
-  m.defines = { ...(m.defines || {}), ...(wind ? { WIND: 1 } : {}), ...(fade ? { TREE_FADE: 1 } : {}) };
+  m.defines = { ...(m.defines || {}), ...(wind ? { WIND: 1 } : {}), ...(wind && amp !== 1 ? { WIND_AMP: amp.toFixed(2) } : {}), ...(fade ? { TREE_FADE: 1 } : {}) };
   m.onBeforeCompile = (shader) => { shader.uniforms.uHero = heroU; shader.uniforms.uWind = windU; };
-  m.customProgramCacheKey = () => `dress${wind ? 'w' : ''}${fade ? 'f' : ''}`;
+  m.customProgramCacheKey = () => `dress${wind ? 'w' + amp : ''}${fade ? 'f' : ''}`;
   return m;
 }
+// Какие предметы из наборов качаются на ветру и насколько сильно (0 — стоят неподвижно)
+export const windAmp = (name) => /^(Tree_|Bush_|Grass_)/.test(name) ? 1 : /^flag_/.test(name) ? 5 : /^balloon_(?!dog)/.test(name) ? 6 : /^flax_/.test(name) ? 2.5 : /^waterplant_/.test(name) ? 3 : 0;
 export function fadeNearHero(mat) {
   const m = mat.clone();
   m.defines = { ...(m.defines || {}), TREE_FADE: 1 };
@@ -187,7 +190,11 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 #endif
 mvPosition = modelMatrix * mvPosition;
 #ifdef WIND
-	{ float wk = max( transformed.y, 0.0 );      // ветер: чем выше вершина над корнем, тем сильнее качается
+	{ float wk = max( transformed.y, 0.0 );
+	#ifdef WIND_AMP
+		wk *= WIND_AMP;
+	#endif
+	wk *= 0.6 + 0.55 * sin( uWind * 0.42 + mvPosition.x * 0.031 + mvPosition.z * 0.047 );      // порывы: волна усиления идёт по острову      // ветер: чем выше вершина над корнем, тем сильнее качается
 	mvPosition.x += sin( uWind * 1.7 + mvPosition.x * 0.31 + mvPosition.z * 0.23 ) * 0.04 * wk;
 	mvPosition.z += cos( uWind * 1.3 + mvPosition.x * 0.19 - mvPosition.z * 0.29 ) * 0.03 * wk; }
 #endif

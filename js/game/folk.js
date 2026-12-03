@@ -7,18 +7,17 @@ import { Actor } from '../assets.js';
 
 export async function initFolk(W) {
   const { rand, dist2, city, scene, world, sfx, G, clickables, P, save, addMat, questDone, ui, floatAt, hitGeo, hitMat } = W;
-  Object.assign(W.impl, { label, clickable, storyTalk, updateGuide, startGather, updateGather, updateWalkers });
+  Object.assign(W.impl, { clickable, storyTalk, updateGuide, startGather, updateGather, updateWalkers });
 
 // ---------------------------------------------------------------------------
 //  Жители, костры, доска поручений
 // ---------------------------------------------------------------------------
-function label(text, sub) {
+function townLabel(text) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
   const x = c.getContext('2d');
   x.textAlign = 'center'; x.lineJoin = 'round';
   x.font = '600 44px Georgia, serif'; x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText(text, 256, 50); x.fillStyle = '#ffe6a8'; x.fillText(text, 256, 50);
-  x.font = '500 32px Georgia, serif'; x.lineWidth = 7; x.strokeText(sub, 256, 100); x.fillStyle = '#e8e2d2'; x.fillText(sub, 256, 100);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   s.scale.set(6.4, 1.6, 1); s.renderOrder = 15;
@@ -32,28 +31,41 @@ function clickable(obj, x, z, r, h) {
   clickables.push(m);
 }
 const npcs = []; W.npcs = npcs;
+// Подписи над воротами и заметными зданиями города.
+for (const t of world.townLabels ?? []) {
+  const sign = townLabel(t.text);
+  sign.position.set(t.x, t.y, t.z);
+  sign.scale.multiplyScalar(1.25);
+  scene.add(sign);
+}
 for (const def of NPCS) {
   const ox = def.at === 'camp' ? CAMP.x : city.x, oz = def.at === 'camp' ? CAMP.z : city.z;
   const actor = new Actor(def.model), n = { kind: 'npc', def, actor, x: ox + def.x, z: oz + def.z, reach: 3.4 };
   actor.root.position.set(n.x, 0, n.z); actor.root.rotation.y = def.ry;
-  const l = label(def.name, def.title); l.position.y = 3.6; actor.root.add(l);
   scene.add(actor.root);
   world.obst.add(n.x, n.z, 0.9);
   clickable(n, n.x, n.z, 1.3, 3);
   npcs.push(n);
 }
-// Прохожие: гуляют по улицам между случайными точками, с ними нельзя говорить
-const STREET = [[0, 30], [0, -30], [30, 0], [-30, 0], [0, 48], [0, -48], [48, 0], [-48, 0], [12, 10], [-11, -12], [10, -13], [-12, 9], [22, -20], [-24, 20], [36, 12], [-36, -12]];
-const walkers = ['walker_a', 'walker_b', 'walker_c', 'walker_a', 'walker_b', 'walker_c'].map((key, i) => {
-  const actor = new Actor(key), p = STREET[(i * 3) % STREET.length];
+// Прохожие: ходят по сети улиц (площадь, главные улицы, кольцевая), с ними нельзя говорить.
+// Узлы сети заданы от центра города; прохожий идёт от узла к соседнему, иногда останавливается.
+const STREET = [], LINKS = [];
+{ const node = (x, z) => STREET.push([x, z]) - 1, link = (a, b) => { (LINKS[a] ||= []).push(b); (LINKS[b] ||= []).push(a); };
+  const big = city.r > 80, RING = big ? 60 : 30, OUT = big ? 90 : 48, SQ = big ? 15 : 10, sq = [], cross = [];
+  for (let k = 0; k < 4; k++) { const c = Math.cos(k * Math.PI / 2), sn = Math.sin(k * Math.PI / 2); sq.push(node(c * SQ, sn * SQ)); cross.push(node(c * RING, sn * RING)); link(sq[k], cross[k]); link(cross[k], node(c * OUT, sn * OUT)); }
+  for (let k = 0; k < 4; k++) { link(sq[k], sq[(k + 1) % 4]);                                         // по площади и по дуге кольцевой улицы
+    let prev = cross[k]; for (let m = 1; m < 4; m++) { const a = (k + m / 4) * Math.PI / 2, n = node(Math.cos(a) * RING, Math.sin(a) * RING); link(prev, n); prev = n; } link(prev, cross[(k + 1) % 4]); } }
+const WALKER_KEYS = world.townWalkers ?? ['walker_a', 'walker_b', 'walker_c'];
+const walkers = Array.from({ length: city.r > 80 ? 14 : 6 }, (_, i) => {
+  const actor = new Actor(WALKER_KEYS[i % WALKER_KEYS.length]), at = (i * 5) % STREET.length, p = STREET[at];
   actor.root.position.set(city.x + p[0], 0, city.z + p[1]);
   actor.root.scale.setScalar(0.92 + (i % 3) * 0.05);
   scene.add(actor.root);
-  return { actor, pos: actor.root.position, to: null, wait: i * 1.3 };
+  return { actor, pos: actor.root.position, to: null, wait: i * 0.9, at, from: -1 };
 });
 // ----- Стартовая цепочка: кто есть кто, текущий шаг, указатель пути -----
 const storyNpc = {}; W.storyNpc = storyNpc;
-{ const s = npcs.find((n) => n.def.id === 'sentinel'); if (s) storyNpc.sentinel = s; }
+for (const n of npcs) if (STORY.some((id) => [QUESTS[id].from, QUESTS[id].to, QUESTS[id].at].includes(n.def.id))) storyNpc[n.def.id] = n;      // жители из таблицы NPCS, занятые в цепочке
 const nearestIdx = (list, p) => list.reduce((b, q, i) => (dist2(q, p) < dist2(list[b], p) ? i : b), 0);
 const haltI = nearestIdx(CAMPSITES, CAMP), steadI = nearestIdx(STEADS, { x: (CAMPSITES[haltI].x + CIRCUS.x) / 2, z: (CAMPSITES[haltI].z + CIRCUS.z) / 2 });
 const STORY_KEYS = { [`halt${haltI}`]: 'halt', [`stead${steadI}`]: 'stead' };
@@ -63,13 +75,11 @@ function storyTalk(it) {                                    // задание «
   const id = storyStep(), q = id && QUESTS[id], st = id && P.quests[id];
   if (q && st?.s === 'active' && q.goal.talk && q.goal.talk === it.def.id) { questDone(id); ui.refresh(); }
 }
-const guide = { target: null, t: 0, dots: null, pillar: null }; W.guide = guide;
+const guide = { target: null, t: 0, dots: null }; W.guide = guide;
 {
   const tri = new THREE.CircleGeometry(0.5, 3); tri.rotateX(-Math.PI / 2);
   const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd76a).multiplyScalar(1.6), transparent: true, opacity: 0.85, depthWrite: false });
   guide.dots = new THREE.InstancedMesh(tri, gm, 14); guide.dots.frustumCulled = false; guide.dots.renderOrder = 9; scene.add(guide.dots);
-  guide.pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd76a).multiplyScalar(1.5), transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  guide.pillar.renderOrder = 9; scene.add(guide.pillar);
 }
 const gObj = new THREE.Object3D();
 function updateGuide(dt) {
@@ -82,13 +92,13 @@ function updateGuide(dt) {
     else if (!st) tg = storyNpc[q.from];
     else if (st.s === 'ready') tg = q.to ? storyNpc[q.to] : null;
     else if (q.goal.talk) tg = storyNpc[q.goal.talk];
-    else if (q.goal.boss) tg = CIRCUS;
+    else if (q.goal.boss) tg = q.at ? storyNpc[q.at] : CIRCUS;
     else if (q.goal.reach) tg = { x: city.x, z: city.z + city.r };
     else if (q.goal.zone) { let bd = 1e9; for (const e of G.enemies) { if (e.boss || e.zone !== q.goal.zone || e.state === 'dead' || e.level > P.level + 2) continue; const d = dist2(e.spawn, P.pos); if (d < bd) { bd = d; tg = e.spawn; } } }
-    guide.target = G.dng ? W.dungeon.target() : tg;
+    guide.target = G.dng ? W.dungeon.target() : G.castle ? W.castle.target() : tg;
   }
   const tg = guide.target, d = tg ? Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) : 0, show = !!tg && d > 5 && !P.dead;
-  guide.dots.visible = guide.pillar.visible = show;
+  guide.dots.visible = show;
   if (!show) return;
   const dx = (tg.x - P.pos.x) / d, dz = (tg.z - P.pos.z) / d, ph = (G.time * 2.2) % 2.4;
   for (let i = 0; i < 14; i++) {
@@ -97,7 +107,6 @@ function updateGuide(dt) {
     guide.dots.setMatrixAt(i, gObj.matrix);
   }
   guide.dots.instanceMatrix.needsUpdate = true;
-  guide.pillar.position.set(tg.x, 7, tg.z);
 }
 // ----- Мастерства: добыча на местах сбора -----
 for (const nd of world.nodes) { const c = CRAFTS[nd.type]; clickable({ kind: 'node', node: nd, x: nd.x, z: nd.z, reach: nd.type === 'fish' ? 5 : 3, label: c.verb }, nd.x, nd.z, 1.5, 2.2); }
@@ -133,14 +142,13 @@ const FOLK_LINES = {
 };
 const folk = world.folk.map((f, i) => {
   const actor = new Actor(f.model);
-  actor.root.position.set(f.x, 0, f.z); actor.root.rotation.y = f.ry;
+  actor.root.position.set(f.x, f.y || 0, f.z);   /* y: житель стоит на возвышении (помост) */ actor.root.rotation.y = f.ry;
   if (f.scale) actor.root.scale.setScalar(f.scale);
   scene.add(actor.root);
   if (f.talk) {
     const lines = FOLK_LINES[f.kind], name = f.name ?? (f.kind === 'soldier' ? `Воин ${FOLK_NAMES[i % FOLK_NAMES.length]}` : FOLK_NAMES[i % FOLK_NAMES.length]);
-    const n = { kind: 'npc', def: { id: STORY_KEYS[f.key] ?? f.key, name, title: f.title ?? (f.kind === 'soldier' ? 'Дозор на привале' : 'Хуторянин'), role: 'folk', lines: [lines[i % lines.length]] }, actor, x: f.x, z: f.z, reach: 3.4 };
+    const n = { kind: 'npc', def: { id: STORY_KEYS[f.key] ?? f.key, name, title: f.title ?? (f.kind === 'soldier' ? 'Дозор на привале' : 'Хуторянин'), role: 'folk', lines: [lines[i % lines.length]] }, actor, x: f.x, z: f.z, reach: 3.4, labelHeight: f.sit ? 2.15 : undefined };
     if (n.def.id) storyNpc[n.def.id] = n;
-    const l = label(n.def.name, n.def.title); l.position.y = f.sit ? 2.6 : 3.6; actor.root.add(l);
     world.obst.add(f.x, f.z, 0.8);
     clickable(n, f.x, f.z, 1.3, 3);
   }
@@ -167,10 +175,10 @@ function updateWalkers(dt) {
     if (!w.to) {
       w.wait -= dt;
       w.actor.setState('idle');
-      if (w.wait <= 0) { const p = STREET[(Math.random() * STREET.length) | 0]; w.to = { x: city.x + p[0] + rand(-2, 2), z: city.z + p[1] + rand(-2, 2) }; }
+      if (w.wait <= 0) { const opts = LINKS[w.at].filter((n) => n !== w.from), next = (opts.length ? opts : LINKS[w.at])[(Math.random() * (opts.length || LINKS[w.at].length)) | 0], p = STREET[next]; w.from = w.at; w.at = next; w.to = { x: city.x + p[0] + rand(-2.5, 2.5), z: city.z + p[1] + rand(-2.5, 2.5) }; }
     } else {
       const dx = w.to.x - w.pos.x, dz = w.to.z - w.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.6) { w.to = null; w.wait = rand(2, 7); }
+      if (d < 0.8) { w.to = null; w.wait = Math.random() < 0.3 ? rand(2, 7) : 0; }                // чаще идёт дальше без остановки
       else {
         w.pos.x += (dx / d) * 2.3 * dt; w.pos.z += (dz / d) * 2.3 * dt;
         world.obst.push(w.pos, 0.5);
@@ -185,7 +193,6 @@ function updateWalkers(dt) {
 for (const f of world.fires) {
   const o = { kind: 'fire', fire: f, x: f.x, z: f.z, reach: 3.6 };
   clickable(o, f.x, f.z, 1.6, 2);
-  const l = label(f.name, 'Отдых и точка возрождения'); l.position.set(f.x, 3.4, f.z); scene.add(l);
 }
 {
   const o = { kind: 'board', x: city.x + CITY_SPOTS.board.x, z: city.z + CITY_SPOTS.board.z - 1.2, reach: 3.4 };

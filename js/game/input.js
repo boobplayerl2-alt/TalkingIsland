@@ -16,6 +16,7 @@ const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 W.held = false;
 
 function setPointer(ev) {
+  G.pointerOnField = true;
   const r = canvas.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
 }
@@ -39,6 +40,7 @@ function updateCursor() {
   canvas.dataset.gameCursor = G.hoverNpc ? 'talk' : G.hover ? 'attack' : 'walk';
 }
 canvas.addEventListener('pointermove', setPointer);
+canvas.addEventListener('pointerleave', () => { G.pointerOnField = false; });
 canvas.addEventListener('pointerdown', (ev) => {
   sfx.unlock();
   setPointer(ev);
