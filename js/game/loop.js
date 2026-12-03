@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { groundH, heroU, windU } from '../terrain.js';
 import { CONFIG, ZONES, TRAIL, CAMP, SPAWN, LAIRS, zoneAt } from '../data.js';
 import { createDungeon } from '../dungeon.js';
+import { createHeroNameplate } from '../hero-nameplate.js';
 
 export async function initLoop(W) {
   const { rand, dist2, city, renderer, scene, camera, sun, world, vfx, sfx, G, makeItem, P, recalc, save, loaded, inCity, inCamp, questDone, preview, actions,
@@ -22,6 +23,7 @@ targetRing.visible = false;
 scene.add(targetRing);
 
 const focus = new THREE.Vector3().copy(P.pos); W.focus = focus;
+const updateHeroNameplate = createHeroNameplate(renderer.domElement, camera, document.getElementById('prompt'));
 
 // Время суток: полный круг за 14 минут. Большую часть круга стоит ранний вечер, затем короткие сумерки и синий час.
 const DAY = [
@@ -273,6 +275,8 @@ function tick() {
   sun.target.position.set(focus.x, fh, focus.z);
 
   ui.update();
+  updateHeroNameplate({ body: P.actor.body, figure: P.actor.model, nickname: P.name, profession: P.cls.name,
+    level: P.level, headroom: P.clsId === 'druid' ? .74 : .52, hidden: P.dead });
   if (frame % 6 === 0) ui.drawMinimap();
   if (ui.isOpen('char')) preview.render(dt);
   countFrame();
