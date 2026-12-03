@@ -28,8 +28,11 @@ const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor
 const MAP_SERVICES = NPCS.filter(n => n.at === 'city' && SERVICE_ICONS[n.role])
   .map(n => [SERVICE_ICONS[n.role], n.x + CONFIG.city.x, n.z + CONFIG.city.z]);
 MAP_SERVICES.push(['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z]);
-const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'],
+const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'], ['lake', 'Озеро'],
   ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
+const mapLabelOffsets = [];
+for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) mapLabelOffsets.push([x * 26, y * 24]);
+mapLabelOffsets.sort(([ax, ay], [bx, by]) => ax * ax + ay * ay - bx * bx - by * by);
 const INTERACTIONS = {
   npc: { height: 2.85, name: (o) => o.def.name, action: () => 'Говорить', icon: (o) => SERVICE_ICONS[o.def.role] ?? 'talk' },
   fire: { height: 1.45, name: (o) => o.fire.name, action: () => 'Отдохнуть', icon: () => 'fire' },
@@ -48,7 +51,7 @@ export class UI {
     this.stack = [];              // открытые окна, верхнее последним: Esc закрывает его
     this.dialog = null;
     this.sel = null; this.invTab = 'all'; this.csel = 'weapon'; this.ssel = 'cleave';
-    this.slots = []; this.tick = 0; this.buffKey = ''; this.mapBase = null; this.tipEl = null; this.tipFn = null;
+    this.slots = []; this.tick = 0; this.buffKey = ''; this.tipEl = null; this.tipFn = null;
     this.rescale();
     window.addEventListener('resize', () => this.rescale());
     this.buildBar();
@@ -306,24 +309,38 @@ export class UI {
   }
 
   // ----- мини-карта: фрагмент местности вокруг героя ------------------------------
-  // Подложка мини-карты: весь остров одной картинкой. Море с отмелью, песок у берега, районы своим цветом с лёгким шумом,
+  // Общая подложка карт: весь остров одной картинкой. Море с отмелью, песок у берега, районы своим цветом с лёгким шумом,
   // рельеф светотенью, поверх дороги, ручей, озёра, город, застава, хутора, усадьбы, привалы, цирк.
-  // Считается понемногу, по нескольку десятков строк за вызов, чтобы игра не замирала на старте.
+  // Собирается порциями вне игрового цикла, чтобы открытие карты не зависело от частоты кадров.
   miniBase() {
     const S = 1280;
-    if (!this.mb) { const cv = document.createElement('canvas'); cv.width = cv.height = S; this.mb = { cv, x: cv.getContext('2d'), row: 0, done: false, S, k: S / MAP_VIEW.size, x0: MAP_VIEW.cx - MAP_VIEW.size / 2, z0: MAP_VIEW.cz - MAP_VIEW.size / 2, tints: {} }; }
-    const mb = this.mb;
-    if (mb.done) return mb;
-    const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-    for (const [id, z] of Object.entries(ZONES)) mb.tints[id] ??= rgb(z.tint);
+    if (!this.mb) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+      const tints = Object.fromEntries(Object.entries(ZONES).map(([id, zone]) => [id, rgb(zone.tint)]));
+      this.mb = { cv, x: cv.getContext('2d'), row: 0, done: false, S, k: S / MAP_VIEW.size, x0: MAP_VIEW.cx - MAP_VIEW.size / 2, z0: MAP_VIEW.cz - MAP_VIEW.size / 2, tints, zoneSamples: {} };
+      setTimeout(() => this.drawMapRows(), 0);
+    }
+    return this.mb;
+  }
+
+  drawMapRows() {
+    const mb = this.mb, { S } = mb;
     const rows = Math.min(48, S - mb.row), img = mb.x.createImageData(S, rows), d = img.data;
     for (let r = 0; r < rows; r++) for (let px = 0; px < S; px++) {
-      const wx = mb.x0 + (px + 0.5) / mb.k, wz = mb.z0 + (mb.row + r + 0.5) / mb.k, i = (r * S + px) * 4;
+      const py = mb.row + r;
+      const wx = mb.x0 + (px + 0.5) / mb.k, wz = mb.z0 + (py + 0.5) / mb.k, i = (r * S + px) * 4;
       let c;
       if (!onIsland(wx, wz)) c = onIsland(wx, wz, -22) ? [58, 124, 150] : onIsland(wx, wz, -70) ? [40, 96, 126] : [28, 70, 100];      // отмель, вода, глубина
       else if (!onIsland(wx, wz, 12)) c = [214, 198, 150];                                                                    // песок
       else {
-        const t = mb.tints[zoneAt(wx, wz)] ?? [110, 138, 60];
+        const id = zoneAt(wx, wz), t = mb.tints[id] ?? [110, 138, 60];
+        if (px % 4 === 2 && py % 4 === 2 && ZONES[id]?.lv) {
+          const sample = mb.zoneSamples[id] ??= [0, 0, 0];
+          sample[0] += px + 0.5;
+          sample[1] += py + 0.5;
+          sample[2]++;
+        }
         const sh = Math.max(-1, Math.min(1, (groundH(wx - 3, wz - 3) - groundH(wx + 3, wz + 3)) * 0.22));                   // свет с северо-запада
         const n = ((Math.sin(wx * 0.37 + wz * 0.21) + Math.sin(wx * 0.11 - wz * 0.43)) * 0.5) * 7;
         const k = 1.12 + sh * 0.38;
@@ -332,7 +349,10 @@ export class UI {
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
     }
     mb.x.putImageData(img, 0, mb.row); mb.row += rows;
-    if (mb.row < S) return mb;
+    if (mb.row < S) {
+      setTimeout(() => this.drawMapRows(), 0);
+      return;
+    }
     // векторный слой: рисуется один раз, когда подложка готова
     const x = mb.x, X = (v) => (v - mb.x0) * mb.k, Z = (v) => (v - mb.z0) * mb.k, k = mb.k;
     x.lineCap = x.lineJoin = 'round';
@@ -353,7 +373,7 @@ export class UI {
       x.fillStyle = '#e6dfcc'; x.beginPath(); x.arc(px, pz, 25 * k, 0, 7); x.fill();
       x.strokeStyle = '#5a5648'; x.lineWidth = 3; x.beginPath(); x.arc(px, pz, R, 0, 7); x.stroke(); x.strokeStyle = '#e9e2d0'; x.lineWidth = 1; x.stroke(); }
     mb.done = true;
-    return mb;
+    if (this.mapOpen) this.drawMap();
   }
 
   drawMinimap() {
@@ -459,54 +479,73 @@ export class UI {
   closeChat() { if (!$('chat').classList.contains('on')) return; $('chat').classList.remove('on'); $('chatinput').blur(); }
 
   // ----- карта острова (M) --------------------------------------------------------
-  buildMapBase(S) {
-    const c = document.createElement('canvas'); c.width = c.height = S;
-    const x = c.getContext('2d'), u = MAP_VIEW.size / S, step = 4, acc = {};
-    for (let py = 0; py < S; py += step) for (let px = 0; px < S; px += step) {
-      const wx = MAP_VIEW.cx - MAP_VIEW.size / 2 + (px + 2) * u, wz = MAP_VIEW.cz - MAP_VIEW.size / 2 + (py + 2) * u;
-      if (!onIsland(wx, wz)) { x.fillStyle = '#24566f'; x.fillRect(px, py, step, step); continue; }
-      const id = zoneAt(wx, wz);
-      x.fillStyle = onIsland(wx, wz, 22) ? ZONES[id].tint : '#cdbd8c';
-      x.fillRect(px, py, step, step);
-      (acc[id] ??= [0, 0, 0]); acc[id][0] += px; acc[id][1] += py; acc[id][2]++;
-    }
-    x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 0, S, S);
-    this.zoneCenters = Object.fromEntries(Object.entries(acc).map(([id, [sx, sy, n]]) => [id, [sx / n, sy / n]]));
-    return c;
-  }
   drawMap() {
-    const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), S = c.width, u = S / MAP_VIEW.size;
-    const mx = (v) => (v - MAP_VIEW.cx + MAP_VIEW.size / 2) * u, mz = (v) => (v - MAP_VIEW.cz + MAP_VIEW.size / 2) * u;
-    this.mapBase ??= this.buildMapBase(S);
-    x.drawImage(this.mapBase, 0, 0);
-    x.lineCap = x.lineJoin = 'round';
-    for (const road of ROADS) {
-      x.strokeStyle = road.kind === 'stone' ? '#f0e8d0' : '#c8a878'; x.lineWidth = road.kind === 'stone' ? 3 : 2;
-      x.beginPath(); road.pts.forEach(([px, pz], i) => { if (i === 0) x.moveTo(mx(px), mz(pz)); else x.lineTo(mx(px), mz(pz)); }); x.stroke();
-    }
-    x.fillStyle = '#e8e2d2'; x.strokeStyle = '#1a1410'; x.lineWidth = 2;
-    x.beginPath(); x.arc(mx(0), mz(0), CONFIG.city.r * u + 2, 0, 7); x.fill(); x.stroke();
+    const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), S = c.width;
+    const base = this.miniBase(), scale = S / base.S, u = base.k * scale;
+    const mx = (v) => (v - base.x0) * u, mz = (v) => (v - base.z0) * u;
     x.textAlign = 'center';
-    const text = (t, px, py, size, color = '#fff') => { x.font = `600 ${size}px Georgia, serif`; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(t, px, py); x.fillStyle = color; x.fillText(t, px, py); };
-    for (const [id, [px, py]] of Object.entries(this.zoneCenters)) {
-      const z = ZONES[id];
-      if (!z.lv) continue;
-      const dy = (id[0] === 'w' || id[0] === 'e') ? (Number(id[1]) % 2 ? -22 : 22) : 0;      // соседние подписи на западе и востоке разводим по высоте
-      text(z.name, px, py + dy, 14); text(`ур. ${z.lv[0]}–${z.lv[1]}`, px, py + dy + 16, 12, '#ffe6a8');
+    const font = (size) => `600 ${size}px Georgia, serif`;
+    const text = (t, px, py, size, color = '#fff') => {
+      x.font = font(size); x.lineWidth = 3.5; x.lineJoin = 'round'; x.strokeStyle = '#151d25';
+      x.strokeText(t, px, py); x.fillStyle = color; x.fillText(t, px, py);
+    };
+    if (!base.done) {
+      x.fillStyle = '#1c4664'; x.fillRect(0, 0, S, S);
+      text('Готовим карту острова…', S / 2, S / 2, 19, '#f5e1b5');
+      return;
     }
-    text(CONFIG.city.name, mx(0), mz(0) - 26, 15, '#ffe6a8');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(base.cv, 0, 0, S, S);
+
+    // Названия занимают ближайшее свободное место. Линии к сдвинутым меткам лежат под всеми подписями.
+    const labels = [];
+    const label = (name, px, py, size, color, detail = '', anchorY = py) => {
+      x.font = font(size);
+      const width = x.measureText(name).width + 8, height = size + (detail ? 19 : 6);
+      for (const [dx, dy] of mapLabelOffsets) {
+        const bx = px + dx, by = py + dy, left = bx - width / 2, top = by - size;
+        if (left < 4 || top < 4 || left + width > S - 4 || top + height > S - 4) continue;
+        if (labels.some(b => left < b.right && left + width > b.left && top < b.bottom && top + height > b.top)) continue;
+        labels.push({ name, bx, by, size, color, detail, left, right: left + width, top, bottom: top + height,
+          leader: Math.hypot(dx, dy) > 24 ? [px, anchorY] : null });
+        return;
+      }
+    };
+    label(CONFIG.city.name, mx(CONFIG.city.x), mz(CONFIG.city.z) - 23, 16, '#ffe6a8');
+    label('Лагерь', mx(CAMP.x) + 32, mz(CAMP.z) + 7, 13, '#ffe6a8');
+    for (const [id, z] of Object.entries(ZONES)) {
+      const sample = base.zoneSamples[id];
+      if (!sample) continue;
+      const [px, py, n] = sample;
+      label(z.name, px / n * scale, py / n * scale, 14, '#fff5e3', `ур. ${z.lv[0]}–${z.lv[1]}`);
+    }
+    for (const [id, b] of Object.entries(BOSSES)) {
+      if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
+      const l = LAIRS[b.lair], px = mx(l.x), py = mz(l.z);
+      label(`${b.name} · ${b.level}`, px, py - 14, 13, '#ffb9a8', '', py);
+      paintIcon(x, 'boss-' + id, px, py, 22);
+    }
+    x.strokeStyle = '#f2e9d4a0'; x.lineWidth = 1;
+    for (const b of labels) {
+      if (!b.leader) continue;
+      x.beginPath(); x.moveTo(b.leader[0], b.leader[1]); x.lineTo(b.bx, b.by - 7); x.stroke();
+    }
+    for (const b of labels) {
+      text(b.name, b.bx, b.by, b.size, b.color);
+      if (b.detail) text(b.detail, b.bx, b.by + 15, 11, '#ffe6a8');
+    }
+    const north = S - 49, top = 43;
+    x.beginPath(); x.arc(north, top, 24, 0, 2 * Math.PI); x.fillStyle = '#12273b99'; x.fill();
+    x.strokeStyle = '#c9aa75'; x.lineWidth = 1; x.stroke();
+    text('С', north, top - 7, 12, '#f5e1b5');
+    paintIcon(x, 'hero', north, top + 6, 22);
     for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 14);
     for (const f of world.fires) paintIcon(x, 'fire', mx(f.x), mz(f.z), 18);
     for (const p of world.portals ?? []) { x.globalAlpha = p.open ? 1 : 0.5; paintIcon(x, 'teleport', mx(p.x), mz(p.z), 18); x.globalAlpha = 1; }
     for (const h of HAMLETS) paintIcon(x, 'home', mx(h.x), mz(h.z), 16);
     for (const p of PONDS) paintIcon(x, 'lake', mx(p.x), mz(p.z), 14);
-    text('Лагерь', mx(CAMP.x) + 34, mz(CAMP.z) + 5, 13);
-    for (const [id, b] of Object.entries(BOSSES)) {
-      if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
-      const l = LAIRS[b.lair], px = mx(l.x), py = mz(l.z);
-      paintIcon(x, 'boss-' + id, px, py, 22);
-      text(`${b.name} · ${b.level}`, px, py - 14, 13, '#ffb9a8');
-    }
+    const story = this.g.storyTarget();
+    if (story) paintIcon(x, 'quest', mx(story.x), mz(story.z), 18);
     for (const m of this.questMarks()) paintIcon(x, m.icon, mx(m.x), mz(m.z), 15);
     paintIcon(x, 'hero', mx(P.pos.x), mz(P.pos.z), 21, Math.PI - P.actor.root.rotation.y);
   }
