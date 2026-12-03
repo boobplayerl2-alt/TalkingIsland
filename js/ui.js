@@ -6,7 +6,7 @@
 import { FORGE, forgeChance, forgeLines, rankOf, ladderOf, nextRank, reforgeCost, elementOf } from './forge.js';
 import { STABLE } from './mount.js';
 import { CONFIG, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
-  xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS, NPCS } from './data.js';
+  xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS } from './data.js';
 import { MAP_VIEW } from './world.js';
 import { groundH } from './terrain.js';
 import { DNG } from './dungeon.js';
@@ -14,6 +14,7 @@ import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
 import { makeIslandMap } from './island-map.js';
 import { setHint } from './sets.js';
+import { drawCityNpcMarkers } from './city-npc-map.js';
 
 const $ = (id) => document.getElementById(id);
 const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
@@ -28,11 +29,8 @@ const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', ques
 const CENTER = ['char', 'skills', 'map', 'quests', 'help'];       // окна по центру экрана: открыто только одно
 const INV_TABS = [['all', 'Все'], ['gear', 'Снаряжение'], ['use', 'Расходники'], ['mat', 'Материалы']];
 const MENU_ICONS = { inv: 'bag', skills: 'skills', map: 'map', quests: 'journal', help: 'help' };
-const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor: 'skills', cartographer: 'cartographer', dungeon: 'teleport' };
-const MAP_SERVICES = NPCS.filter(n => n.at === 'city' && SERVICE_ICONS[n.role])
-  .map(n => [SERVICE_ICONS[n.role], n.x + CONFIG.city.x, n.z + CONFIG.city.z]);
-MAP_SERVICES.push(['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z]);
-MAP_SERVICES.push(['camp', STABLE.x, STABLE.z]);                // конюшня (js/mount.js)
+const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor: 'skills', cartographer: 'cartographer', dungeon: 'boss-bonelord', castle_npc: 'gate' };
+const MAP_PLACES = [['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z], ['camp', STABLE.x, STABLE.z]];
 const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'], ['lake', 'Озеро'],
   ['camp', 'Конюшня'], ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
 const INTERACTIONS = {
@@ -90,6 +88,13 @@ export class UI {
       b.addEventListener('click', () => { $('tpmenu').classList.add('hidden'); game.actions.teleport(b.dataset.tp); });
     }
     $('mm').addEventListener('click', () => this.toggleWin('map'));
+    const mini = $('minimap');
+    mini.addEventListener('pointermove', (ev) => {
+      const rect = mini.getBoundingClientRect();
+      this.miniPointer = [(ev.clientX - rect.left) * mini.width / rect.width, (ev.clientY - rect.top) * mini.height / rect.height];
+      this.updateMiniTitle();
+    });
+    mini.addEventListener('pointerleave', () => { this.miniPointer = null; this.updateMiniTitle(); });
     for (const b of document.querySelectorAll('#menu [data-win]')) {
       b.insertAdjacentHTML('afterbegin', art(b.dataset.win === 'char' ? 'class-' + game.P.clsId : MENU_ICONS[b.dataset.win], 'flat'));
       b.addEventListener('click', () => { $('menu').classList.add('hidden'); this.toggleWin(b.dataset.win); });
@@ -413,7 +418,7 @@ export class UI {
       x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
       x.drawImage(mb.cv, (P.pos.x - mb.x0) * mb.k - span / 2, (P.pos.z - mb.z0) * mb.k - span / 2, span, span, 0, 0, W, H);
       for (const g of world.gates) paintIcon(x, 'gate', mx(g.x), mz(g.z), 13);
-      for (const [id, wx, wz] of MAP_SERVICES) paintIcon(x, id, mx(wx), mz(wz), 12);
+      for (const [id, wx, wz] of MAP_PLACES) paintIcon(x, id, mx(wx), mz(wz), 12);
     }
     { const g = x.createRadialGradient(cx, cy, Math.min(cx, cy) * 0.62, cx, cy, Math.min(cx, cy) * 1.02); g.addColorStop(0, 'rgba(10,12,24,0)'); g.addColorStop(1, 'rgba(10,12,24,0.62)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }      // затемнение к краю
     for (const f of world.fires) paintIcon(x, 'fire', mx(f.x), mz(f.z), 15);
@@ -428,16 +433,26 @@ export class UI {
     }
     // Метки дальних целей прижимаются к внутреннему кругу компаса.
     const stg = this.g.storyTarget();
+    const covered = [[cx, cy, 12]];
     for (const m of [...this.questMarks(), ...(stg ? [{ x: stg.x, z: stg.z, icon: 'quest' }] : [])]) {
       const dx = mx(m.x) - cx, dz = mz(m.z) - cy, radius = Math.min(cx, cy) - 30;
       const scale = Math.min(1, radius / Math.hypot(dx, dz));
       const px = cx + dx * scale, py = cy + dz * scale;
+      covered.push([px, py, 9]);
       paintIcon(x, m.icon, px, py, 18);
     }
+    this.miniNpcMarks = G.dng || G.castle ? [] : drawCityNpcMarkers(x, world.cityNpcs, mx, mz, SERVICE_ICONS, covered);
+    this.updateMiniTitle();
     // стрелка направления героя
     const ry = P.actor.root.rotation.y;
     { const g = x.createRadialGradient(cx, cy, 0, cx, cy, 16); g.addColorStop(0, 'rgba(255,236,180,0.45)'); g.addColorStop(1, 'rgba(255,236,180,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, 16, 0, 7); x.fill(); }
     paintIcon(x, 'hero', cx, cy, 24, Math.PI - ry);
+  }
+  updateMiniTitle() {
+    const p = this.miniPointer;
+    const mark = p && this.miniNpcMarks?.find(m => Math.hypot(m.x - p[0], m.y - p[1]) <= 8);
+    const title = mark ? `${mark.def.name} · ${mark.def.title}` : 'Открыть карту (M)';
+    if ($('mm').title !== title) $('mm').title = title;
   }
   questMarks() {
     const { P } = this.g, out = [];

@@ -459,6 +459,8 @@ export function initCastle(W) {
   const NPC = { x: 68.8, z: -27.6 };
   let npcActor = null;
   try { npcActor = new Actor('npc_knight'); npcActor.root.position.set(NPC.x, 0, NPC.z); npcActor.root.rotation.y = Math.atan2(-1, 0.35); scene.add(npcActor.root); } catch (err) { console.warn('Комендант не появился:', err); }
+  if (npcActor) world.cityNpcs.push({ ...NPC, actor: npcActor,
+    def: { id: 'ratmir', name: 'Комендант Ратмир', title: 'Защита замка', role: 'castle_npc' } });
   world.obst.add(NPC.x, NPC.z, 0.8);
   W.clickable({ kind: 'castle_npc', x: NPC.x, z: NPC.z, reach: 3.4 }, NPC.x, NPC.z, 1.3, 3);
 

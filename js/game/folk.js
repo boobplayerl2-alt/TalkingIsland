@@ -31,6 +31,7 @@ function clickable(obj, x, z, r, h) {
   clickables.push(m);
 }
 const npcs = []; W.npcs = npcs;
+const cityNpcs = []; world.cityNpcs = cityNpcs;
 // Подписи над воротами и заметными зданиями города.
 for (const t of world.townLabels ?? []) {
   const sign = townLabel(t.text);
@@ -46,6 +47,7 @@ for (const def of NPCS) {
   world.obst.add(n.x, n.z, 0.9);
   clickable(n, n.x, n.z, 1.3, 3);
   npcs.push(n);
+  if (def.at === 'city') cityNpcs.push(n);
 }
 // Прохожие: ходят по сети улиц (площадь, главные улицы, кольцевая), с ними нельзя говорить.
 // Узлы сети заданы от центра города; прохожий идёт от узла к соседнему, иногда останавливается.

@@ -23,7 +23,9 @@ targetRing.visible = false;
 scene.add(targetRing);
 
 const focus = new THREE.Vector3().copy(P.pos); W.focus = focus;
-const updateHeroNameplate = createHeroNameplate(renderer.domElement, camera, document.getElementById('prompt'));
+const prompt = document.getElementById('prompt');
+const updateHeroNameplate = createHeroNameplate(renderer.domElement, camera, prompt);
+const cityNameplates = new Map(), nameplateBounds = [];
 
 // Время суток: полный круг за 14 минут. Большую часть круга стоит ранний вечер, затем короткие сумерки и синий час.
 const DAY = [
@@ -275,8 +277,16 @@ function tick() {
   sun.target.position.set(focus.x, fh, focus.z);
 
   ui.update();
+  nameplateBounds.length = 0;
+  const cityView = !G.dng && !G.castle && inCity(P.pos);
   updateHeroNameplate({ body: P.actor.body, figure: P.actor.model, nickname: P.name, profession: P.cls.name,
-    level: P.level, headroom: P.clsId === 'druid' ? .74 : .52, hidden: P.dead });
+    level: P.level, headroom: P.clsId === 'druid' ? .74 : .52, hidden: P.dead, occupied: cityView ? nameplateBounds : null });
+  for (const { def, actor, x, z } of world.cityNpcs) {
+    const hidden = !cityView || Math.hypot(x - focus.x, z - focus.z) > 46;
+    if (!hidden && !cityNameplates.has(def.id)) cityNameplates.set(def.id, createHeroNameplate(renderer.domElement, camera, prompt, def.id));
+    cityNameplates.get(def.id)?.({ body: actor.body, figure: actor.model, nickname: def.name,
+      profession: def.title, headroom: .62, hidden, occupied: nameplateBounds });
+  }
   if (frame % 6 === 0) ui.drawMinimap();
   if (ui.isOpen('char')) preview.render(dt);
   countFrame();
