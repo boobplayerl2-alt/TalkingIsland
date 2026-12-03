@@ -45,3 +45,11 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Каталог KayKit
 
 - Модели и анимации для локального каталога `/kaykit.html` загружаются из The Complete KayKit Collection v8 (Kay Lousberg, CC0).
+
+## Оригинальные звери Стартовых полей
+
+- `beast_pup` — волчонок.
+- `beast_boarlet` — кабанчик.
+- `beast_forest_wolf` — лесной волк.
+- `beast_circus_wolf` — дрессированный волк.
+- Модели, атлас и анимации созданы для «Говорящего Острова» в Blender.

@@ -71,6 +71,7 @@ const LOCAL_ONLY = [
   'k_Skeleton_Golem', 'k_Necromancer', 
   'a_med_general', 'a_med_move', 'a_med_melee', 'a_med_ranged', 'a_med_sim', 'a_med_tools', 'a_lrg_general', 'a_lrg_move', 'a_lrg_melee',
   'w_sword', 'w_sword2', 'w_axe', 'w_axe2', 'w_hammer', 'w_hammer2', 'w_staff', 'w_bow', 'w_dagger', 'w_shield', 'w_spear', 'w_wand',
+  'beast_pup', 'beast_boarlet', 'beast_forest_wolf', 'beast_circus_wolf',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -82,6 +83,7 @@ const DWARF = { kind: 'humanoid', look: 'knight', legLen: 0.64, torsoH: 0.8, tor
 const GREM = { kind: 'humanoid', look: 'gremlin', attack: 'smash', legLen: 0.5, torsoH: 0.55, torsoW: 0.3, armLen: 0.72, headR: 0.3, stride: 16 };
 const WOLF = { kind: 'quadruped', color: 0x7c8088, dark: 0x3d4046, eye: 0xffd24a, legH: 0.62, len: 0.85, girth: 0.27, legR: 0.07, stride: 16 };
 const BOAR = { kind: 'quadruped', variant: 'boar', color: 0x4a3526, dark: 0x241a14, eye: 0xff5a3a, legH: 0.42, len: 0.9, girth: 0.42, legR: 0.09, stride: 14 };
+const BEAST_ANIM = { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' };
 const SPIDER = { kind: 'spider', color: 0x2c2a30, dark: 0x16151a, mark: 0xb02a1a };
 const villager = (cloth, hood) => ({ ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth, hood });
 const K_ANIM = { idle: 'Idle', run: 'Running_A', death: 'Death_A' };
@@ -141,11 +143,11 @@ export const MANIFEST = {
   walker_b: { model: FILES.Mage, hide: ['Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff', 'Mage_Hat'], animations: { idle: 'Idle', run: 'Walking_B', death: 'Death_A' }, build: villager(0x6a4a6a, 0x3d2c3d), ...K('Farmer_B', A_NPC) },
   walker_c: { model: FILES.Knight, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', 'Knight_Helmet', 'Knight_Cape'], animations: { idle: 'Idle', run: 'Walking_A', death: 'Death_A' }, build: villager(0x6a5a3a, 0x3d3422), ...K('Hiker', A_NPC) },
   // Звери
-  pup: { build: { ...WOLF, color: 0x8a7a66, dark: 0x4a4036, scale: 0.68 } },
-  wolf: { model: FILES.m_wolf, scale: 1.35, animations: { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' }, build: { ...WOLF, scale: 1 } },
+  pup: { model: FILES.beast_pup, animations: BEAST_ANIM, build: { ...WOLF, color: 0x8a7a66, dark: 0x4a4036, scale: 0.68 } },
+  wolf: { model: FILES.beast_forest_wolf ?? FILES.m_wolf, scale: FILES.beast_forest_wolf ? 1 : 1.35, animations: BEAST_ANIM, build: { ...WOLF, scale: 1 } },
   cliffwolf: { model: FILES.m_wolf, scale: 1.55, tint: 0x8a8690, animations: { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' }, build: { ...WOLF, color: 0x4a4c56, dark: 0x1e1f26, eye: 0x9ad8ff, scale: 1.25 } },
   fox: { build: { ...WOLF, color: 0xc8642a, dark: 0x5a2a12, scale: 0.7 } },
-  boarlet: { build: { ...BOAR, scale: 0.78 } },
+  boarlet: { model: FILES.beast_boarlet, animations: BEAST_ANIM, build: { ...BOAR, scale: 0.78 } },
   badger: { build: { ...BOAR, color: 0x76767a, dark: 0x1c1c20, scale: 0.68 } },
   ram: { build: { ...BOAR, color: 0xd8d2c4, dark: 0x6a6258, eye: 0xffd24a, horns: true, scale: 0.95 } },
   tusker: { build: { ...BOAR, scale: 1.2 } },
@@ -190,6 +192,7 @@ export const MANIFEST = {
   guard: { build: { ...DWARF, attack: 'slash', helmet: true, steel: 0x5a6068, trim: 0x9aa0a8, beard: 0x3a2a1c, scale: 0.98 }, ...K('Engineer', A_1H, { scale: 0.86, tint: 0xa8b4c8, attach: [hand('w_sword'), offhand('w_shield')] }) },
   hammerer: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x4a3a34, trim: 0xb8722a, beard: 0x1c1410, scale: 1.05 }, ...K('Engineer', A_2H, { scale: 0.9, tint: 0xd8a070, attach: [hand('w_hammer2')] }) },
   gnome_lord: { build: { ...DWARF, attack: 'smash', weapon: 'hammer', helmet: true, steel: 0x34363e, trim: 0xd8a83a, beard: 0xd8d2c8, scale: 2.05, stride: 7 }, ...K('Hoarder', A_2H, { scale: 1.9, attach: [hand('w_hammer2')] }) },
+  circuswolf: { model: FILES.beast_circus_wolf ?? FILES.m_wolf, scale: FILES.beast_circus_wolf ? 1 : 1.35, animations: BEAST_ANIM, build: { ...WOLF, scale: 1 } },
 };
 
 const BUILDERS = { humanoid: buildHumanoid, quadruped: buildQuadruped, wisp: buildWisp, spider: buildSpider };

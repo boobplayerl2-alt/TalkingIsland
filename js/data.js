@@ -276,7 +276,7 @@ export const ENEMY_TYPES = {
   spitter: { name: 'Паук-плевун', model: 'spitter', speed: 5.6, radius: 0.9, height: 1.4, hp: 0.8, atk: 1.1, trophy: 'silk', aggro: 15, range: 11, attackInterval: 2.4, windup: 0.6, ranged: true, projectile: 'venom', projectileSpeed: 14 },
   strongman: { name: 'Цирковой силач', model: 'strongman', speed: 5.6, radius: 0.9, height: 2.7, hp: 1.3, trophy: 'coinpurse', ...melee, aggro: 12, range: 2.5, noRespawn: false },
   knifer: { name: 'Метатель ножей', model: 'clown', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 14, range: 12, attackInterval: 1.9, windup: 0.5, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
-  circuswolf: { name: 'Дрессированный волк', model: 'wolf', speed: 7.4, radius: 0.8, height: 1.5, trophy: 'pelt', ...melee, aggro: 12 },
+  circuswolf: { name: 'Дрессированный волк', model: 'circuswolf', speed: 7.4, radius: 0.8, height: 1.5, trophy: 'pelt', ...melee, aggro: 12 },
   bandit: { name: 'Разбойник', model: 'bandit', speed: 6, radius: 0.8, height: 2.4, trophy: 'coinpurse', ...melee, aggro: 13, range: 2.4 },
   archer: { name: 'Разбойник-лучник', model: 'archer', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 16, range: 14, attackInterval: 2.1, windup: 0.55, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
   // Нежить: модели из набора KayKit Skeletons
