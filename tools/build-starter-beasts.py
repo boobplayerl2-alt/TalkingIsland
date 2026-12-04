@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 PREVIEW = ROOT / "shots" / "starter-beasts"
+STRIPE_SIDES = 16
 PALETTE = {
     "grey": ("45505f", "8f9eaa"), "mane": ("252d3b", "5a6b7b"),
     "cream": ("918476", "e2d4b9"), "dark": ("20212a", "56606d"),
@@ -67,20 +68,29 @@ class Beast:
     def bone(self, name, at, parent=None):
         self.bones[name] = self.point(at), parent
 
-    def paint(self, obj, pigment, bone):
+    def paint(self, obj, pigment, bone, bands=None):
         obj.data.materials.append(self.material)
         uv = obj.data.uv_layers.active or obj.data.uv_layers.new()
         uv.name = "Атлас"
         low = min(v.co.z for v in obj.data.vertices)
         height = max(v.co.z for v in obj.data.vertices) - low
-        slot = SLOTS[pigment]
-        for loop in obj.data.loops:
-            relative = (obj.data.vertices[loop.vertex_index].co.z - low) / max(height, .0001)
-            uv.data[loop.index].uv = ((slot % 4 + .50) / 4, 1 - (slot // 4 + .90 - .8 * relative) / 4)
+        for face in obj.data.polygons:
+            slot = SLOTS[pigment]
+            if bands:
+                # У полос общие вершины с головой, поэтому край не выступает над поверхностью.
+                segments = {vertex % STRIPE_SIDES for vertex in face.vertices}
+                if len(segments) == 2:
+                    side = (STRIPE_SIDES - 1) if segments == {0, STRIPE_SIDES - 1} else min(segments)
+                    if side in bands:
+                        slot = SLOTS["iris"]
+            for index in face.loop_indices:
+                point = obj.data.vertices[obj.data.loops[index].vertex_index].co
+                relative = (point.z - low) / max(height, .0001)
+                uv.data[index].uv = ((slot % 4 + .50) / 4, 1 - (slot // 4 + .90 - .8 * relative) / 4)
         obj.vertex_groups.new(name=bone).add(range(len(obj.data.vertices)), 1.0, "REPLACE")
         self.parts.append(obj)
 
-    def mesh(self, name, points, faces, pigment, bone="Body"):
+    def mesh(self, name, points, faces, pigment, bone="Body", smooth=False, bands=None):
         data = bpy.data.meshes.new(name)
         data.from_pydata([self.point(point) for point in points], [], faces)
         edit = bmesh.new()
@@ -90,9 +100,11 @@ class Beast:
         edit.free()
         obj = bpy.data.objects.new(name, data)
         bpy.context.collection.objects.link(obj)
-        self.paint(obj, pigment, bone)
+        for face in data.polygons:
+            face.use_smooth = smooth
+        self.paint(obj, pigment, bone, bands)
 
-    def rings(self, name, rows, pigment, bone):
+    def rings(self, name, rows, pigment, bone, bands=None):
         width = len(rows[0])
         points = [point for row in rows for point in row]
         faces = [tuple(reversed(range(width))), tuple(range(len(points) - width, len(points)))]
@@ -101,18 +113,49 @@ class Beast:
             for i in range(width):
                 j = (i + 1) % width
                 faces.append((start + i, start + j, start + width + j, start + width + i))
-        self.mesh(name, points, faces, pigment, bone)
+        self.mesh(name, points, faces, pigment, bone, smooth=True, bands=bands)
 
-    def loft(self, name, sections, pigment, bone="Body"):
-        corners = ((-.58,-1),(.58,-1),(1,-.58),(1,.58),(.58,1),(-.58,1),(-1,.58),(-1,-.58))
-        self.rings(name, [[(x * width, y, z + h * height) for x, h in corners]
-                          for y, z, width, height in sections], pigment, bone)
+    def loft(self, name, sections, pigment, bone="Body", *, cap=.7, bands=None):
+        # Овальные сечения и плавный профиль между ними. Короткие сходящиеся торцы
+        # дают мягкий край у морды и корпуса при небольшой плотности сетки.
+        def rounded(value):
+            return math.copysign(abs(value) ** .86, value)
+
+        sides = STRIPE_SIDES if bands else 12
+        rim = [(rounded(math.cos(i * math.tau / sides)), rounded(math.sin(i * math.tau / sides)))
+               for i in range(sides)]
+        profile = []
+        for i in range(len(sections) - 1):
+            a, b = sections[i:i + 2]
+            prev = sections[max(0, i - 1)]
+            following = sections[min(len(sections) - 1, i + 2)]
+            distance = b[0] - a[0]
+            for t in (0, .5):
+                row = [a[0] + distance * t]
+                for j in (1, 2, 3):
+                    m0 = (b[j] - prev[j]) / (b[0] - prev[0]) * distance
+                    m1 = (following[j] - a[j]) / (following[0] - a[0]) * distance
+                    v = (2*t**3 - 3*t**2 + 1)*a[j] + (t**3 - 2*t**2 + t)*m0
+                    v += (-2*t**3 + 3*t**2)*b[j] + (t**3 - t**2)*m1
+                    row.append(v)
+                profile.append(row)
+        profile.append(sections[-1])
+
+        def end(section, direction):
+            y, z, w, h = section
+            length = min(w, h) * cap
+            return [(y + direction * length * d, z, w * width, h * width)
+                    for d, width in ((.58,.81), (.92,.44), (.992,.12))]
+
+        profile = end(sections[0], -1)[::-1] + profile + end(sections[-1], 1)
+        self.rings(name, [[(x * width, y, z + h * height) for x, h in rim]
+                          for y, z, width, height in profile], pigment, bone, bands)
 
     def tube(self, name, points, pigment, bone="Body"):
         points = [(Vector(point), radius) for point, radius in points]
         axis = (points[-1][0] - points[0][0]).normalized()
         ref = Vector((0, 0, 1)) if abs(axis.z) < .75 else Vector((0, 1, 0))
-        angles = [i * math.tau / 6 for i in range(6)]
+        angles = [i * math.tau / 10 for i in range(10)]
         rows = []
         for i, (point, radius) in enumerate(points):
             direction = (points[min(i + 1, len(points) - 1)][0] - points[max(i - 1, 0)][0]).normalized()
@@ -121,12 +164,33 @@ class Beast:
             rows.append([point + radius * (math.cos(a) * normal + math.sin(a) * tangent) for a in angles])
         self.rings(name, rows, pigment, bone)
 
-    def gem(self, name, at, size, pigment, bone="Body", detail=1):
+    def gem(self, name, at, size, pigment, bone="Body", detail=2):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1)
         obj = bpy.context.object
         obj.name = name
         obj.data.transform(Matrix.Translation(self.point(at)) @ Matrix.Diagonal((*self.point(size), 1)))
+        for face in obj.data.polygons:
+            face.use_smooth = True
         self.paint(obj, pigment, bone)
+
+    def ear(self, sign, root, tip, width, depth, pigment):
+        # Ухо чуть скошено и сужается к мягкому кончику; внутреннее пятно
+        # располагается в углублении спереди.
+        a = Vector((root[0] * sign, *root[1:]))
+        b = Vector((tip[0] * sign, *tip[1:]))
+        ring = [(math.cos(i * math.tau / 12), math.sin(i * math.tau / 12)) for i in range(12)]
+        rows = []
+        for t, factor in ((-.09,.52), (0,.87), (.19,1), (.46,.74), (.73,.44), (.93,.18), (1,.04)):
+            p = a.lerp(b, t)
+            rows.append([(p.x + x * width * factor, p.y + y * depth * factor, p.z) for x, y in ring])
+        self.rings("Ухо", rows, pigment, "Head")
+        inset = []
+        for t, factor, inner in ((.19,1,.42), (.46,.74,.64), (.73,.44,.55), (.93,.18,.17)):
+            p = a.lerp(b, t)
+            inset.append([(p.x + x * width * factor, p.y - math.sqrt(1 - x*x) * depth * factor - .004, p.z)
+                          for x in (-inner, 0, inner)])
+        faces = [(3*r+c, 3*r+c+1, 3*r+c+4, 3*r+c+3) for r in range(3) for c in range(2)]
+        self.mesh("Внутри уха", [p for row in inset for p in row], faces, "ear", "Head", smooth=True)
 
     def leg(self, side, front, hip, knee, toe, width, pigment, pad):
         sign = -1 if side == 0 else 1
@@ -178,26 +242,21 @@ def wolf(beast, cub=False, circus=False):
     beast.bone("Head", (0,head_y,1.12), "Body")
     beast.bone("Jaw", (0,-1.08,1.015), "Head")
     beast.bone("Tail", (0,.74,.96), "Body")
-    beast.loft("Туловище", [(-.71,.94,.33,.32),(-.38,.98,.38,.38),(.21,.89,.29,.30),(.69,.84,.26,.23),(.80,.85,.16,.17)], p)
-    beast.loft("Загривок", [(-.89,1.02,.28,.25),(-.55,1.16,.39,.30),(-.16,1.1,.33,.25),(.22,.99,.24,.15)], m)
+    beast.loft("Туловище", [(-.71,.94,.33,.32),(-.38,.98,.38,.38),(.21,.89,.32,.32),(.62,.85,.27,.25),(.76,.85,.17,.18)], p)
+    beast.loft("Загривок", [(-.89,1.02,.28,.25),(-.55,1.16,.40,.30),(-.16,1.1,.33,.25),(.22,.99,.24,.15)], m)
     beast.loft("Грудь", [(-.82,.83,.26,.25),(-.54,.75,.30,.23),(-.30,.74,.23,.18)], "cream")
     snout = -1.51 if cub else -1.63
-    beast.loft("Голова", [(-1.25,1.17,.23,.19),(-1.03,1.27,.33,.255),(-.82,1.25,.285,.24),(-.70,1.14,.20,.14)], p, "Head")
-    beast.loft("Морда", [(snout,1.083,.116,.077),(-1.37,1.11,.171,.105),(-1.14,1.15,.236,.13)], p, "Head")
+    beast.loft("Голова", [(-1.31,1.18,.24,.19),(-1.07,1.27,.37 if cub else .35,.29),(-.81,1.25,.302,.255),(-.70,1.14,.20,.14)], p, "Head")
+    beast.loft("Морда", [(snout,1.083,.116,.077),(-1.37,1.11,.171,.105),(-1.14,1.15,.24,.15)], p, "Head")
     beast.loft("Нижняя челюсть", [(snout+.061,1.006,.12,.038),(-1.33,1.004,.145,.05),(-1.11,1.035,.195,.065)], "cream", "Jaw")
     beast.gem("Нос", (0,snout,1.11), (.13,.07,.07), "iris", "Head")
     beast.tube("Хвост", [((0,.74,.96),.105),((.037,1.06,.87),.151),((.089,1.36,.71),.105),((.145,1.58,.57),.014)], m, "Tail")
     for side in (-1, 1):
-        ear = 1.86 if cub else 1.76
-        beast.mesh("Ухо", [(side*.10,-.97,1.44),(side*.31,-1.025,1.415),
-                          (side*.26,-.77,1.43),(side*.29,-.83,ear)],
-                   [(0,1,3),(1,2,3),(0,3,2),(0,2,1)], m, "Head")
-        beast.mesh("Внутри уха", [(side*.15,-.988,1.466),(side*.28,-1.018,1.452),
-                                (side*.282,-.876,ear-.083)], [(0,1,2)], "ear", "Head")
+        beast.ear(side, (.217,-.85,1.44), (.31,-.82,1.84 if cub else 1.77), .138, .095, m)
         beast.gem("Скула", (side*.251,-1.044,1.096), (.098,.198,.113), "cream", "Head")
-        beast.gem("Бровь", (side*.216,-1.259,1.295), (.077,.123,.065), m, "Head")
-        beast.gem("Глаз", (side*.235,-1.316,1.257), (.037,.056,.031), "amber", "Head", 2)
-        beast.gem("Зрачок", (side*.254,-1.348,1.258), (.017,.018,.022), "iris", "Head")
+        beast.gem("Бровь", (side*.252,-1.248,1.298), (.066,.088,.048), m, "Head")
+        beast.gem("Глаз", (side*.25,-1.30,1.249), (.048,.058,.044 if cub else .037), "amber", "Head")
+        beast.gem("Зрачок", (side*.283,-1.322,1.248), (.024,.027,.031), "iris", "Head")
         beast.tube("Клык", [((side*.118,-1.365,1.056),.022),((side*.114,-1.389,1.002),.007)], "ivory", "Head")
         index = 0 if side < 0 else 1
         beast.leg(index, 1, (.255,-.53,.92), (.28,-.61,.48), (.29,-.68,.112), .161, p, "dark")
@@ -217,7 +276,7 @@ def fox(beast):
     beast.bone("Tail", (0,.59,.79), "Body")
     beast.loft("Туловище", [(-.55,.79,.246,.25),(-.22,.84,.30,.282),(.26,.79,.249,.241),(.65,.73,.208,.18)], "pup")
     beast.loft("Белая грудь", [(-.67,.75,.19,.207),(-.45,.676,.236,.205),(-.21,.65,.199,.168)], "cream")
-    beast.loft("Голова", [(-1.07,.965,.195,.16),(-.84,1.05,.263,.20),(-.60,1.015,.248,.18),(-.45,.91,.165,.14)], "pup", "Head")
+    beast.loft("Голова", [(-1.1,.967,.199,.159),(-.85,1.065,.284,.221),(-.60,1.015,.255,.196),(-.45,.91,.165,.14)], "pup", "Head")
     beast.loft("Острая морда", [(-1.49,.914,.063,.048),(-1.33,.931,.10,.079),(-1.02,.985,.191,.102)], "pup", "Head")
     beast.loft("Челюсть", [(-1.455,.876,.059,.03),(-1.285,.885,.10,.038),(-1.008,.921,.17,.061)], "cream", "Jaw")
     beast.gem("Нос", (0,-1.477,.931), (.081,.059,.052), "iris", "Head")
@@ -226,13 +285,9 @@ def fox(beast):
     beast.tube("Белый кончик хвоста", [((.254,1.60,.621),.17),((.31,1.78,.574),.133),
                                       ((.34,1.94,.53),.012)], "cream", "Tail")
     for i, side in enumerate((-1,1)):
-        beast.mesh("Ухо", [(side*.092,-.827,1.185),(side*.278,-.889,1.135),
-                          (side*.229,-.591,1.147),(side*.304,-.695,1.57)],
-                   [(0,1,3),(1,2,3),(0,3,2),(0,2,1)], "pup-dark", "Head")
-        beast.mesh("Внутри уха", [(side*.137,-.85,1.196),(side*.251,-.882,1.17),
-                                (side*.288,-.758,1.461)], [(0,1,2)], "ear", "Head")
+        beast.ear(side, (.192,-.69,1.163), (.313,-.67,1.587), .126, .088, "pup-dark")
         beast.gem("Белая щека", (side*.193,-.997,.9), (.085,.218,.088), "cream", "Head")
-        beast.gem("Глаз", (side*.181,-1.130,1.026), (.028,.045,.026), "iris", "Head", 2)
+        beast.gem("Глаз", (side*.185,-1.133,1.027), (.038,.047,.034), "iris", "Head")
         beast.leg(i, 1, (.19,-.445,.75), (.223,-.48,.39), (.229,-.53,.112), .109, "pup-dark", "iris")
         beast.leg(i, 0, (.177,.458,.71), (.217,.37,.391), (.218,.507,.112), .115, "pup-dark", "iris")
 
@@ -242,23 +297,19 @@ def badger(beast):
     beast.bone("Head", (0,-.56,.69), "Body")
     beast.bone("Jaw", (0,-.86,.50), "Head")
     beast.bone("Tail", (0,.68,.67), "Body")
-    beast.loft("Приземистое туловище", [(-.69,.67,.33,.29),(-.28,.737,.464,.35),
+    beast.loft("Приземистое туловище", [(-.57,.67,.31,.272),(-.28,.737,.464,.35),
                                        (.24,.72,.454,.34),(.68,.658,.384,.26),(.80,.64,.20,.18)], "grey")
     beast.loft("Грудь", [(-.68,.46,.27,.15),(-.34,.455,.379,.186),(.16,.42,.35,.146)], "dark")
-    head = [(-1.26,.545,.092,.082),(-1.07,.592,.142,.133),(-.78,.681,.237,.191),(-.54,.70,.249,.201)]
-    beast.loft("Белая голова", head, "ivory", "Head")
+    head = [(-1.30,.554,.093,.083),(-1.108,.612,.17,.142),(-.84,.706,.249,.205),(-.63,.713,.253,.205)]
+    beast.loft("Белая голова", head, "ivory", "Head", bands={1, 2, 5, 6})
     beast.loft("Челюсть", [(-1.24,.491,.085,.044),(-1.058,.48,.13,.064),(-.769,.503,.202,.084)], "dark", "Jaw")
-    beast.gem("Нос", (0,-1.247,.567), (.109,.071,.061), "iris", "Head")
+    beast.gem("Нос", (0,-1.334,.573), (.102,.065,.060), "iris", "Head")
     beast.tube("Короткий хвост", [((0,.69,.67),.081),((.044,.894,.633),.071),((.08,1.017,.568),.014)], "grey", "Tail")
     for i, side in enumerate((-1,1)):
-        # Полоса повторяет профиль белой головы вдоль грани и скоса.
-        stripe = [(side*x, y, z + fraction*height + .009) for y,z,width,height in head
-                  for fraction,x in [(0.23,width+.016),(.58,width+.016),(.94,width*.66+.015)]]
-        faces = [(a,a+1,a+4,a+3) for row in range(len(head)-1) for a in (row*3,row*3+1)]
-        beast.mesh("Чёрная полоса на морде", stripe, faces, "iris", "Head")
-        beast.gem("Ухо", (side*.218,-.62,.858), (.078,.085,.108), "dark", "Head", 2)
-        beast.gem("Светлая кромка уха", (side*.233,-.667,.906), (.048,.044,.049), "ivory", "Head")
-        beast.gem("Глаз", (side*.177,-1.036,.678), (.028,.031,.026), "amber", "Head", 2)
+        beast.gem("Ухо", (side*.212,-.746,.90), (.079,.081,.099), "dark", "Head")
+        beast.gem("Светлая кромка уха", (side*.224,-.816,.916), (.048,.024,.048), "ivory", "Head")
+        beast.gem("Глаз", (side*.163,-1.117,.689), (.033,.041,.035), "amber", "Head")
+        beast.gem("Зрачок", (side*.185,-1.142,.69), (.017,.022,.023), "iris", "Head")
         beast.leg(i, 1, (.289,-.473,.625), (.329,-.516,.299), (.339,-.571,.112), .136, "dark", "iris")
         beast.leg(i, 0, (.291,.483,.617), (.335,.424,.315), (.347,.502,.112), .127, "dark", "iris")
         for offset in (-.053,0,.053):
@@ -270,24 +321,21 @@ def boar(beast):
     beast.bone("Head", (0,-.54,.76), "Body")
     beast.bone("Jaw", (0,-.72,.52), "Head")
     beast.bone("Tail", (0,.77,.81), "Body")
-    beast.loft("Туловище", [(-.63,.69,.34,.33),(-.28,.77,.46,.39),(.26,.72,.44,.35),(.68,.65,.32,.27),(.84,.65,.18,.16)], "hide")
+    beast.loft("Туловище", [(-.63,.69,.36,.33),(-.28,.76,.49,.39),(.22,.73,.47,.37),(.64,.67,.34,.29),(.81,.645,.18,.17)], "hide")
     beast.loft("Грива", [(-.46,1.025,.19,.16),(-.26,1.1,.205,.15),(.20,1.017,.15,.13),(.67,.832,.075,.08)], "bristle")
-    beast.loft("Голова", [(-1.17,.56,.27,.25),(-.88,.67,.34,.29),(-.57,.77,.355,.32),(-.38,.80,.25,.22)], "hide", "Head")
-    beast.loft("Пятачок", [(-1.29,.53,.238,.137),(-1.22,.55,.262,.15),(-1.05,.59,.246,.15)], "snout", "Head")
+    beast.loft("Голова", [(-1.17,.60,.27,.24),(-.88,.71,.378,.323),(-.57,.79,.394,.337),(-.38,.80,.25,.22)], "hide", "Head", cap=.35)
+    beast.loft("Пятачок", [(-1.35,.565,.224,.128),(-1.284,.567,.265,.153),(-1.13,.60,.246,.151)], "snout", "Head", cap=.30)
     beast.loft("Челюсть", [(-1.22,.414,.178,.076),(-.97,.425,.24,.091),(-.69,.485,.26,.10)], "bristle", "Jaw")
     beast.tube("Хвост", [((0,.75,.81),.054),((.04,.98,.76),.042),((.12,1.063,.86),.026),((.092,1.012,.96),.012)], "bristle", "Tail")
     for side in (-1,1):
-        beast.gem("Ноздря", (side*.10,-1.29,.562), (.05,.033,.026), "bristle", "Head")
-        beast.gem("Глаз", (side*.317,-1.017,.717), (.044,.047,.034), "amber", "Head")
-        beast.gem("Зрачок", (side*.338,-1.041,.72), (.016,.019,.016), "iris", "Head")
-        beast.mesh("Ухо", [(side*.135,-.64,1.015),(side*.32,-.72,.98),(side*.34,-.5,.98),
-                           (side*.39,-.61,1.27)], [(0,1,3),(1,2,3),(0,3,2),(0,2,1)], "bristle", "Head")
-        beast.mesh("Внутри уха", [(side*.184,-.664,1.025),(side*.301,-.710,.996),
-                                 (side*.355,-.640,1.189)], [(0,1,2)], "ear", "Head")
+        beast.gem("Ноздря", (side*.105,-1.378,.585), (.042,.022,.031), "bristle", "Head")
+        beast.gem("Глаз", (side*.322,-1.005,.754), (.046,.051,.041), "amber", "Head")
+        beast.gem("Зрачок", (side*.356,-1.027,.757), (.023,.025,.029), "iris", "Head")
+        beast.ear(side, (.249,-.62,1.016), (.408,-.59,1.293), .122, .089, "bristle")
         beast.tube("Клык", [((side*.164,-1.02,.411),.053),((side*.248,-1.109,.41),.042),
                             ((side*.305,-1.15,.499),.011)], "ivory", "Jaw")
         for y in (-.22,.10,.41):
-            beast.gem("Ювенильная полоска", (side*(.446-abs(y)*.13),y,.853), (.021,.086,.038), "stripe")
+            beast.gem("Ювенильная полоска", (side*(.469-abs(y)*.18),y,.878), (.021,.086,.035), "stripe")
         index = 0 if side < 0 else 1
         beast.leg(index, 1, (.276,-.43,.66), (.302,-.46,.325), (.307,-.51,.112), .155, "hide", "bristle")
         beast.leg(index, 0, (.262,.50,.65), (.293,.46,.331), (.302,.55,.112), .154, "hide", "bristle")

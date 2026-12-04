@@ -14,11 +14,11 @@ function resolve(id) {
 }
 const tones = new Map();
 for (const [tone, list] of Object.entries({
-  red: 'hp fireball meteor rage bloodlust bossquest',
-  blue: 'mp frostwave dash spark safe lake',
-  green: 'poison toughness herb ready focus volley fan arrowrain tumble thornbolt rootgrasp wildleap thornstorm grovepower',
-  violet: 'arcane blink teleport',
-  gold: 'coins lighthammer blessing consecrate onslaught shieldbash fire rest quest earthshatter charge cleave',
+  red: 'hp fireball meteor rage bloodlust bossquest volley',
+  blue: 'mp frostwave dash spark safe lake tumble',
+  green: 'poison toughness herb ready fan thornbolt rootgrasp wildleap thornstorm grovepower',
+  violet: 'arcane blink teleport arrowrain',
+  gold: 'coins lighthammer blessing consecrate onslaught shieldbash fire rest quest earthshatter charge cleave focus',
   brown: 'wood pelt bag book journal map home gate mat'
 })) for (const id of list.split(' ')) tones.set(id, tone);
 

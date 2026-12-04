@@ -1,4 +1,4 @@
-"""Blender: три пробных GLB и общий студийный рендер агатионов."""
+"""Blender: игровые GLB и общий студийный рендер агатионов."""
 from math import cos, pi
 from pathlib import Path
 
@@ -47,9 +47,19 @@ def empty(name, at=(0, 0, 0), parent=None):
     return finish(bpy.context.object, name, None, parent)
 
 
-def orb(name, parent, mat, at, size, detail=2):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1, location=at)
+def orb(name, parent, mat, at, size, *, contour=1, taper=0, resolution=(16, 12)):
+    segments, rings = resolution
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1, location=at)
     obj = finish(bpy.context.object, name, mat, parent)
+    if contour != 1 or taper:
+        for vertex in obj.data.vertices:
+            z = vertex.co.z
+            for axis, value in enumerate(vertex.co):
+                vertex.co[axis] = abs(value) ** contour * (1 if value >= 0 else -1)
+            vertex.co.x *= 1 - taper * z
+            vertex.co.y *= 1 - taper * z
+    for face in obj.data.polygons:
+        face.use_smooth = True
     obj.scale = size
     return obj
 
@@ -58,27 +68,48 @@ def poly(name, parent, mat, verts, faces):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
+    for face in mesh.polygons:
+        face.use_smooth = True
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     return finish(obj, name, mat, parent)
 
 
-def gem(name, parent, mat, at, size, lean=0):
-    obj = orb(name, parent, mat, at, size, 1)
+def ornament(name, parent, mat, at, size, lean=0, *, stone=False, taper=0):
+    if stone:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, location=at)
+        obj = finish(bpy.context.object, name, mat, parent)
+        obj.scale = size
+        bevel = obj.modifiers.new("Мягкие грани", "BEVEL")
+        bevel.width, bevel.segments = .13, 2
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=bevel.name)
+    else:
+        obj = orb(name, parent, mat, at, size, taper=taper)
     obj.rotation_euler.y = lean
     return obj
 
 
-def fin(name, parent, mat, outline, ridge, side=1):
-    # Лицевая грань выступает, обратная закрывает объём крыла.
-    points = [(side * x, y, z) for x, y, z in [*outline, ridge]]
-    tip = len(outline)
-    center = tuple(sum(p[i] for p in points[:-1]) / tip for i in range(3))
-    points.append((center[0], center[1] + .036, center[2]))
+def fin(name, parent, mat, outline, ridge, side=1, corner=.22):
+    # Внешний контур огибает углы по дуге, краевые кольца дают крылу толщину.
+    corners = [Vector(point) for point in outline]
+    border = []
+    for i, current in enumerate(corners):
+        first = current.lerp(corners[i - 1], corner)
+        last = current.lerp(corners[(i + 1) % len(corners)], corner)
+        for t in (0, .35, .65, 1):
+            border.append(first * (1-t)**2 + current * 2*t*(1-t) + last * t*t)
+    peak = Vector(ridge)
+    back = Vector((peak.x, sum(point.y for point in border) / len(border) + .043, peak.z))
+    front_belt = [point.lerp(peak, .40) for point in border]
+    back_belt = [point.lerp(back, .40) for point in border]
+    points = [(side * p.x, p.y, p.z) for p in [*border, *front_belt, *back_belt, peak, back]]
+    count = len(border)
     faces = []
-    for i in range(tip):
-        j = (i + 1) % tip
-        faces.extend([(i, j, tip), (j, i, tip + 1)])
+    for i in range(count):
+        j = (i + 1) % count
+        faces.extend([(i, j, count+j, count+i), (count+i, count+j, 3*count)])
+        faces.extend([(j, i, 2*count+i, 2*count+j), (2*count+j, 2*count+i, 3*count+1)])
     if side < 0:
         faces = [f[::-1] for f in faces]
     return poly(name, parent, mat, points, faces)
@@ -102,20 +133,21 @@ def character(design):
     light = material(label + " · сердцевина", light_color, .16)
     root = empty(key)
     core = empty("Тело", parent=root)
+    stone = key == "stone"
 
-    orb("Туловище", core, shade, (0, .027, .49), (.178, .124, .217))
-    orb("Грудка", core, body, (0, -.063, .485), (.141, .088, .158))
-    head = (.302, .207, .229) if key == "stone" else (.282, .207, .236)
-    orb("Голова", core, shade, (0, 0, .815), head)
-    orb("Лицо", core, body, (0, -.107, .797), (.230, .142, .179), 2 if key == "stone" else 3)
+    orb("Туловище", core, shade, (0, .027, .49), (.18, .127, .207), contour=.9)
+    orb("Грудка", core, body, (0, -.063, .485), (.142, .087, .154))
+    head = (.302, .207, .229) if stone else (.282, .207, .236)
+    orb("Голова", core, shade, (0, 0, .815), head, contour=.77 if stone else .87, resolution=(24, 16))
+    orb("Лицо", core, body, (0, -.104, .795), (.230, .145, .179), contour=.86, resolution=(24, 16))
     for side in (-1, 1):
         x = side * .101
-        orb("Око", core, INK, (x, -.229, .825), (.036, .020, .054))
-        orb("Блик", core, WHITE, (x - .009, -.248, .843), (.012, .008, .016), 1)
-        gem("Щека", core, light, (side * .161, -.206, .755), (.030, .014, .016))
-        orb("Лапка", core, body, (side * .171, -.047, .493), (.077, .081, .085))
-    orb("Рот", core, INK, (0, -.247, .751), (.028, .009, .011))
-    gem("Подвеска", core, light, (0, -.152, .505), (.061, .041, .073))
+        orb("Око", core, INK, (x, -.235, .824), (.037, .019, .055), resolution=(12, 8))
+        orb("Блик", core, WHITE, (x - .010, -.253, .843), (.011, .006, .014), resolution=(10, 6))
+        orb("Щека", core, light, (side * .165, -.212, .754), (.030, .011, .015), resolution=(10, 6))
+        orb("Лапка", core, body, (side * .167, -.047, .493), (.083, .084, .087))
+    orb("Рот", core, INK, (0, -.245, .749), (.027, .010, .013), resolution=(12, 8))
+    ornament("Подвеска", core, light, (0, -.151, .503), (.060, .040, .071), stone=stone, taper=.18)
 
     if key == "spark":
         crown = [(.0, .032, 1.045, .117, .109, .205, .18), (-.152, .034, .987, .101, .097, .169, -.36),
@@ -132,15 +164,15 @@ def character(design):
         upper = [(0, 0, 0), (.085, .01, .207), (.281, .02, .308), (.464, .03, .299), (.403, .035, .108), (.239, .018, -.015), (.096, .02, -.058)]
         lower = [(0, 0, 0), (.206, .02, -.055), (.322, .01, -.195), (.141, .03, -.257), (.056, .04, -.161)]
     for i, (x, y, z, sx, sy, sz, tilt) in enumerate(crown):
-        gem("Гребень", core, light if i == 0 else wing, (x, y, z), (sx, sy, sz), tilt)
-    gem("Хвост", core, wing, (0, .053, .308), (.13, .11, .178), -.17)
+        ornament("Гребень", core, light if i == 0 else wing, (x, y, z), (sx, sy, sz), tilt, stone=stone, taper=.45)
+    ornament("Хвост", core, wing, (0, .053, .308), (.132, .109, .171), -.17, stone=stone, taper=-.40)
 
     for side in (-1, 1):
         hinge = empty("Крыло", (side * .162, .086, .598), core)
-        fin("Верхнее крыло", hinge, wing, upper, (.196, -.068, .102), side)
-        fin("Нижнее крыло", hinge, light, lower, (.139, -.031, -.11), side)
-        if key == "stone":
-            gem("Осколок", hinge, light, (side * .262, -.074, .118), (.072, .026, .112), side * .57)
+        fin("Верхнее крыло", hinge, wing, upper, (.196, -.068, .102), side, corner=.16 if stone else .24)
+        fin("Нижнее крыло", hinge, light, lower, (.139, -.031, -.11), side, corner=.16 if stone else .24)
+        if stone:
+            ornament("Осколок", hinge, light, (side * .262, -.074, .118), (.072, .026, .112), side * .57, stone=True)
         if key == "dew":
             fin("Жилка", hinge, light, [(.051, -.035, .024), (.19, -.087, .122),
                 (.384, -.023, .249), (.234, -.085, .106)], (.186, -.098, .129), side)

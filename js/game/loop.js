@@ -321,6 +321,7 @@ const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, rec
 window.__game = { dungeon, P, G, actions, world, npcs, save, data: { TRAIL, CAMP, SPAWN, LAIRS, city }, startMove, makeEnemy, activate, recalc, makeItem, damagePlayer, damageEnemy, spawnProjectile, ui,
   walk(points) { P.path = points.map(([x, z]) => ({ x, z })); P.attackTarget = null; P.interact = null; } };
 applyQuality(W.quality);
-document.getElementById('loading')?.classList.add('hidden');
+W.finishLoading = () => document.getElementById('loading')?.classList.add('hidden');      // экран загрузки снимает прогрев (js/preload.js)
+if (!W.holdLoading) W.finishLoading();
 requestAnimationFrame(tick);
 }

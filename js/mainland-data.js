@@ -160,7 +160,7 @@ Object.assign(M_QUESTS, {
 export const M_NPCS = [
   { id: 'commander', role: 'commander', name: 'Комендант Брандт', title: 'Глава «Пограничье»', model: 'npc_knight', at: 'harbor', x: -4, z: -26, ry: 0.3,
     lines: ['Гавань держится, пока орки заняты собой. Это ненадолго.'] },
-  { id: 'captain', role: 'captain', name: 'Капитан Вереск', title: 'Корабль на Большую землю', model: 'npc_knight2', at: 'city', x: -3, z: -27, ry: 0.2,
+  { id: 'captain', role: 'captain', name: 'Капитан Вереск', title: 'Корабль на Большую землю', model: 'npc_knight2', at: 'city', x: -11.5, z: -20.5, ry: 0.5,
     lines: ['С десятого уровня возьму на борт. За морем на западе — Большая земля: орки, льды и мёртвые курганы.'] },
   { id: 'captain_m', role: 'captain', name: 'Боцман Сигурд', title: 'Корабль на остров', model: 'npc_knight2', at: 'harbor', x: 0, z: 50, ry: Math.PI,
     lines: ['Ветер попутный. Скажи слово — и к вечеру будешь в Причале Ветров.'] },

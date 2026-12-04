@@ -1,7 +1,8 @@
-"""Пересобирает атлас: blender -b --python tools/build-game-icons.py"""
+"""Пересобирает атлас. После -- параметр --archer обновляет пять ячеек лучника."""
 import json
 import struct
 import subprocess
+import sys
 import tempfile
 import zlib
 
@@ -44,6 +45,9 @@ mint = mat("Бирюзовый лёд", (.20,.79,.80))
 snow = mat("Блики на льду", (.49,.93,1), .14)
 blue = mat("Синий лёд", (.057,.29,.60))
 streak = mat("След стрелы", (.96,.63,.24), .18)
+arrow_amber = mat("Насыщенная бронза", (.63,.24,.020), .06)
+arrow_amethyst = mat("Аметистовые наконечники", (.31,.12,.58), .055)
+arrow_jade = mat("Нефритовые наконечники", (.12,.44,.17), .045)
 ivory = mat("Слоновая кость", (.89,.80,.62))
 steel = mat("Сталь", (.38,.52,.62))
 graphite = mat("Тёмная сталь", (.11,.18,.23))
@@ -170,18 +174,6 @@ def spark():
         shard("Осколок",(-.50,-.37,.029),(-.39,-.07,.146),.10,[ice,snow],.5,4),
         facet("Блик",(.07,.075,.407),(.174,.20,.10),snow),
     }
-
-
-def rain():
-    result = set()
-    for x,y,size in [(-.41,.19,.73),(.02,.46,.79),(.47,.02,.78),(-.02,-.26,.82)]:
-        arrow = imported(ADVENTURERS / "arrow_bow.gltf")
-        # У стрелы продольная ось Y. Небольшой боковой наклон открывает оперение.
-        arrange(arrow,(x,y,.15),size,rotation(12,35,322))
-        result |= arrow
-        result.add(shard("Стремительный след",(x+.52,y+.55,.043),(x+.169,y+.18,.121),
-                         .041,[cream,streak],.45,4))
-    return result
 
 
 def fire():
@@ -382,11 +374,6 @@ def arrows(layout, color):
     return result
 
 
-def eye(color=gold):
-    return {slab("Глаз",[(-.65,0),(-.34,.31),(0,.38),(.35,.29),(.65,0),(.34,-.29),(0,-.36),(-.34,-.27)],ivory),
-            gem((0,0,.25),color,1.28),box_part("Зрачок",(0,0,.38),(.10,.43,.09),graphite)}
-
-
 def slash(color):
     return {slab("Рассекающая дуга",[(-.68,-.46),(-.45,.16),(.01,.56),(.59,.62),(.72,.36),
                                    (.21,.28),(-.14,-.02),(-.38,-.51)],color)}
@@ -405,7 +392,79 @@ def ore(color):
             gem((.19,.19,.32),color,.74), gem((-.26,-.04,.20),color,.51)}
 
 
+ARCHER_ICONS = ("volley", "tumble", "arrowrain", "fan", "focus")
+
+
+def archer_arrow(tail, tip, crystal, width=.145, z=.18):
+    a, b = Vector(tail), Vector(tip)
+    aim = (b-a).normalized()
+    normal = Vector((-aim.y,aim.x))
+    heel = b - aim * width * 2.45
+    feather_root = a + aim * width * 1.65
+    return {
+        bar("Древко стрелы", a, heel + aim * .06, width * .50, METALS[3], z),
+        slab("Наконечник стрелы", [b, heel+normal*width, heel+aim*.08, heel-normal*width], crystal, z+.04,.115,.023),
+        slab("Оперение стрелы", [a+normal*width*.78, feather_root+normal*width*.96, feather_root+aim*.10,
+                                 feather_root-normal*width*.96, a-normal*width*.78, a+aim*.08],
+             ivory, z+.01,.10,.018),
+    }
+
+
+def sweep(name, center, radius, start, end, width, color, z=.08):
+    angles = np.linspace(math.radians(start),math.radians(end),17)
+    half_widths = [width * (.14 + .86 * math.sin(math.pi*i/16)**.72) / 2 for i in range(17)]
+    def contour(sign):
+        return [(center[0]+(radius+sign*w)*math.cos(a),center[1]+(radius+sign*w)*math.sin(a))
+                for a,w in zip(angles,half_widths)]
+    return slab(name, contour(1)+contour(-1)[::-1], color,z,.115,.025)
+
+
+def archer_icon(key):
+    if key == "volley":
+        return {
+            sweep("Расколотый щит", (.02,.01), .45, 28, 186, .19, steel),
+            sweep("Расколотый щит", (.02,.01), .45, 206, 347, .19, ice),
+            bar("След выстрела", (-.66,-.47), (.04,-.03), .054, orange, .10),
+            facet("Обломок щита",(.55,-.15,.12),(.087,.073,.047), mint,angle=(0,0,17)),
+            facet("Обломок щита",(-.11,.48,.12),(.061,.087,.047), steel,angle=(0,0,-10)),
+        } | archer_arrow((-.70,-.34),(.68,.41),arrow_amber,.185,.27)
+    if key == "tumble":
+        boot = {
+            slab("Кожаный сапог",[(-.36,-.37),(.50,-.37),(.52,-.20),(.44,-.11),(.14,-.07),(.09,.40),
+                 (-.11,.49),(-.39,.42),(-.37,.05),(-.46,-.15),(-.46,-.30)],leather,.21,.23,.055),
+            slab("Подошва",[(-.46,-.32),(.50,-.31),(.49,-.41),(-.45,-.42)],ivory,.23,.12,.028),
+            slab("Манжета",[(-.41,.30),(.10,.29),(.10,.45),(-.40,.48)],snow,.25,.23,.035),
+        }
+        move(boot,rotation(0,0,25))
+        return boot | {sweep("Дуга переката", (0,0), .63, 26, 329, .26, ice),
+                       sweep("След переката", (0,0), .71, 134, 290, .075, snow,.13)}
+    if key == "arrowrain":
+        out = {sweep("Круг попадания", (0,-.38), .43, 186, 356, .14, violet),
+               sweep("Круг попадания", (0,-.38), .35, 18, 163, .13, lilac)}
+        for x, height, size in [(-.39,.49,.103),(0,.66,.143),(.39,.54,.103)]:
+            out |= archer_arrow((x+.10,height),(x-.08,-.32 if x == 0 else -.20),arrow_amethyst,size,.24)
+        return out
+    if key == "fan":
+        out = {sweep("Зона веера", (0,-.49), .30, 26, 154, .10, green)}
+        for i in range(-2,3):
+            out |= archer_arrow((i*.065,-.49+abs(i)*.055),
+                                (i*.325,.59-abs(i)**1.4*.18),arrow_jade,.10 if i else .14,.20-abs(i)*.035)
+        return out
+    # Голова ястреба в профиль, акцент на глазе и клюве.
+    return {
+        slab("Силуэт ястреба",[(-.67,.43),(-.21,.56),(.19,.51),(.50,.32),(.57,.03),(.41,-.09),(.30,-.30),
+              (-.27,-.55),(-.12,-.29),(-.61,-.37),(-.42,-.08),(-.65,.04),(-.49,.20)],METALS[1],.10,.19,.044),
+        slab("Светлое перо",[(-.64,.42),(-.20,.55),(.19,.49),(.47,.32),(.33,.13),(.00,.08),(-.52,.17),(-.34,.27)],ivory,.23,.18,.04),
+        slab("Метка под глазом",[(-.31,-.15),(.28,.11),(.41,.10),(.26,-.13),(-.20,-.37)],cream,.27,.11,.027),
+        slab("Клюв",[(.41,.23),(.69,.09),(.71,-.11),(.55,-.23),(.55,-.08),(.30,.02)],gold,.29,.12,.033),
+        facet("Янтарный глаз",(.13,.21,.43),(.16,.135,.077),orange,2),
+        facet("Зрачок",(.18,.219,.495),(.058,.077,.025),graphite,2),
+    }
+
+
 def icon_skill(key):
+    if key in ARCHER_ICONS:
+        return archer_icon(key)
     if key == "thornbolt":
         return arrows([(-65,-.22,.04,.94),(-38,.07,.08,1.19),(-14,.32,.08,.86)],lime)
     if key == "rootgrasp":
@@ -422,13 +481,11 @@ def icon_skill(key):
     if key == "grovepower":
         return {shard("Живой лист",(-.38,-.46,.11),(.42,.54,.11),.41,[green,lime,mint],.47),gem((.07,.06,.47),gold,.82)} | ring_shape("Сияние рощи",(0,0),.65,.075,mint)
     if key == "cleave": return slash(orange) | {bar("Секира",(-.42,-.50),(.39,.37),.125,leather), slab("Лезвие",[(.16,.24),(.24,.62),(.64,.53),(.66,.09)],steel,.22)}
-    if key in ("charge","dash","tumble","onslaught","blink"):
-        colors = {"charge":(orange,gold),"dash":(mint,ivory),"tumble":(lime,ivory),"onslaught":(gold,cream),"blink":(violet,lilac)}
+    if key in ("charge","dash","onslaught","blink"):
+        colors = {"charge":(orange,gold),"dash":(mint,ivory),"onslaught":(gold,cream),"blink":(violet,lilac)}
         shade, glow = colors[key]
         if key == "blink":
             return ring_shape("Портал",(0,0),.55,.12,shade,36,330) | star(glow,.66)
-        if key == "tumble":
-            return ring_shape("Кувырок",(0,0),.53,.125,shade,-30,286) | {box_part("Сапог",(0,-.02,.18),(.36,.56,.14),leather,25),bar("Носок",(-.08,-.24),(.38,-.28),.21,glow,.26)}
         out = {slab("Рывок",ARROW,shade),bar("След",(-.34,-.48),(-.34,-.11),.092,glow),bar("След",(.34,-.47),(.34,-.11),.092,glow)}
         if key == "onslaught":
             out |= {slab("Щит",[(x*.57,y*.57+.11) for x,y in SHIELD],glow,.17)}
@@ -440,10 +497,6 @@ def icon_skill(key):
         return ore(orange) | bolt([(-.09,-.65),(.11,-.18),(-.19,.00),(.12,.58),(.04,.11),(.34,-.09),(.06,-.66)],gold)
     if key == "rage":
         return fireball() | {slab("Ядро ярости",[(-.29,.40),(.29,.40),(.44,-.06),(.23,-.51),(-.24,-.51),(-.43,-.04)],red,.45),gem((.02,.07,.63),cream,1)}
-    if key == "volley": return arrows([(-44,0,0,1.4)],gold) | {bar("Линия полёта",(-.69,-.42),(.18,.50),.06,cream)}
-    if key == "arrowrain": return rain()
-    if key == "fan": return arrows([(-69,-.19,.05,.85),(-39,.08,.11,1),(-9,.32,.09,.85)],gold)
-    if key == "focus": return eye() | ring_shape("Метка",(0,0),.67,.08,lime)
     if key == "fireball": return fireball()
     if key == "frostwave": return frost()
     if key == "meteor":
@@ -720,13 +773,38 @@ def save_png(path, pixels):
                      +chunk(b"IDAT",zlib.compress(scanlines,9))+chunk(b"IEND",b""))
 
 
-def build():
+def image_pixels(path):
+    source = bpy.data.images.load(str(path),check_existing=False)
+    width,height = source.size
+    buffer = np.empty(len(source.pixels),dtype=np.float32)
+    source.pixels.foreach_get(buffer)
+    bpy.data.images.remove(source)
+    return np.rint(buffer.reshape(height,width,4)[::-1]*255).clip(0,255).astype(np.uint8)
+
+
+def build(archer_only=False):
     OUT.mkdir(parents=True,exist_ok=True)
     scene = make_scene()
     studio = set(bpy.data.objects)
-    icons = list(palette().items())
-    rows = math.ceil(len(icons)/COLUMNS)
-    atlas = np.zeros((rows*TILE,COLUMNS*TILE,4),dtype=np.uint8)
+    if archer_only:
+        info = subprocess.check_output(["node","--input-type=module","-e",
+            "import {KEYS,TILE,COLUMNS,ROWS} from './js/icon-index.js';"
+            "console.log(JSON.stringify({KEYS,TILE,COLUMNS,ROWS}));"],cwd=ROOT)
+        index = json.loads(info)
+        keys, rows = index["KEYS"], index["ROWS"]
+        atlas = image_pixels(OUT/"kaykit.png")
+        if (index["COLUMNS"],index["TILE"]) != (COLUMNS,TILE) or atlas.shape != (rows*TILE,COLUMNS*TILE,4):
+            raise ValueError("Размеры индекса и существующего атласа расходятся.")
+        icons = [(key,lambda key=key: archer_icon(key)) for key in ARCHER_ICONS]
+        for key in ARCHER_ICONS:
+            if key not in keys:
+                raise ValueError(f"{key}: нет ячейки в существующем атласе.")
+    else:
+        icons = list(palette().items())
+        keys = [key for key,_ in icons]
+        rows = math.ceil(len(keys)/COLUMNS)
+        atlas = np.zeros((rows*TILE,COLUMNS*TILE,4),dtype=np.uint8)
+    positions = {key:i for i,key in enumerate(keys)}
     extra = {"brand":("favicon.png",128),"pointer":("cursor.png",32),
              "attack":("cursor-attack.png",32),"talk":("cursor-talk.png",32)}
 
@@ -735,19 +813,17 @@ def build():
             group = icons[offset:offset+BATCH_X*BATCH_Y]
             for i,(key,draw) in enumerate(group):
                 icon = draw()
+                if key in ARCHER_ICONS:
+                    bpy.context.view_layer.update()
                 arrange(icon,((i%BATCH_X-(BATCH_X-1)/2)*2,((BATCH_Y-1)/2-i//BATCH_X)*2,0),1.71)
             path = Path(work)/"batch.png"
             scene.render.filepath = str(path)
             bpy.ops.render.render(write_still=True)
-            source = bpy.data.images.load(str(path),check_existing=False)
-            buffer = np.empty(len(source.pixels),dtype=np.float32)
-            source.pixels.foreach_get(buffer)
-            rendered = np.rint(buffer.reshape(scene.render.resolution_y,scene.render.resolution_x,4)[::-1]*255).clip(0,255).astype(np.uint8)
-            bpy.data.images.remove(source)
+            rendered = image_pixels(path)
             for i,(key,_) in enumerate(group):
                 y,x = divmod(i,BATCH_X)
                 tile = rendered[y*BATCH_TILE:(y+1)*BATCH_TILE,x*BATCH_TILE:(x+1)*BATCH_TILE]
-                dest_y,dest_x = divmod(offset+i,COLUMNS)
+                dest_y,dest_x = divmod(positions[key],COLUMNS)
                 try:
                     icon = center_art(tile)
                 except ValueError as error:
@@ -760,7 +836,8 @@ def build():
                 bpy.data.objects.remove(obj,do_unlink=True)
             print(f"Готово иконок: {offset+len(group)} / {len(icons)}",flush=True)
     save_png(OUT/"kaykit.png",atlas)
-    keys = [key for key,_ in icons]
+    if archer_only:
+        return
     (ROOT/"js"/"icon-index.js").write_text(
         "// Создано tools/build-game-icons.py\n"
         f"export const TILE = {TILE};\nexport const COLUMNS = {COLUMNS};\nexport const ROWS = {rows};\n"
@@ -770,4 +847,5 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    options = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    build(archer_only="--archer" in options)
