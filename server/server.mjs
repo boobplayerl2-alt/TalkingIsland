@@ -102,10 +102,13 @@ function addRogue(login, r) {
     login, hero: String(r.hero ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || login,
     cls: /^[a-z_]{1,20}$/.test(r.cls || '') ? r.cls : 'berserker', hlv: Math.max(1, Math.min(99, r.hlv | 0)),
     depth: Math.max(0, Math.min(18, r.depth | 0)), win: r.win && (r.depth | 0) >= 18 ? 1 : 0, time: Math.max(0, Math.min(36000, r.time | 0)), date: Date.now(),
+    asc: Math.max(0, Math.min(5, r.asc | 0)), ...(/^\d{4}-W\d{2}$/.test(r.week || '') ? { week: r.week, asc: 0 } : {}),      // ступень глубины; week — «Забег недели»
   };
   if (!rec.depth) return { place: null };
-  const list = readRogue(); list.push(rec); list.sort((a, b) => b.depth - a.depth || a.time - b.time);
-  const top = list.slice(0, BOARD_MAX), place = top.indexOf(rec);
+  const order = (a, b) => (b.asc || 0) - (a.asc || 0) || b.depth - a.depth || a.time - b.time;
+  // недельные забеги хранятся рядом с обычными; место считается среди своих (та же неделя или обычные)
+  const list = readRogue(); list.push(rec); list.sort(order);
+  const top = list.slice(0, BOARD_MAX * 2), place = top.filter((x) => x.week === rec.week).indexOf(rec);
   const tmp = `${ROGUE}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(top)); fs.renameSync(tmp, ROGUE);
   return { place: place >= 0 ? place + 1 : null, total: top.length };
 }
@@ -171,7 +174,7 @@ async function api(req, res, url) {
     riftAt.set(who.name, now);
     return send(res, 200, addRift(who.name, await readBody(req, 2048)));
   }
-  if (url === '/api/rogue' && req.method === 'GET') return send(res, 200, { board: readRogue().slice(0, 100).map(({ login, ...r }) => r) });
+  if (url === '/api/rogue' && req.method === 'GET') return send(res, 200, { board: readRogue().slice(0, 300).map(({ login, ...r }) => r) });
   if (url === '/api/rogue' && req.method === 'POST') {
     const now = Date.now(), last = rogueAt.get(who.name) || 0;
     if (now - last < 20000) return send(res, 429, { error: 'Слишком часто' });

@@ -290,6 +290,11 @@
 #game .rogue-fade { position: absolute; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 #game .rogue-fade.on { opacity: 1; }
 #game .rogue-result h3 { color: #9ad0ff; text-shadow: 0 0 0.6em rgba(110, 170, 255, 0.5); }
+#game .rogue-card .rogue-tiers { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35em; margin: 0.4em 0 0.6em; }
+#game .rogue-card .rogue-tiers .btn { min-width: 2.4em; padding: 0.2em 0.5em; }
+#game .rogue-card .rogue-tiers em { font-style: normal; font-size: 0.85em; opacity: 0.8; flex-basis: 100%; }
+#game .rogue-card .rogue-ups li.locked { opacity: 0.6; }
+#game .rogue-card .trial-go { gap: 0.5em; }
 #game .rogue-card h5 { margin: 0.8em 0 0.35em; font: 1.05em/1.2 var(--display, serif); color: #e6cc98; }
 #game .rogue-card .rogue-ups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 0.4em 0.9em; }
 #game .rogue-card .rogue-ups li { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.35em 0.55em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.22); }
