@@ -1,4 +1,4 @@
-// Сверка рельефа Большой земли: формула на JS (mainH в js/terrain-mainland.js) и её копия в шейдере должны давать одну высоту.
+// Сверка рельефа Большой земли: код игры (mainH в js/terrain-mainland.js) и шейдер должны давать одну высоту, а карта высот — совпадать с формулой.
 // Заодно проверяет, что гавань, заставы, логова и костры главы стоят на суше и на ровном месте.
 // Один раз: npm install playwright && npx playwright install chromium. Запуск: node tools/check-mainland-terrain.mjs
 import { spawn } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -49,11 +49,23 @@ try {
     const spots = [['Гавань', D.HARBOR, D.HARBOR.r], ...D.OUTPOSTS.map((o) => [o.name, o, o.r]), ...Object.values(D.M_LAIRS).map((l) => [l.name, l, l.r]), ...D.SIGNAL_FIRES.map((f) => ['Костёр ' + f.id, f, 6])];
     const bad = [];
     for (const [name, s, r] of spots) for (let a = 0; a < 6.3; a += 0.4) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (!D.onMainland(x, z, 4)) bad.push(name + ': край площадки в море'); else if (groundH(x, z) > 0.4) bad.push(`${name}: площадка не ровная (${groundH(x, z).toFixed(2)})`); }
-    return { worst, at, maxH, land, total, bad: [...new Set(bad)] };
+    // насколько карта высот (сетка с шагом в один шаг) отходит от самой формулы: в стороне от моста и причала, между узлами сетки
+    let grid = 0, gridAt = null;
+    for (let n = 0, k = 12345; n < 60000; n++) {
+      k = (k * 48271 + 11) % 2147483647; const x = D.MAIN.x + (k % 100000) / 100000 * 2 * D.MAIN.hw - D.MAIN.hw;
+      k = (k * 48271 + 11) % 2147483647; const z = D.MAIN.z + (k % 100000) / 100000 * 2 * D.MAIN.hh - D.MAIN.hh;
+      if (Math.abs(x - T.M_BRIDGE.x) < 12 && Math.abs(z - T.M_BRIDGE.z) < 8) continue;
+      if (Math.abs(x - D.PIER_WALK.x) < 4 && z > D.PIER_WALK.z0 - 2) continue;
+      if (Math.abs(D.shoreDist(x, z)) < 2.5) continue;      // у кромки берега в устье реки формула обрывается ступенькой, сетка её сглаживает
+      const d = Math.abs(T.mainH(x, z) - T.mainFormula(x, z)); if (d > grid) { grid = d; gridAt = [+x.toFixed(1), +z.toFixed(1)]; }
+    }
+    return { worst, at, maxH, land, total, bad: [...new Set(bad)], grid, gridAt };
   });
   console.log(`Точек: ${res.total} (материк, причал, мост, озёра), с рельефом: ${res.land}, самая высокая: ${res.maxH.toFixed(1)}`);
   console.log(`Наибольшее расхождение JS и шейдера: ${res.worst.toFixed(4)}` + (res.at ? ` в точке (${res.at[0]}, ${res.at[1]}): JS ${res.at[2]}, шейдер ${res.at[3]}` : ''));
-  if (res.worst > 0.05) { ok = false; console.log('Формулы разошлись: сверьте mainH и MAIN_GLSL в js/terrain-mainland.js'); }
+  if (res.worst > 0.05) { ok = false; console.log('Код и шейдер разошлись: сверьте mainH и MAIN_GLSL в js/terrain-mainland.js (мост, причал, чтение карты высот)'); }
+  console.log(`Наибольшее отклонение карты высот от формулы: ${res.grid.toFixed(3)}` + (res.gridAt ? ` в точке (${res.gridAt[0]}, ${res.gridAt[1]})` : ''));
+  if (res.grid > 0.3) { ok = false; console.log('Карта высот устарела или слишком грубая: запустите node tools/bake-mainland-height.mjs'); }      // острые гребни перевалов сетка скругляет на 0,1–0,2; устаревшая карта расходится на шаги
   if (res.bad.length) { ok = false; console.log('Площадки:\n  ' + res.bad.join('\n  ')); }
 } catch (e) { ok = false; console.log('Проверка не выполнена:', e.message.split('\n')[0]); }
 if (errors.length) { ok = false; console.log(errors.slice(0, 5).join('\n')); }

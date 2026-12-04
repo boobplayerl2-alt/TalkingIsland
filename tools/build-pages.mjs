@@ -54,6 +54,8 @@ for (const file of files) {
   await cp(path.join(root, file), destination);
 }
 for (const dir of ['vendor/three', 'art/icons', 'art/mount-demo', 'audio']) await cp(path.join(root, dir), path.join(out, dir), { recursive: true });
+// карта высот Большой земли (tools/bake-mainland-height.mjs): без неё игра считает высоты сама, около секунды при запуске
+await cp(path.join(root, 'art/mainland-height.bin'), path.join(out, 'art/mainland-height.bin')).catch(() => console.warn('Нет art/mainland-height.bin: запустите node tools/bake-mainland-height.mjs'));
 await writeFile(path.join(out, 'index.html'), html.replace('<head>', '<head>\n<meta name="talking-island-static-build" content="pages">'));
 await writeFile(path.join(out, '.nojekyll'), '');
 console.log(`dist/: ${modules.size} игровых модулей, ${keys.size} моделей. SoundPack и локальная коллекция исключены.`);

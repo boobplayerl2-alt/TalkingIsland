@@ -18,6 +18,7 @@ import { HARBOR, shoreDist } from '../mainland-data.js';
 import { loadProp, FILES } from '../assets.js';
 import { dress, windAmp } from '../terrain.js';
 import { PI } from './paint.js';
+import { addPropInstances } from './instances.js';
 
 export const HARBOR_WALL = 61;                               // радиус городской стены
 
@@ -114,14 +115,23 @@ export function placeJobs(scene, jobs, files) {
   Promise.all(files.map((f) => loadProp(f))).then((libs) => {
     libs.forEach((l) => l.scene.updateMatrixWorld(true));
     const mats = new Map(), sway = (m, name) => { const a = windAmp(name); if (!a) return m; const k = m.uuid + a; if (!mats.has(k)) mats.set(k, dress(m, true, false, a)); return mats.get(k); };
+    // Одинаковые предметы собираются в общие сетки по участкам (js/world/instances.js), как реквизит острова:
+    // сотня бочек, пролётов стены и ящиков рисуется несколькими вызовами, а не сотней.
+    const byName = new Map(), local = new THREE.Object3D(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
     for (const [name, x, z, ry, s, y] of jobs) {
+      local.position.set(x, y ?? 0, z); local.rotation.set(0, ry ?? 0, 0); local.scale.setScalar(s ?? 1); local.updateMatrix();
+      if (!byName.has(name)) byName.set(name, []);
+      byName.get(name).push(local.matrix.clone());
+    }
+    for (const [name, list] of byName) {
       let node = null; for (const l of libs) { node = l.scene.getObjectByName(name); if (node) break; }
       if (!node) { console.warn('В библиотеках нет предмета', name); continue; }
-      const g = new THREE.Group(), c = node.clone(true);
-      c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1);
-      c.traverse((o) => { if (o.isMesh) { o.material = sway(o.material, name); o.castShadow = o.receiveShadow = true; } });
-      g.add(c); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s);
-      scene.add(g);
+      inv.copy(node.matrixWorld).invert();
+      node.traverse((o) => {
+        if (!o.isMesh) return;
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        addPropInstances(scene, name, o.geometry, sway(o.material, name), list, rel);
+      });
     }
   }).catch((err) => console.warn('Библиотеки не загрузились:', err));
 }

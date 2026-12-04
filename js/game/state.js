@@ -77,6 +77,8 @@ function statsFor(equip) {
   const T = talentMods(P), IM = itemMods(equip), PM = profMods(P);
   for (const k in PM) T[k] = Math.round(((T[k] || 0) + PM[k]) * 10000) / 10000;      // профессия: js/prof-data.js           // древо талантов (js/talents.js) и свойства надетых вещей (js/affixes.js)
   for (const k in IM) T[k] = Math.round(((T[k] || 0) + IM[k]) * 10000) / 10000;
+  const RM = W.rogueMods?.();                                // дары и улучшения забега в Бездне (js/rogue.js)
+  if (RM) for (const k in RM) T[k] = Math.round(((T[k] || 0) + RM[k]) * 10000) / 10000;
   s.T = T;
   s.atk = (b.atk + pl.atk * L + eq.atk + (T.atk || 0)) * (has('mastery') ? 1 + SKILLS.mastery.atk : 1) * (buff ? 1 + buff.atk : 1) * Math.max(0.2, 1 + (T.atkPct || 0));
   s.def = (b.def + pl.def * L + eq.def + (T.def || 0)) * Math.max(0, 1 + (T.defPct || 0));
@@ -127,7 +129,7 @@ function syncWeapon() {
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse', 'talents', 'rift', 'prof', 'agathions'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse', 'talents', 'rift', 'rogue', 'prof', 'agathions'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };

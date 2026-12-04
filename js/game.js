@@ -37,11 +37,13 @@ import { initCoop } from './coop.js';                       // совместн�
 import { initStash } from './stash.js';                     // общий сундук в городе
 import { initLootLabels } from './lootlabels.js';           // подписи добычи (Alt) и фильтр добычи (G)
 import { initPet } from './pet.js';                         // питомец подбирает монеты и материалы
+import { initRogue } from './rogue.js';                     // Бездна: рогалик из комнат с дарами
 import { initRifts } from './rifts.js';                     // разломы: бесконечный спуск с рейтингом
 import { initProfessions } from './professions.js';         // профессии на 10, 20 и 40 уровнях
 import { initMainland } from './mainland.js';               // Большая земля: корабль, доска гавани, карты
 import { initChapter } from './chapter.js';                 // глава «Пограничье»: цепочка коменданта гавани
 import { initChapter2 } from './chapter2.js';               // главы «Ледяные кряжи» и «Мёртвые земли»: командиры застав
+import { initCull } from './cull.js';                       // дальние неподвижные предметы и другой континент выключаются
 import { initAgathions } from './agathions.js';
 import { initPreload } from './preload.js';                 // прогрев перед игрой: экран загрузки ждёт модели, шейдеры, текстуры
 
@@ -87,10 +89,12 @@ try { initStash(W); } catch (err) { console.warn('Общий сундук не �
 try { initLootLabels(W); } catch (err) { console.warn('Подписи добычи не подключились:', err); }
 try { initPet(W); } catch (err) { console.warn('Питомец не подключился:', err); }
 try { initRifts(W); } catch (err) { console.warn('Разломы не подключились:', err); }
+try { initRogue(W); } catch (err) { console.warn('Бездна не подключилась:', err); }
 try { initProfessions(W); } catch (err) { console.warn('Профессии не подключились:', err); }
 try { initMainland(W); } catch (err) { console.warn('Большая земля не подключилась:', err); }
 try { initChapter(W); } catch (err) { console.warn('Глава «Пограничье» не подключилась:', err); }
 try { initChapter2(W); } catch (err) { console.warn('Главы кряжей и Мёртвых земель не подключились:', err); }
+try { initCull(W); } catch (err) { console.warn('Выключение дальних предметов не подключилось:', err); }
 initWorldNet(W);
 try { initPreload(W); } catch (err) { console.warn('Прогрев перед игрой не запустился:', err); W.holdLoading = false; W.finishLoading?.(); }
 initAgathions(W);

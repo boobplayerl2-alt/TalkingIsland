@@ -107,3 +107,12 @@ export async function riftPost(rec) {
   if (!online || !token) return null;
   try { const r = await call('POST', '/api/rifts', rec); return r.ok ? r.data : null; } catch { return null; }
 }
+// Рейтинг Бездны (js/rogue.js): сколько комнат пройдено за забег
+export async function rogueGet() {
+  if (!online || !token) return null;
+  try { const r = await call('GET', '/api/rogue'); return r.ok ? r.data.board : null; } catch { return null; }
+}
+export async function roguePost(rec) {
+  if (!online || !token) return null;
+  try { const r = await call('POST', '/api/rogue', rec); return r.ok ? r.data : null; } catch { return null; }
+}

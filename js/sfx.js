@@ -36,6 +36,12 @@ const CUES = {
   thunder: { gain: 0.3, files: ['AmbSound/lightning_01'], free: ['thunder'] },
 };
 
+// Сколько одинаковых звуков может звучать разом и как часто один и тот же звук может начинаться (секунды).
+// Удар по площади задевает десяток врагов, и без ограничения десяток одинаковых ударов звучал одновременно: громко, с хрипом.
+const VOICES = { hit: 3, crit: 2, swing: 2, shoot: 2, cast: 2, coin: 2, pick: 2, smash: 2 };
+const GAP = { hit: 0.06, crit: 0.08, swing: 0.07, shoot: 0.06, cast: 0.08, coin: 0.06, pick: 0.06, smash: 0.08, hurt: 0.15, death: 0.3 };
+const MAX_VOICES = 20;                                       // всего звуков разом; сверх этого новый звук пропускается
+
 const FIELD_WIND = { file: 'AmbSound2/wind_light_loop_1', free: 'wind_ambient', gain: 0.27 };
 const LOOPS = {
   field: FIELD_WIND,
@@ -63,6 +69,7 @@ export class SFX {
   constructor() {
     this.ctx = null; this.amb = null; this.ambKind = ''; this.birdT = null;
     this.buffers = new Map();
+    this.lastAt = new Map(); this.voices = new Map(); this.voiceN = 0;      // ограничение одинаковых звуков (VOICES, GAP)
     this.loads = new Map();
     this.localPack = !document.querySelector('meta[name="talking-island-static-build"]') &&
       (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname));
@@ -90,7 +97,10 @@ export class SFX {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.settings.muted ? 0 : this.settings.effects * 0.005;
-      this.master.connect(this.ctx.destination);
+      // сжатие на выходе: когда звуков много, общий уровень мягко прижимается, а не хрипит
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2;
+      this.master.connect(comp).connect(this.ctx.destination);
       const len = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, len, len), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
@@ -140,6 +150,8 @@ export class SFX {
     gain.gain.value = cue.gain;
     if (cue.rate) source.playbackRate.value = cue.rate * (0.94 + Math.random() * 0.12);      // копыта: шаг ниже и тяжелее
     source.connect(gain).connect(this.master);
+    this.voices.set(name, (this.voices.get(name) ?? 0) + 1); this.voiceN++;
+    source.onended = () => { this.voices.set(name, this.voices.get(name) - 1); this.voiceN--; source.disconnect(); gain.disconnect(); };
     source.start();
     return true;
   }
@@ -147,6 +159,10 @@ export class SFX {
   play(name) {
     if (!this.ctx && navigator.userActivation?.isActive) this.unlock();
     if (!this.ctx || this.settings.muted || !this.settings.effects) return;
+    const now = this.ctx.currentTime;
+    if (now - (this.lastAt.get(name) ?? -9) < (GAP[name] ?? 0.04)) return;      // тот же звук только что начался
+    if ((this.voices.get(name) ?? 0) >= (VOICES[name] ?? 3) || this.voiceN >= MAX_VOICES) return;
+    this.lastAt.set(name, now);
     try {
       if (this.playSample(name)) return;
       switch (name) {
@@ -194,10 +210,15 @@ export class SFX {
       ravine: { freq: 320, vol: 0.09, voice: 'creak' }, hills: { freq: 600, vol: 0.09, voice: 'none' }, mine: { freq: 180, vol: 0.1, voice: 'drip' },
     }[kind] ?? { freq: 600, vol: 0.05, voice: 'none' };
     const c = this.ctx, t = c.currentTime;
+    // прежний фон затихает за 2,5 с; если район сменился ещё раз раньше (герой стоит на границе), тот, что уже затихал,
+    // гасится сразу — иначе фоны копились слоями
+    if (this.ambOld) { this.ambOld.gain.gain.cancelScheduledValues(t); this.ambOld.gain.gain.setTargetAtTime(0, t, 0.05); for (const source of this.ambOld.sources) { try { source.stop(t + 0.3); } catch { /* уже остановлен */ } } }
+    this.ambOld = null;
     if (this.amb) {
       const old = this.amb;
       old.gain.gain.setTargetAtTime(0, t, 0.6);
       for (const source of old.sources) source.stop(t + 2.5);
+      this.ambOld = old;
     }
     const s = c.createBufferSource(), f = c.createBiquadFilter(), bed = c.createGain(), gain = c.createGain();
     s.buffer = this.noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = A.freq; f.Q.value = 0.6;

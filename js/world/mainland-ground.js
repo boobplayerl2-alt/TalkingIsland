@@ -97,7 +97,7 @@ function makeMainGroundMaterial() {
     sh.uniforms.uSplat = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splatA;\nattribute vec4 splatB;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;\nvarying float vGy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSA = splatA; vSB = splatB; vGuv = ( position.xz - vec2( ' + MAIN.x.toFixed(1) + ', ' + MAIN.z.toFixed(1) + ' ) ) * 0.085;');      // от центра материка: у больших координат мельчит точность
-    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'vGy = terrainH( position.xz );\n#include <project_vertex>');      // высота рельефа в вершине: нужна вырезу у причала
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvGy = terrainY;');      // высота рельефа в вершине: нужна вырезу у причала
     sh.fragmentShader = ('precision highp sampler2DArray;\nuniform sampler2DArray uSplat;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;\nvarying float vGy;\n' + sh.fragmentShader).replace('#include <map_fragment>', `
       {
         vec2 g2 = vGuv * 0.31 + vec2(0.37, 0.11);             // вторая, крупная выборка: глаз не ловит повтор рисунка

@@ -10,6 +10,7 @@
 //  Проверка из консоли: __game.chess.win() — сразу победа, __game.chess.skip() — пропустить облёт.
 // ============================================================================
 import * as THREE from 'three';
+import { makeFlame, flameTime } from './flame.js';           // языки огня на жаровнях колонн
 import { FILES, loadProp, Actor, MANIFEST } from './assets.js';
 import { TIERS, tierById, tierOpen, markWon } from './trials.js';
 
@@ -245,21 +246,27 @@ export function initChess(W) {
     }
     root.add(tiles);
     // колонны с жаровнями вокруг доски
-    const pillarMat = stone(0x6d6672, 2), fireMat = new THREE.MeshBasicMaterial({ color: 0xffa040 });
+    const pillarMat = stone(0x6d6672, 2);
     st.fires = [];
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + Math.PI / 8, rr = B / 2 + 11;
       const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
       box(2.2, 9, 2.2, pillarMat, x, 2.4, z); box(3, 0.7, 3, pillarMat, x, 7.2, z);
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), fireMat); f.position.set(C.ox + x, 7.9, C.oz + z); root.add(f);
-      st.fires.push({ x: C.ox + x, z: C.oz + z, f });
+      const f = makeFlame(C.ox + x, 7.56, C.oz + z, 1); root.add(f.group);      // на чаше колонны (верх плиты 7,55)
+      // свет: источник в сцену не ставится, он попадает в общий запас огней (world.lights, js/game/loop.js), пока идёт партия
+      const light = new THREE.PointLight(0xff8a3c, 26, 22, 1.8); light.position.set(C.ox + x, 11.5, C.oz + z);
+      st.fires.push({ x: C.ox + x, z: C.oz + z, f, light, spark: Math.random() });
     }
     // флаги сторон по углам, огромные песочные часы и стопка монет у края
     const put = (name, x, z, s, ry = 0) => { const o = nodeOf(name).clone(true); o.scale.setScalar(s); o.position.set(C.ox + x, 0, C.oz + z); o.rotation.y = ry; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); root.add(o); return o; };
     const e = B / 2 + 2.2;
     put('flag_A_blue', -e, e, 2.6, Math.PI); put('flag_A_blue', e, e, 2.6, Math.PI);
     put('flag_A_red', -e, -e, 2.6); put('flag_A_red', e, -e, 2.6);
-    hourglass = put('hourglass', e + 3.2, 0, 2.2);
+    {                                                        // у модели опора на донышке: переворачиваем вокруг середины, иначе часы уходят под пол
+      const g = put('hourglass', e + 3.2, 0, 2.2), mid = 1.25 * 2.2, pivot = new THREE.Group();
+      pivot.position.set(g.position.x, mid, g.position.z); root.add(pivot); pivot.add(g); g.position.set(0, -mid, 0);
+      hourglass = pivot;
+    }
     for (let k = 0; k < 7; k++) put('coin_10_gold', -e - 3 + (k % 3) * 0.4, -2 + k * 0.3, 1.6, k).position.y = -0.4 + 0.32 * k;
     // подсветка клеток: выбранная, ходы, последний ход, шах
     const disc = new THREE.CircleGeometry(S * 0.42, 24); disc.rotateX(-Math.PI / 2);
@@ -303,6 +310,7 @@ export function initChess(W) {
     W.mount?.dismount?.('Лошадь осталась у входа.');
     st.back = { x: P.pos.x, z: P.pos.z };
     G.chess = true; root.visible = true;
+    for (const f of st.fires) if (!W.world.lights.includes(f.light)) W.world.lights.push(f.light);
     if (P.dead) { P.dead = false; P.actor.revive?.(); }
     P.hp = P.stats.maxHp; P.mp = P.stats.maxMp;
     newGame();
@@ -319,6 +327,7 @@ export function initChess(W) {
   function exit(silent) {
     if (!G.chess) return;
     G.chess = false; st.phase = 'off'; root.visible = false;
+    for (const f of st.fires ?? []) { const i = W.world.lights.indexOf(f.light); if (i >= 0) W.world.lights.splice(i, 1); }
     hud.style.display = 'none'; result.style.display = 'none'; cine.style.display = 'none'; document.body.classList.remove('chess-cine');
     P.hasMove = false; P.target = null; P.interact = null;
     if (!silent && st.back) { P.pos.set(st.back.x + 1.5, 0, st.back.z + 2); W.focus.copy(P.pos); ui.banner('Вы вернулись в город'); }
@@ -600,7 +609,14 @@ body.chess-cine #chess-hud,body.chess-cine #hud,body.chess-cine #minimap,body.ch
       stepAnims(dt);
       darkKing?.update(dt);
       if (st.glass && hourglass) { st.glass.t += dt; const u = Math.min(st.glass.t / 0.8, 1); hourglass.rotation.z = st.glass.from + (st.glass.to - st.glass.from) * ease(u); if (u >= 1) st.glass = null; }
-      for (const f of st.fires ?? []) { if (Math.random() < dt * 14) vfx.emit(f.x + (Math.random() - 0.5) * 0.8, 8.2, f.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, 2 + Math.random() * 1.4, (Math.random() - 0.5) * 0.4, 0.7, 0.9, 1, 0.5, 0.15, 0.6); f.f.scale.setScalar(0.9 + Math.sin(now * 0.013 + f.x) * 0.12); }
+      flameTime.value = now / 1000;
+      for (const f of st.fires ?? []) {
+        f.f.tick(flameTime.value);
+        if ((f.spark -= dt * 7) <= 0) {                     // искры: мелкие, яркие, взлетают и гаснут; изредка выстреливает крупная
+          f.spark = 0.4 + Math.random() * 0.8; const big = Math.random() < 0.15, r = () => Math.random() - 0.5;
+          vfx.emit(f.x + r() * 0.9, 8.1, f.z + r() * 0.9, r() * (big ? 2.4 : 1), (big ? 4.5 : 2.6) + Math.random() * 1.8, r() * (big ? 2.4 : 1), 0.7 + Math.random() * 0.8, big ? 0.32 : 0.2, 3, 1.4, 0.35, big ? 1.8 : 0.3);
+        }
+      }
       if (P.hp < P.stats.maxHp) P.hp = P.stats.maxHp;
     } catch (err) { console.warn('Король шахмат:', err); }
   }

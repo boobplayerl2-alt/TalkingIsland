@@ -40,26 +40,47 @@ export class Music {
     this.sync();
   }
 
-  // настроение для свободной музыки (на сайте); дома не влияет
+  // настроение для свободной музыки (на сайте); дома не влияет. Новое настроение должно продержаться HOLD секунд:
+  // на границе районов и когда босс то гонится, то отходит, оно меняется каждые полсекунды, и музыка дёргалась
   setMood(mood) {
-    if (this.local || !MOODS[mood] || mood === this.mood) return;
-    this.mood = mood;
+    if (this.local || !MOODS[mood]) return;
+    const now = performance.now();
+    if (mood === this.mood) { this.want = null; return; }
+    if (this.want !== mood) { this.want = mood; this.wantAt = now; }
+    if (now - this.wantAt < (mood === 'boss' || mood === 'battle' ? 800 : 2500)) return;      // к бою быстрее, из боя медленнее
+    this.want = null; this.mood = mood;
     if (this.audio) this.crossfade(this.pick());
   }
   pick() { const list = MOODS[this.mood]; return freeUrl(list[(Math.random() * list.length) | 0]); }
 
+  // Плавная смена трека. Каждый уходящий трек затихает сам по себе (список fading): раньше новая смена посреди
+  // прежней прерывала её, и недотихший трек так и играл дальше поверх нового.
   crossfade(url) {
     if (!this.enabled || !this.volume) { if (this.audio) { this.audio.src = url; } return; }
-    const old = this.audio, next = this.make(url);
+    const old = this.audio, next = this.make(url), now = performance.now();
     this.audio = next; next.volume = 0; next.play().catch(() => {});
-    const t0 = performance.now(), from = old?.volume ?? 0;
+    this.fading = (this.fading ?? []).filter((f) => f.a !== next);
+    if (old) this.fading.push({ a: old, from: old.volume, t0: now });
+    while (this.fading.length > 1) this.stopFade(this.fading.shift());      // затихать одновременно может только один старый трек
+    this.fadeIn = { t0: now };
     clearInterval(this.fadeT);
-    this.fadeT = setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / 2500);
-      next.volume = this.volume * k;
-      if (old) old.volume = from * (1 - k);
-      if (k >= 1) { clearInterval(this.fadeT); if (old) { old.pause(); old.src = ''; } }
-    }, 50);
+    this.fadeT = setInterval(() => this.fadeStep(), 50);
+  }
+  stopFade(f) { f.a.pause(); f.a.src = ''; }
+  fadeStep() {
+    const now = performance.now();
+    this.fading = (this.fading ?? []).filter((f) => {
+      const k = Math.min(1, (now - f.t0) / 2500);
+      f.a.volume = f.from * (1 - k);
+      if (k >= 1) { this.stopFade(f); return false; }
+      return true;
+    });
+    if (this.fadeIn) {
+      const k = Math.min(1, (now - this.fadeIn.t0) / 2500);
+      if (this.audio) this.audio.volume = this.volume * k;
+      if (k >= 1) this.fadeIn = null;
+    }
+    if (!this.fadeIn && !this.fading.length) clearInterval(this.fadeT);
   }
 
   make(url) {
@@ -81,13 +102,17 @@ export class Music {
     if (!this.enabled) return;
     if (!this.volume) {
       if (this.audio) { this.audio.volume = 0; this.audio.pause(); }
+      for (const f of this.fading ?? []) this.stopFade(f);
+      this.fading = []; this.fadeIn = null;
       return;
     }
     if (!this.audio) {
       this.audio = this.make(this.local ? new URL(`../${MUSIC_FILES[this.index]}`, import.meta.url).href : this.pick());
     }
     if (this.local && this.missing.size === MUSIC_FILES.length) return;
-    clearInterval(this.fadeT);
+    this.fadeIn = null;
+    for (const f of this.fading ?? []) this.stopFade(f);       // громкость сменили в настройках: старые треки сразу молчат
+    this.fading = [];
     this.audio.volume = this.volume;
     if (this.audio.paused) this.audio.play().catch(() => { /* повтор при следующем действии игрока */ });
   }

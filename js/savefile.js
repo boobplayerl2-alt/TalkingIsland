@@ -39,7 +39,7 @@ export function readHeroFile(text, dailyIds) {
   verify(Array.isArray(d.skills) && d.skills.every(k => Object.hasOwn(SKILLS, k)));
   verify(Array.isArray(d.bar) && d.bar.length <= 12 && d.bar.every(k => k === null || Object.hasOwn(SKILLS, k)));
   verify(record(d.quests) && Object.entries(d.quests).every(([k, v]) => Object.hasOwn(QUESTS, k) && record(v) && ['active', 'ready', 'done'].includes(v.s) && int(v.n)));
-  for (const key of ['mats', 'bossKills', 'bossWeapons', 'portals', 'bossNext', 'trials', 'crafts', 'daily', 'rift', 'prof']) {
+  for (const key of ['mats', 'bossKills', 'bossWeapons', 'portals', 'bossNext', 'trials', 'crafts', 'daily', 'rift', 'rogue', 'prof']) {
     verify(d[key] === undefined || record(d[key]));
   }
   if (d.crafts) verify(['wood','fish','herb','mine'].every(k => record(d.crafts[k]) && int(d.crafts[k].lv,1) && int(d.crafts[k].xp)));
