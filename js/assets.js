@@ -405,7 +405,10 @@ export class Actor {
         if (hide.has(o.name)) o.visible = false;
         if (!o.isMesh) return;
         o.castShadow = true;
-        o.frustumCulled = false;
+        // Невидимых персонажей не рисуем: раньше проверка была выключена (frustumCulled = false), и все жители и монстры острова
+        // рисовались каждый кадр вместе с тенями — около 2500 из 3000 команд рисования за кадр. Сфера охвата берётся из позы
+        // привязки с запасом на анимацию, чтобы фигура не пропадала на краю экрана посреди взмаха.
+        if (o.isSkinnedMesh) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.boundingSphere = o.geometry.boundingSphere.clone(); o.boundingSphere.radius = o.boundingSphere.radius * 1.8 + 0.5; }
         if (!own.has(o.material)) {
           const m = o.material.clone();
           if (this.def.tint != null && m.color) m.color.multiply(new THREE.Color(this.def.tint));

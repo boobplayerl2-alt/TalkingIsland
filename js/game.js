@@ -42,11 +42,12 @@ import { initProfessions } from './professions.js';         // професси�
 import { initMainland } from './mainland.js';               // Большая земля: корабль, доска гавани, карты
 import { initChapter } from './chapter.js';                 // глава «Пограничье»: цепочка коменданта гавани
 import { initAgathions } from './agathions.js';
+import { initPreload } from './preload.js';                 // прогрев перед игрой: экран загрузки ждёт модели, шейдеры, текстуры
 
 // Движок разрезан на части в js/game/. Каждая получает общий объект W и запускается по порядку:
 // то, что создано раньше, следующая часть берёт из W; то, что появляется позже или меняется на ходу, читается как W.имя.
 // Порядок вызовов менять нельзя.
-const W = { impl: {} };
+const W = { impl: {}, holdLoading: true };
 // Функции частей видны всем с самого начала (как при обычном подъёме объявлений): в W лежит переходник, сама функция появляется в W.impl, когда запускается её часть.
 for (const name of ['addMat', 'questDone', 'questProgress', 'applyQuality', 'countFrame', 'mulberry32', 'makeEnemy', 'activate', 'deactivate',
   'damageEnemy', 'gainXp', 'startMove', 'updateEnemy', 'spawnProjectile', 'clickable', 'storyTalk', 'updateGuide',
@@ -89,6 +90,7 @@ try { initProfessions(W); } catch (err) { console.warn('Профессии не 
 try { initMainland(W); } catch (err) { console.warn('Большая земля не подключилась:', err); }
 try { initChapter(W); } catch (err) { console.warn('Глава «Пограничье» не подключилась:', err); }
 initWorldNet(W);
+try { initPreload(W); } catch (err) { console.warn('Прогрев перед игрой не запустился:', err); W.holdLoading = false; W.finishLoading?.(); }
 initAgathions(W);
 initSaveFile(W);
 if (window.__game) window.__game.W = W;                   // общий объект движка для проверок (tools/check-all.mjs) и консоли

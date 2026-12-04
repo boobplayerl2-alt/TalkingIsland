@@ -45,7 +45,7 @@ export function buildTown(W) {
   for (let gx = -19; gx < 19; gx++) for (let gz = -19; gz < 19; gz++) {
     const dx = (gx + 0.5) * T, dz = (gz + 0.5) * T, r = Math.hypot(dx, dz);
     if (r > R - 1) continue;
-    const worn = r > 34 && level(dx, dz, T / 2) && (gx * 7 + gz * 13 + 400) % 6 === 0;                  // местами плита разбита на четыре малых: с травой и сколами
+    const worn = r > 34 && (Math.abs(dx) < T || Math.abs(dz) < T) && level(dx, dz, T / 2) && (gx * 7 + gz * 13 + 400) % 6 === 0;      // только на улицах: во дворах отдельные клочки плитки висели посреди травы                  // местами плита разбита на четыре малых: с травой и сколами
     if (!worn) { pave(dx, dz, T, gx + gz + 40); continue; }
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([qx, qz], k) => slab(['floor_tile_small', 'floor_tile_small_weeds_A', 'floor_tile_small_broken_A', 'floor_tile_small_weeds_B'][(k + gx + gz + 40) % 4], dx + qx * T / 4, dz + qz * T / 4, k * PI / 2, TS));
   }
@@ -57,7 +57,8 @@ export function buildTown(W) {
     const dx = sx * (t * 0.7071 + o * 0.7071), dz = sz * (t * 0.7071 - o * 0.7071);
     slab(['floor_tile_small', 'floor_tile_small', 'floor_tile_small_weeds_A', 'floor_tile_small_broken_B', 'floor_tile_small'][Math.floor(t * 2 + o) % 5], dx, dz, PI / 4 * sx * sz, 1.25, 0.008);
   }
-  const dirtPath = (dx, dz, fx, fz) => { const n = Math.hypot(fx, fz); for (let k = 0; k < 4; k++) { const d = 5.9 + k * 2.6, x = dx + fx / n * d, z = dz + fz / n * d; if (onStreet(x, z, -1.2)) break; slab(['floor_dirt_small_A', 'floor_dirt_small_B', 'floor_dirt_small_weeds'][(tn + k) % 3], x, z, face(fx, fz), 1.3, 0.0); } };
+  // дорожка от крыльца к улице: каменные плиты-ступени (тёмные плиты земли из набора подземелья выглядели как ямы)
+  const dirtPath = (dx, dz, fx, fz) => { const n = Math.hypot(fx, fz); for (let k = 0; k < 5; k++) { const d = 6.2 + k * 2.2, x = dx + fx / n * d, z = dz + fz / n * d; if (onStreet(x, z, -1.2) || inBand(x, z, 1.5)) break; slab(['floor_tile_small', 'floor_tile_small_weeds_A', 'floor_tile_small'][(tn + k) % 3], x, z, face(fx, fz) + k * 0.25, 0.8, 0.01); } };
 
   // --- стена и ворота: 40 секций по кругу, ворота по сторонам света, у каждых по две башни ---
   const N = 40, WR = R + 2, chord = 2 * WR * Math.sin(PI / N), WS = chord / 2;
@@ -102,6 +103,11 @@ export function buildTown(W) {
       // у модели лестницы начало координат на верхней кромке, ступени спускаются вдоль её +Z: верх ставим на верх ската, +Z разворачиваем наружу
       put('stairs_wide', ax * (top - 0.6), az * (top - 0.6), face(ax, az), [13.4 / 7, (LV.step + 0.15) / 5.1, (depth + 2.0) / 4], 0, baseY + 0.3);      // чуть выше ската, иначе земля закрывает ступени
       for (const sd of [-1, 1]) { put('pillar', ax * (top - 0.4) - az * sd * 7.4, az * (top - 0.4) + ax * sd * 7.4, 0, 1.1, 0.9); put('pillar', ax * (low + 0.4) - az * sd * 7.4, az * (low + 0.4) + ax * sd * 7.4, 0, 1.1, 0.9); }
+    }
+    // площадки у лестниц: ровный ряд плит сверху и снизу на всю ширину ступеней, без травяных щелей между улицей и лестницей
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const rr of [top - 1.9, top - 4.3, low + 1.5, low + 3.9]) for (let t = -6.6; t <= 6.61; t += 2.2) {
+      if (rr < PLAZA && rr < top) continue;                 // у площади верх и так замощён
+      slab('floor_tile_small', ax * rr - az * t, az * rr + ax * t, 0, 1.2, 0.035);
     }
     const nF = Math.round(2 * PI * (top - 0.8) / 4.9), nB = Math.round(2 * PI * mid / 4.2);
     for (let i = 0; i < nF; i++) { const a = (i + 0.5) / nF * PI * 2, dx = Math.cos(a) * (top - 0.8), dz = Math.sin(a) * (top - 0.8); if (Math.abs(dx) < 9 || Math.abs(dz) < 9) continue; put('fence', dx, dz, -a + PI / 2, 1.22); }
@@ -177,9 +183,10 @@ export function buildTown(W) {
   for (let k = 0; k < 16; k++) { const a = (k + 0.5) / 16 * PI * 2; lantern(Math.cos(a) * 54.4, Math.sin(a) * 54.4, -a + PI / 2); }
 
   // --- дворы: деревья, кусты, телеги, стога, скамьи ---
-  const yard = [['Tree_1_B', 25, 27, 2.2, 0.8], ['Tree_4_A', 47, 28, 2.1, 0.8], ['Bush_1_D', 29, 49, 1.3, 0], ['haybale', 51, 39, 1.3, 1.2], ['Tree_3_A', 80, 62, 2.2, 0.8], ['wagon', 27, 80, 1.2, 3],
+  const onDiag = (dx, dz, pad) => { const t = Math.hypot(dx, dz); return t > 33 && t < 57 && Math.abs(Math.abs(dx) - Math.abs(dz)) / Math.SQRT2 < 1.25 + pad; };      // диагональные дорожки к кольцевой улице
+  const yard = [['Tree_1_B', 19, 31, 2.2, 0.8], ['Tree_4_A', 47, 28, 2.1, 0.8], ['Bush_1_D', 29, 49, 1.3, 0], ['haybale', 51, 39, 1.3, 1.2], ['Tree_3_A', 80, 62, 2.2, 0.8], ['wagon', 27, 80, 1.2, 3],
     ['Bush_2_B', 82, 20, 1.3, 0], ['Tree_1_A', 22, 68, 2.3, 0.8], ['barrel', 67, 80, 6, 0.7], ['bench', 53, 52.5, 1.4, 1.2], ['Tree_4_B', 66, 47, 2.0, 0.8], ['Bush_4_B', 44, 20, 1.2, 0]];
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) yard.forEach(([n, x, z, s, r], i) => { const dx = sx * x, dz = sz * z; if (!onStreet(dx, dz, r + 0.5) && !inBand(dx, dz, 2) && free(dx, dz, Math.max(r, 1.2))) put(n, dx, dz, (i + sx * 2 + sz) * 1.3, s, r); });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) yard.forEach(([n, x, z, s, r], i) => { const dx = sx * x, dz = sz * z; if (!onStreet(dx, dz, r + 0.5) && !inBand(dx, dz, 2) && !onDiag(dx, dz, r + 1.5) && free(dx, dz, Math.max(r, 1.2))) put(n, dx, dz, (i + sx * 2 + sz) * 1.3, s, r); });
 
   // --- горожане: сидят на скамьях у площади, гуляют по кварталам ---
   man(Math.cos(PI * 0.75) * 17.6, Math.sin(PI * 0.75) * 17.6, face(0.7, -0.7), 'camp_sitter', { sit: true });
