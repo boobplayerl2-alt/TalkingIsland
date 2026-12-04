@@ -26,6 +26,8 @@ CLIPS = (
 )
 GRIP_SPACING = .76
 RIGHT_GRIP = .22
+# Центры обхвата в локальных координатах кистей Orc Brute.
+PALM_CENTER = {"r": Vector((0,0,.025)), "l": Vector((.055,0,.155))}
 FPS = 60
 IMPACT = Vector((-.62,-3.75,0))
 
@@ -224,8 +226,11 @@ def head_profile(m, name, profile, bone):
 def weapon(m):
     m.tube("Древко", [((0,0,-1.036),.056),((0,0,-.937),.070),((0,0,.808),.061),
         ((0,0,1.431),.098)],"bristle","Axe")
-    for z in (-.934,-.448,.23,.671,1.404):
+    for z in (-.934,.671,1.404):
         m.tube("Латунная втулка", [((0,0,z-.032),.079),((0,0,z+.04),.079)],"trim","Axe")
+    for z in (RIGHT_GRIP,RIGHT_GRIP-GRIP_SPACING):
+        m.tube("Кожаная обмотка рукояти", [((0,0,z-.22),.067),((0,0,z-.18),.072),
+            ((0,0,z+.18),.072),((0,0,z+.22),.067)],"dark","Axe")
     profile = [(0,.764),(.315,.75),(.501,.692),(.68,.601),(.821,.715),(.912,.906),
                (.946,1.115),(.915,1.318),(.835,1.506),(.704,1.609),
                (.565,1.484),(.40,1.386),(0,1.401)]
@@ -276,7 +281,7 @@ def aim_bone(pose, old_end, new_start, new_end):
 
 
 def place_hands(poses, name, t, release_pose):
-    right, left = (poses["handslot."+side].translation for side in ("r", "l"))
+    right, left = (poses["handslot."+side]@PALM_CENTER[side] for side in ("r", "l"))
     carry = Vector((-.86, -.26, .43)).normalized()
     forward = Vector((0,-1,0))
     up = Vector((0,0,1))
@@ -312,10 +317,13 @@ def place_hands(poses, name, t, release_pose):
     for side, sign in (("r",1),("l",-1)):
         upper, lower, wrist, hand, slot = (".".join((part,side)) for part in
             ("upperarm","lowerarm","wrist","hand","handslot"))
-        shoulder, elbow, joint, palm = (poses[tag].translation for tag in (upper,lower,wrist,slot))
+        shoulder, elbow, joint = (poses[tag].translation for tag in (upper,lower,wrist))
+        palm = poses[slot]@PALM_CENTER[side]
         # Оси оружейных слотов проходят через закрытые кисти вдоль -Y.
         slot_axis = -poses[slot].to_3x3().col[1]
         swing = slot_axis.rotation_difference(direction)
+        if side == "l":
+            swing = Quaternion(direction,.37)@swing
         offset = swing @ (joint-palm)
         reach = ((elbow-shoulder).length, (joint-elbow).length)
         arms.append((upper,lower,wrist,hand,slot,shoulder,elbow,joint,palm,
