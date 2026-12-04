@@ -267,6 +267,13 @@ function step(dt) {
     sfx.ambient(zoneKey === 'camp' ? 'field' : ZONES[zid].amb);
   }
   wasCity = nowCity;
+  // настроение музыки на сайте (js/music.js): раз в полсекунды
+  if ((W.moodT = (W.moodT || 0) - dt) <= 0) {
+    W.moodT = 0.5;
+    const boss = G.enemies.some((e) => e.boss && e.actor && (e.state === 'chase' || e.state === 'attack') && Math.abs(e.pos.x - P.pos.x) < 45 && Math.abs(e.pos.z - P.pos.z) < 45);
+    const amb = ZONES[zid]?.amb, wild = { forest: 'forest', thicket: 'forest', ravine: 'wild', hills: 'wild', mine: 'cave' }[amb] ?? 'field';
+    sfx.music?.setMood(G.castle ? 'battle' : boss ? 'boss' : G.dng ? 'dungeon' : nowCity ? 'town' : (zoneKey === 'camp' || W.inSafe?.(P.pos)) ? 'safe' : wild);
+  }
   if (P.quests.arrive?.s === 'active' && Math.hypot(P.pos.x - city.x, P.pos.z - city.z) < 20) questDone('arrive');
   if (P.quests.st8?.s === 'active' && Math.hypot(P.pos.x - city.x, P.pos.z - city.z) < 20) questDone('st8');
   if (nowCity && !P.quests.city_courier) {

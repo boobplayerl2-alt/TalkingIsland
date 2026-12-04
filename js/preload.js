@@ -4,7 +4,10 @@
 //  и каждый такой раз — заметная заминка (особенно при входе в город, в лес, в подземелье).
 //  Порядок:
 //   1. ждём, пока догрузятся все модели, начатые при постройке мира (жители, монстры, реквизит), и заранее скачиваем
-//      библиотеки подземелий и анимаций, чтобы вход в них не ждал файлов;
+//      все остальные файлы моделей: враги дальних районов и Большой земли, оружие, библиотеки подземелий и анимаций;
+//   1б. ставим рядом с камерой по одному персонажу каждого вида (врагов — с обводкой и растворением, как в бою), чтобы
+//      их шейдеры, текстуры и тени собрались на экране загрузки, а не при первой встрече; добавляем образцы добычи и полоски здоровья.
+//      Без этого каждая новая стая давала заминку 0,3–0,6 с. После прогрева образцы убираются, собранное остаётся;
 //   2. отправляем в видеокарту все текстуры сцены;
 //   3. собираем шейдеры всех видимых материалов (renderer.compileAsync);
 //   4. один кадр рисуем весь мир целиком, без отсечения по экрану, вместе с тенями: так в видеокарту уходит вся геометрия
@@ -13,11 +16,11 @@
 //  Если что-то пошло не так или прогрев затянулся дольше MAX_WAIT, экран снимается всё равно.
 // ============================================================================
 import * as THREE from 'three';
-import { FILES, loadProp } from './assets.js';
+import { FILES, loadProp, MANIFEST, Actor, dropActor } from './assets.js';
 
 const QUIET = 1200;            // столько мс подряд без новых загрузок — считаем, что модели догружены
 const MAX_WAIT = 40000;        // дольше этого ждать загрузки моделей не будем
-const PREFETCH = /^(m_|a_|b_)/; // библиотеки мира и подземелий (m_), анимаций (a_), доски «Короля шахмат» (b_)
+const PREFETCH = /./;          // все файлы моделей: раньше только библиотеки (m_, a_, b_), остальное догружалось в игре
 
 // Счётчик загрузок ставится при подключении модуля (js/game.js импортирует его первым делом), чтобы видеть все файлы
 // с самого начала постройки мира. Загрузчики three.js без своего менеджера (GLTFLoader в js/assets.js) идут через этот.
@@ -70,6 +73,12 @@ async function run(W, box) {
   }
 
   mark('модели');
+  // ----- 1б. образцы существ, добычи и полосок здоровья -----
+  show('Существа и предметы…', 0.6); await frame();
+  const warm = warmSamples(W);
+  for (const t1 = performance.now(); performance.now() - t1 < 30000 && !warm.ready(); ) await new Promise((r) => setTimeout(r, 100));
+  warm.prep();
+  mark('существа');
   // ----- 2. текстуры -----
   const textures = new Set();
   scene.traverse((o) => {
@@ -104,12 +113,59 @@ async function run(W, box) {
     camera.far = far; camera.updateProjectionMatrix();
   }
   await frame();
+  warm.remove();
   mark('кадр мира');
   show('Готово', 1);
   if (gpu.soft) softwareNotice(W, gpu.name);
-  W.preloadInfo = { ms: Math.round(performance.now() - t0), files: L.finished + fetched, textures: textures.size, objects: culled.length, times, gpu: gpu.name };
+  W.preloadInfo = { ms: Math.round(performance.now() - t0), files: L.finished + fetched, textures: textures.size, objects: culled.length, samples: warm.count, times, gpu: gpu.name };
   console.info('Прогрев перед игрой:', W.preloadInfo);
   await new Promise((r) => setTimeout(r, 250));
+}
+
+// ----- образцы для прогрева -----
+// По одному персонажу на каждую модель из MANIFEST (одинаковые модели с разным оттенком дают один и тот же шейдер),
+// в двух видах: как житель и как враг (обводка js/juice.js и растворение js/look.js меняют шейдер). Плюс добыча всех видов
+// и полоска здоровья. Материалы не освобождаются: у three.js собранный шейдер живёт, пока жив хоть один его материал.
+function warmSamples(W) {
+  const { scene } = W;
+  const c = W.focus ?? W.P?.pos ?? { x: 0, z: 0 };
+  const seen = new Set(), actors = [], objs = [];
+  for (const key of Object.keys(MANIFEST)) {
+    const d = MANIFEST[key];
+    const sig = d.model ? `${d.model}|${(d.attach ?? []).map((a) => a.model).join()}|${(d.hide ?? []).join()}` : `код|${d.build?.kind}|${d.build?.variant ?? ''}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    for (const enemy of [false, true]) {
+      try {
+        const a = new Actor(key), i = actors.length;
+        a.root.position.set(c.x + (i % 12) * 2.5 - 14, 0, c.z + Math.floor(i / 12) * 2.5 - 10);
+        a.enemy = enemy;
+        scene.add(a.root);
+        actors.push(a);
+      } catch (err) { console.warn('Образец не собрался:', key, err); }
+    }
+  }
+  const drops = [];
+  try {
+    const n = W.G.drops.length;
+    for (const [kind, payload] of [['coins', 1], ['potion', 'hp'], ['potion', 'mp'], ['mat', { id: 'shard', n: 1 }], ['item', { q: 2, name: '' }]]) W.spawnDrop(kind, c, payload);
+    drops.push(...W.G.drops.splice(n));                         // из списка добычи сразу убираем: подобрать их нельзя, подписей нет
+  } catch (err) { console.warn('Образцы добычи не собрались:', err); }
+  const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x140c0c, depthTest: false }));
+  bar.position.set(c.x, 3, c.z); scene.add(bar); objs.push(bar);
+  const loaded = (a) => !a.def.model || a.model || a.parts?.group.visible;      // модель на месте или не загрузилась (тогда виден запасной вид)
+  return {
+    count: actors.length,
+    ready: () => actors.every(loaded),
+    prep() {
+      for (const a of actors) if (a.enemy) { try { W.juice?.prep(a); W.lookPrep?.(a); } catch (err) { console.warn('Образец врага не подготовлен:', err); } }
+    },
+    remove() {
+      for (const a of actors) { scene.remove(a.root); dropActor(a); }
+      for (const d of drops) scene.remove(d.obj);
+      for (const o of objs) scene.remove(o);
+    },
+  };
 }
 
 // ----- браузер рисует без видеокарты -----

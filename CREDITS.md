@@ -75,3 +75,9 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Пробные агатионы
 
 - `models/catalog/agathion_*.glb`: Искра, Камень и Роса. Геометрия, материалы и полёт созданы для «Говорящего Острова» в Blender.
+
+## Музыка и звуки сайта
+
+- `audio/music/*.ogg`: музыка игры Flare — Brandon Morris, remaxim. Creative Commons Attribution-ShareAlike 3.0. Перекодирована для сайта, сама музыка не менялась.
+- `audio/sfx/*.ogg`: звуки игры Flare — Brandon Morris, Justin Jacobs, rubberduck и другие авторы Flare (https://github.com/flareteam/flare-game). CC-BY-SA 3.0. `audio/sfx/wind_ambient.ogg` — Luke.RUSTLTD, CC0.
+- Подробно: `audio/LICENSE.md`. Дома игра по-прежнему берёт свою музыку и звуки из `SoundPack`, они на сайт не попадают.

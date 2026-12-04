@@ -371,6 +371,7 @@ function regripAxe(node, gripFromEnd) {
 
 // Тени отбрасывают только персонажи рядом с героем: в городе это вдвое меньше команд рисования. Вызывается из js/game/loop.js дважды в секунду.
 const ACTORS = [];
+export function dropActor(a) { const i = ACTORS.indexOf(a); if (i >= 0) ACTORS.splice(i, 1); }      // прогревочные персонажи (js/preload.js) после прогрева
 export function actorShadows(x, z, dist) {
   for (let i = ACTORS.length - 1; i >= 0; i--) {
     const a = ACTORS[i], p = a.root.position;

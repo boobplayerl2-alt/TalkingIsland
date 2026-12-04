@@ -1,5 +1,6 @@
 // ============================================================================
-//  ЗВУК. Локальные записи SoundPack и синтез Web Audio для запасного звука.
+//  ЗВУК. Дома (локальный сервер) — записи SoundPack; на сайте — свободные звуки из audio/sfx (игра Flare, CC-BY-SA 3.0,
+//  см. audio/LICENSE.md); если нет ни того ни другого — синтез Web Audio.
 //  play(name) — разовый звук; ambient(kind) — фон района.
 //  Звук включается после первого щелчка или нажатия клавиши: так требуют браузеры.
 // ============================================================================
@@ -7,50 +8,56 @@ import { mountAudioSettings, readAudioSettings } from './audio-settings.js';
 import { Music } from './music.js';
 
 const CUES = {
-  swing: { gain: 0.38, files: ['ItemSound/axe_1', 'ItemSound/axe_2'] },
-  hit: { gain: 0.32, files: ['ItemSound/armor_metal_weak_1', 'ItemSound/armor_metal_weak_2'] },
-  crit: { gain: 0.46, files: ['SkillSound/critical_hit', 'SkillSound/critical_hit_02'] },
-  shoot: { gain: 0.42, files: ['ItemSound/bow_fire_1', 'ItemSound/bow_fire_2'] },
-  cast: { gain: 0.27, files: ['SkillSound5/fire_ball_cast'] },
-  coin: { gain: 0.45, files: ['ItemSound/itemdrop_etc_money'] },
-  pick: { gain: 0.42, files: ['ItemSound/itemdrop_sack'] },
-  drink: { gain: 0.43, files: ['SkillSound/potion'] },
-  equip: { gain: 0.34, files: ['ItemSound/itemequip_armor_lightmetal'] },
-  click: { gain: 0.30, files: ['InterfaceSound/click_01'] },
-  quest: { gain: 0.28, files: ['InterfaceSound/quest_accept_01'] },
-  level: { gain: 0.26, files: ['SkillSound/levelup'] },
-  bell: { gain: 0.26, files: ['AmbSound/ct_bell_01'] },
+  swing: { gain: 0.38, files: ['ItemSound/axe_1', 'ItemSound/axe_2'], free: ['melee_attack', 'melee_attack_2', 'melee_attack_3'] },
+  hit: { gain: 0.32, files: ['ItemSound/armor_metal_weak_1', 'ItemSound/armor_metal_weak_2'], free: ['goblin_hit', 'skeleton_hit', 'zombie_hit', 'minotaur_hit'] },
+  crit: { gain: 0.46, files: ['SkillSound/critical_hit', 'SkillSound/critical_hit_02'], free: ['block'] },
+  shoot: { gain: 0.42, files: ['ItemSound/bow_fire_1', 'ItemSound/bow_fire_2'], free: ['shoot'] },
+  cast: { gain: 0.27, files: ['SkillSound5/fire_ball_cast'], free: ['fireball'] },
+  coin: { gain: 0.45, files: ['ItemSound/itemdrop_etc_money'], free: ['inventory_coins'] },
+  pick: { gain: 0.42, files: ['ItemSound/itemdrop_sack'], free: ['inventory_object', 'flying_loot'] },
+  drink: { gain: 0.43, files: ['SkillSound/potion'], free: ['potion'] },
+  equip: { gain: 0.34, files: ['ItemSound/itemequip_armor_lightmetal'], free: ['inventory_maille', 'inventory_metal', 'inventory_leather'] },
+  click: { gain: 0.30, files: ['InterfaceSound/click_01'], free: ['widget_activate'] },
+  quest: { gain: 0.28, files: ['InterfaceSound/quest_accept_01'], free: ['inventory_page'] },
+  level: { gain: 0.26, files: ['SkillSound/levelup'], free: ['level_up'] },
+  bell: { gain: 0.26, files: ['AmbSound/ct_bell_01'], free: ['teleport'] },
   bird: { gain: 0.25, files: ['AmbSound/ad_bird_04', 'AmbSound/ad_bird_08'] },
   gull: { gain: 0.20, files: ['AmbSound/h_seagull_01'] },
   drip: { gain: 0.28, files: ['AmbSound/d_water_drop_01'] },
   // копыта, ломание бочек, появление босса, рог события, натяжение тетивы, древо талантов, молния
-  hoof: { gain: 0.3, files: ['ChrSound/dirt_run_01', 'ChrSound/dirt_run_02'], rate: 0.6 },
+  hoof: { gain: 0.3, files: ['ChrSound/dirt_run_01', 'ChrSound/dirt_run_02'], free: ['step_leather1', 'step_leather2', 'step_leather3'], rate: 0.6 },
   neigh: { gain: 0.3, files: ['AmbSound/sv_horse_01', 'AmbSound/fv_horse_01'] },
-  smash: { gain: 0.42, files: ['ItemSound/armor_wood_1', 'ItemSound/armor_wood_2', 'ItemSound/armor_wood_3', 'ItemSound/armor_wood_4'] },
-  bossintro: { gain: 0.36, files: ['ItemSound/quest_before_battle'] },
-  bossdown: { gain: 0.34, files: ['ItemSound/siege_end'] },
-  horn: { gain: 0.34, files: ['AmbSound/gf_horn_01', 'AmbSound/df_horn_01'] },
-  draw: { gain: 0.3, files: ['ItemSound/bowgun_draw_1', 'ItemSound/bowgun_draw_2', 'ItemSound/bowgun_draw_3'] },
-  talent: { gain: 0.34, files: ['ItemSound/itemequip_etc_crystal', 'ItemSound/itemequip_etc_jewel'] },
-  thunder: { gain: 0.3, files: ['AmbSound/lightning_01'] },
+  smash: { gain: 0.42, files: ['ItemSound/armor_wood_1', 'ItemSound/armor_wood_2', 'ItemSound/armor_wood_3', 'ItemSound/armor_wood_4'], free: ['wood_open', 'inventory_wood'] },
+  bossintro: { gain: 0.36, files: ['ItemSound/quest_before_battle'], free: ['wyvern_ment', 'goblin_ment'] },
+  bossdown: { gain: 0.34, files: ['ItemSound/siege_end'], free: ['minotaur_critdie'] },
+  horn: { gain: 0.34, files: ['AmbSound/gf_horn_01', 'AmbSound/df_horn_01'], free: ['warcry'] },
+  draw: { gain: 0.3, files: ['ItemSound/bowgun_draw_1', 'ItemSound/bowgun_draw_2', 'ItemSound/bowgun_draw_3'], free: ['inventory_leather'] },
+  talent: { gain: 0.34, files: ['ItemSound/itemequip_etc_crystal', 'ItemSound/itemequip_etc_jewel'], free: ['inventory_gem'] },
+  thunder: { gain: 0.3, files: ['AmbSound/lightning_01'], free: ['thunder'] },
 };
 
-const FIELD_WIND = { file: 'AmbSound2/wind_light_loop_1', gain: 0.27 };
+const FIELD_WIND = { file: 'AmbSound2/wind_light_loop_1', free: 'wind_ambient', gain: 0.27 };
 const LOOPS = {
   field: FIELD_WIND,
-  garden: FIELD_WIND,
-  forest: { file: 'AmbSound2/wind_light_loop_2', gain: 0.28 },
+  garden: { ...FIELD_WIND, free: 'bird_twitter_loop', gain: 0.22 },
+  forest: { file: 'AmbSound2/wind_light_loop_2', free: 'bird_twitter_loop', gain: 0.28 },
+  thicket: { free: 'forest_owl_loop', gain: 0.25 }, ravine: { free: 'raven_loop', gain: 0.22 }, hills: { free: 'wind_loop', gain: 0.24 },
+  mine: { free: 'cave_droplets_loop', gain: 0.3 }, coast: { free: 'river_loop', gain: 0.18 },
 };
 
 function packPath(file) {
+  if (file.startsWith('free:')) return `audio/sfx/${file.slice(5)}.ogg`;      // свободные звуки сайта
   const [folder, name] = file.split('/');
   return `SoundPack/${folder}/Sound/${name}.wav`;
 }
 
 export const SOUND_PACK_FILES = [...new Set([
   ...Object.values(CUES).flatMap(({ files }) => files),
-  ...Object.values(LOOPS).map(({ file }) => file),
+  ...Object.values(LOOPS).map(({ file }) => file).filter(Boolean),
 ])].map(packPath);
+// звуки, которые выбирает игра: дома записи SoundPack, на сайте свободные
+const cueFiles = (cue, local) => (local ? cue.files : (cue.free ?? []).map((f) => `free:${f}`));
+const loopFile = (loop, local) => (local ? loop.file : loop.free && `free:${loop.free}`);
 
 export class SFX {
   constructor() {
@@ -60,7 +67,7 @@ export class SFX {
     this.localPack = !document.querySelector('meta[name="talking-island-static-build"]') &&
       (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /^(192\.168|10)\./.test(location.hostname));
     this.settings = readAudioSettings();
-    this.music = new Music(this.localPack);
+    this.music = new Music(this.localPack);      // дома своя музыка из SoundPack, на сайте свободная по настроению (js/music.js)
     this.applyVolume();
     mountAudioSettings(this.settings, (settings) => {
       this.settings = settings;
@@ -87,9 +94,7 @@ export class SFX {
       const len = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, len, len), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
-      if (this.localPack) {
-        for (const { files } of Object.values(CUES)) for (const file of files) this.loadSample(file);
-      }
+      for (const cue of Object.values(CUES)) for (const file of cueFiles(cue, this.localPack)) this.loadSample(file);
       if (this.ambKind) { const k = this.ambKind; this.ambKind = ''; this.ambient(k); }
     } catch { this.ctx = null; }
   }
@@ -110,7 +115,7 @@ export class SFX {
   }
 
   loadSample(file) {
-    if (!this.localPack) return Promise.resolve(null);
+    if (!file) return Promise.resolve(null);
     if (!this.loads.has(file)) {
       const request = fetch(new URL(`../${packPath(file)}`, import.meta.url))
         .then((response) => response.ok ? response.arrayBuffer() : null)
@@ -128,7 +133,7 @@ export class SFX {
   playSample(name) {
     const cue = CUES[name];
     if (!cue) return false;
-    const ready = cue.files.filter((file) => this.buffers.has(file));
+    const ready = cueFiles(cue, this.localPack).filter((file) => this.buffers.has(file));
     if (!ready.length) return false;
     const c = this.ctx, source = c.createBufferSource(), gain = c.createGain();
     source.buffer = this.buffers.get(ready[Math.floor(Math.random() * ready.length)]);
@@ -209,7 +214,7 @@ export class SFX {
     this.amb = channel;
 
     const loop = LOOPS[kind];
-    if (loop && this.localPack) this.loadSample(loop.file).then((buffer) => {
+    if (loop) this.loadSample(loopFile(loop, this.localPack)).then((buffer) => {
       if (!buffer || this.amb !== channel) return;
       const source = c.createBufferSource(), wind = c.createGain(), now = c.currentTime;
       source.buffer = buffer; source.loop = true;

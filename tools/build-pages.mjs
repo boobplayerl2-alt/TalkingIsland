@@ -51,7 +51,7 @@ for (const file of files) {
   await mkdir(path.dirname(destination), { recursive: true });
   await cp(path.join(root, file), destination);
 }
-for (const dir of ['vendor/three', 'art/icons', 'art/mount-demo']) await cp(path.join(root, dir), path.join(out, dir), { recursive: true });
+for (const dir of ['vendor/three', 'art/icons', 'art/mount-demo', 'audio']) await cp(path.join(root, dir), path.join(out, dir), { recursive: true });
 await writeFile(path.join(out, 'index.html'), html.replace('<head>', '<head>\n<meta name="talking-island-static-build" content="pages">'));
 await writeFile(path.join(out, '.nojekyll'), '');
 console.log(`dist/: ${modules.size} игровых модулей, ${keys.size} моделей. SoundPack и локальная коллекция исключены.`);

@@ -261,6 +261,7 @@ function start(W) {
     return true;
   }
   const prep = (actor) => actor.root.traverse((o) => { if (o.isMesh && !o.userData.enemy && !o.isSprite) for (const m of [].concat(o.material)) blendReady(m); });
+  W.lookPrep = prep;                                        // тот же вид материалов заранее: зовёт прогрев на экране загрузки (js/preload.js)
   function fade(actor, k) {                                 // k: 1 — видна полностью, 0 — исчезла
     actor.root.traverse((o) => {
       if (!o.isMesh || o.userData.enemy) return;
