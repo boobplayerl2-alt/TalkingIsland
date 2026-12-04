@@ -11,14 +11,18 @@
 //  мини-карта, выход по лестнице и возврат после гибели работают как в других подземельях.
 //  Дары — наборы тех же ключей, что у древа талантов (js/talents.js, STAT_TEXT): statsFor в js/game/state.js
 //  прибавляет W.rogueMods() к бонусам героя. Особые дары (гроза, кольцо огня, взрыв костей) считает этот модуль.
+//  На время забега герой получает все умения своего класса (как в подземельях; при выходе возвращаются изученные).
+//  Автобой (кнопка в строке состояния, по умолчанию включён): игрок только бегает, обычные удары и умения
+//  срабатывают сами по ближним врагам. Рывки (умения типа charge) автобой не жмёт: они двигают героя.
 //  Арены трёх этажей стоят далеко за краем моря и собираются при первом входе из набора KayKit Dungeon.
 //  Вход: окно «Подземелья» (js/castle.js) зовёт W.rogue.card() и W.rogue.act(). Баланс — таблицы ниже.
 //  Проверка из консоли: __game.W.rogue.debug.clear() — закончить бой, .pick(n) — взять дар, .door(n) — войти в дверь.
 // ============================================================================
 import * as THREE from 'three';
 import { FILES, loadProp } from './assets.js';
-import { BOSSES, ZONES, CONFIG, QUALITY, CLASSES, rollGear } from './data.js';
-import { STAT_TEXT } from './talents.js';
+import { BOSSES, ZONES, SKILLS, CONFIG, QUALITY, CLASSES, rollGear } from './data.js';
+import { STAT_TEXT, scaleSkill, skillCost, paysHp } from './talents.js';
+import { profSkillOk } from './prof-data.js';
 import { forceElite } from './elites.js';
 import { fmtTime } from './trials.js';
 import { online, rogueGet, roguePost } from './net.js';
@@ -152,7 +156,7 @@ export function initRogue(W) {
     const n = Object.values(run.boons).reduce((a, v) => a + v, 0);
     hud.style.setProperty('--tc', '#9ad0ff');
     hud.innerHTML = `<span class="sh-tier">${run.floor + 1}</span><div><b>${F.name} · ${run.room + 1}/${ROOMS}</b><span>${line} · ${art('quality')}${run.shards}${run.revives ? ` · перьев ${run.revives}` : ''}</span>
-      <i class="sh-bar"><i style="width:${b && b.state !== 'dead' ? 100 * Math.max(0, b.hp) / b.st.hp : 100 * (run.floor * ROOMS + run.room) / (FLOORS.length * ROOMS)}%"></i></i></div><button type="button" class="btn rogue-list" title="Дары этого забега">Дары: ${n}</button>`;
+      <i class="sh-bar"><i style="width:${b && b.state !== 'dead' ? 100 * Math.max(0, b.hp) / b.st.hp : 100 * (run.floor * ROOMS + run.room) / (FLOORS.length * ROOMS)}%"></i></i></div><button type="button" class="btn rogue-auto${meta().auto !== false ? ' gold' : ''}" title="Автобой: герой сам бьёт и применяет умения, вы только бегаете">Авто: ${meta().auto !== false ? 'вкл' : 'выкл'}</button><button type="button" class="btn rogue-list" title="Дары этого забега">Дары: ${n}</button>`;
     hud.classList.toggle('boss', !!b && b.state !== 'dead');
     if (list.style.display !== 'none') showList();
   };
@@ -160,7 +164,7 @@ export function initRogue(W) {
     const rows = Object.entries(run?.boons ?? {}).map(([id, n]) => { const b = boonById[id]; return `<li style="--rc:${RAR[b.rar].color}">${art(b.icon)}<b>${b.name}${n > 1 ? ` ×${n}` : ''}</b><span>${boonText(b, n)}</span></li>`; });
     list.innerHTML = rows.length ? `<ul>${rows.join('')}</ul>` : '<p>Даров пока нет: их дают после боя.</p>';
   };
-  hud.addEventListener('click', (e) => { if (!e.target.closest('.rogue-list')) return; list.style.display = list.style.display === 'none' ? 'block' : 'none'; if (list.style.display !== 'none') showList(); sfx.play('click'); });
+  hud.addEventListener('click', (e) => { if (e.target.closest('.rogue-auto')) { meta().auto = meta().auto === false; sfx.play('click'); ui.log(meta().auto ? 'Автобой включён: герой сам бьёт и применяет умения.' : 'Автобой выключен.'); W.save(); showHud(); return; } if (!e.target.closest('.rogue-list')) return; list.style.display = list.style.display === 'none' ? 'block' : 'none'; if (list.style.display !== 'none') showList(); sfx.play('click'); });
 
   // ----- сборка арены этажа -----
   const local = new THREE.Object3D(), M = new THREE.Matrix4();
@@ -444,11 +448,20 @@ export function initRogue(W) {
     try { await enterFloor(); } catch (err) { console.warn('Бездна не собралась:', err); ui.log('Бездна не загрузилась.'); run = null; return; }
     W.mount?.dismount?.('Лошадь осталась у входа.');
     meta().runs++;
+    // все умения класса на время забега (как в js/dungeon.js); в сохранение идут изученные
+    run.learned = { skills: [...P.skills], bar: [...P.bar] };
+    G.dngBackup = { skills: run.learned.skills, bar: run.learned.bar };
+    const all = Object.keys(SKILLS).filter((id) => (!SKILLS[id].cls || SKILLS[id].cls === P.clsId) && profSkillOk(id, P));
+    P.skills = all;
+    const fresh = all.filter((id) => SKILLS[id].type && SKILLS[id].type !== 'passive' && !run.learned.bar.includes(id));
+    P.bar = [...run.learned.bar]; for (let i = 0; i < P.bar.length && fresh.length; i++) if (!P.bar[i]) P.bar[i] = fresh.shift();
+    P.cds = {};
     G.dng = true; G.dngZone = 'rogue';
     W.recalc(); P.hp = P.stats.maxHp; P.mp = P.stats.maxMp;
     hud.style.display = 'flex'; result.style.display = 'none';
     ui.banner(`Бездна · этаж 1: ${FLOORS[0].name}`);
     ui.log('Бездна: три этажа по шесть комнат. После боя — дар на этот забег и выбор двери. Гибель заканчивает забег. Лестница за спиной — выход в город.');
+    ui.log('Все умения класса выданы на время забега. Автобой включён: бегайте, герой бьёт и применяет умения сам. Выключить — кнопка «Авто» вверху.');
     if (up('gift')) { const F = FLOORS[0]; setLayout(PEACE_LAYOUT); setDoors(null); P.pos.set(F.ox, 0, F.oz + HZ - 5); P.hasMove = false; lastOk.copy(P.pos); run.phase = 'gift'; run.offer = { list: rollBoons(0), bonus: 0, start: true }; showOffer(); showHud(); }
     else enterRoom('fight');
     ui.refresh();
@@ -459,7 +472,8 @@ export function initRogue(W) {
     clearMobs();
     for (const a of arenas) if (a) { a.root.visible = false; for (const L of a.layouts) { for (const o of L.live) world.obst.remove(o); L.live = []; } }
     run = null; setLights(false);
-    G.dng = false; G.dngZone = null;
+    G.dng = false; G.dngZone = null; G.dngBackup = null;
+    if (r.learned) { P.skills = r.learned.skills; P.bar = r.learned.bar; }
     W.recalc(); P.hp = Math.min(P.hp, P.stats.maxHp); P.mp = Math.min(P.mp, P.stats.maxMp);
     hud.style.display = 'none'; pick.style.display = 'none'; list.style.display = 'none'; fade.classList.remove('on');
     if (!silent) { P.pos.set(r.back.x, 0, r.back.z + 2.5); P.hasMove = false; P.target = null; ui.banner('Вы вернулись в город'); }
@@ -488,6 +502,41 @@ export function initRogue(W) {
     if (reason === 'win') sfx.play('level');
   }
   result.addEventListener('click', (e) => { if (e.target.closest('button')) { result.style.display = 'none'; sfx.play('click'); } });
+
+  // ----- автобой: игрок бегает, удары и умения срабатывают сами -----
+  const cur = new THREE.Vector3(), mv = new THREE.Vector3();
+  function autoFight(dt, alive) {
+    if (meta().auto === false || !alive.length || P.dead || inside(P.pos.x, P.pos.z) === false) return;
+    const s = P.stats, dist = (e) => Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) - e.tpl.radius;
+    const seen = alive.filter((e) => e.actor && !world.obst.blocksAttack(P.pos, e.pos));
+    if (!seen.length) return;
+    let near = seen[0], nd = dist(near); for (const e of seen) { const d = dist(e); if (d < nd) { nd = d; near = e; } }
+    // обычный удар по ближнему врагу в пределах досягаемости; бежать герой при этом не перестаёт
+    if (!P.attackTarget && nd <= s.range && P.atkTimer <= 0 && !P.pending && P.lock <= 0 && P.dashT <= 0 && !P.channel) {
+      P.atkTimer = s.attackInterval; P.actor.attack(s.hitDelay); sfx.play(P.actor.actions?.draw ? 'draw' : CLASSES[P.clsId]?.ranged ? 'cast' : 'swing');
+      P.pending = { t: s.hitDelay, target: near }; P.target = near;
+    }
+    // умения: не чаще раза в 0,6 с, по одному; цель подставляется на место курсора
+    if ((run.autoT = (run.autoT || 0) - dt) > 0 || P.lock > 0 || P.dashT > 0 || P.channel) return;
+    for (const id of P.skills) {
+      const raw = SKILLS[id]; if (!raw?.type || raw.type === 'passive' || raw.type === 'charge' || (P.cds[id] || 0) > 0) continue;
+      const k = scaleSkill(P, raw), cost = skillCost(P, k);
+      if (paysHp(P) ? P.hp <= cost + P.stats.maxHp * 0.3 : P.mp < cost) continue;
+      let at = null;
+      if (k.type === 'cone') { if (nd <= k.range * 0.85) at = near.pos; }
+      else if (k.type === 'spin') { if (nd <= k.radius * 0.8) at = near.pos; }
+      else if (k.type === 'ground') {                        // туда, где врагов в круге больше всего
+        let best = 0;
+        for (const e of seen) { if (dist(e) > k.castRange) continue; let n = 0; for (const m of seen) if (Math.hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) <= k.radius) n += m.boss || m.elite ? 3 : 1; if (n > best) { best = n; at = e.pos; } }
+      } else if (k.type === 'buff') { if (nd <= 14 && P.rageT <= 0 && (!k.heal || P.hp < P.stats.maxHp * 0.7)) at = near.pos; }
+      if (!at) continue;
+      const hadMove = P.hasMove; cur.copy(G.cursor); mv.copy(P.move);
+      G.cursor.set(at.x, 0, at.z); W.castSkill(id); G.cursor.copy(cur);
+      if (hadMove) { P.move.copy(mv); P.hasMove = true; }       // бег не прерывается: герой продолжит путь после замаха
+      run.autoT = 0.6;
+      return;
+    }
+  }
 
   // ----- каждый кадр -----
   const hit = (e, mult) => { if (e.state !== 'dead' && e.actor && e.hp > 0) W.damageEnemy(e, mult, { skill: true, from: e.pos, forge: true }); };
@@ -524,6 +573,7 @@ export function initRogue(W) {
       ui.banner(`${BOSSES[F.boss.type].name} в ярости`); vfx.ring(b.pos, F.boss.color, 1, 16, 0.8); vfx.kick(0.7);
     }
     if ((run.hudT = (run.hudT || 0) + 1) % 12 === 0) showHud();
+    autoFight(dt, alive);
     // особые дары
     if (run.boons.storm && alive.length && (run.stormT -= dt) <= 0) {
       run.stormT = 4.5 - run.boons.storm; const e = alive[(Math.random() * alive.length) | 0];

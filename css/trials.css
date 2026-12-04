@@ -265,6 +265,9 @@
 /* Бездна (js/rogue.js): строка состояния, выбор дара, список даров, карточка в окне «Подземелья» */
 #game .rogue-hud { width: min(30em, 94vw); }
 #game .rogue-hud > div > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#game .rogue-hud .rogue-auto { margin-left: 0.8em; padding: 0.25em 0.7em; font-size: 0.85em; pointer-events: auto; white-space: nowrap; }
+#game .rogue-hud .rogue-auto + .rogue-list { margin-left: 0.3em; }
+#game .rogue-hud { width: min(36em, 96vw); }
 #game .rogue-hud .rogue-list { margin-left: 0.8em; padding: 0.25em 0.7em; font-size: 0.85em; pointer-events: auto; white-space: nowrap; }
 #game .rogue-hud .game-icon { width: 1em; vertical-align: -0.15em; margin-right: 0.15em; }
 #game .rogue-boons { position: absolute; left: 50%; top: 7.2em; transform: translateX(-50%); width: min(30em, 92vw); max-height: 46vh; overflow: auto; padding: 0.6em 0.9em; z-index: 31; color: #e8dfc8; }
