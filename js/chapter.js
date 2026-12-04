@@ -45,7 +45,7 @@ export function initChapter(W) {
     for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.2, 6), wood); const a = (i / 7) * Math.PI * 2; m.position.set(Math.cos(a) * 0.7, 1.2, Math.sin(a) * 0.7); m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); m.castShadow = true; g.add(m); }
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 6, 6), wood); pole.position.set(2.2, 3, 0); g.add(pole);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.2), cloth); flag.position.set(3.0, 4.6, 0); g.add(flag);
-    const light = new THREE.PointLight(0xff7a2a, 0, 26, 1.6); light.position.set(0, 3, 0); g.add(light);
+    const light = new THREE.PointLight(0xff7a2a, 0, 26, 1.6); light.position.set(f.x, 3, f.z);      // в сцену не добавляется: горящий костёр попадает в world.lights, свет даёт общий запас (js/game/loop.js)
     scene.add(g); world.obst.add(f.x, f.z, 1.6);
     const o = { kind: 'chapter', x: f.x, z: f.z, reach: 3.8, label: 'Сигнальный костёр орков', get action() { return burnt(f.id) ? 'Догорает' : wave ? 'Стража!' : 'Поджечь'; }, use: () => light_(f, o) };
     W.clickable(o, f.x, f.z, 1.6, 3.4);
@@ -66,7 +66,7 @@ export function initChapter(W) {
     ui.banner('Костёр горит — орки сбегаются!');
   }
   function waveTick() {
-    for (const s of fires) { const on = burnt(s.f.id) || wave?.f === s.f; s.light.intensity = on ? 40 : 0; if (on && Math.random() < 0.6) vfx.emit(s.f.x + (Math.random() - 0.5), 1.4, s.f.z + (Math.random() - 0.5), 0, 3 + Math.random() * 2, 0, 1.2, 0.5, 2.6, 1.3, 0.4); }
+    for (const s of fires) { const on = burnt(s.f.id) || wave?.f === s.f; const i = world.lights.indexOf(s.light); if (on && i < 0) world.lights.push(s.light); else if (!on && i >= 0) world.lights.splice(i, 1); if (on && Math.random() < 0.6) vfx.emit(s.f.x + (Math.random() - 0.5), 1.4, s.f.z + (Math.random() - 0.5), 0, 3 + Math.random() * 2, 0, 1.2, 0.5, 2.6, 1.3, 0.4); }
     if (!wave) return;
     if (wave.list.some((e) => e.state !== 'dead')) return;
     const q = st('m_c4');

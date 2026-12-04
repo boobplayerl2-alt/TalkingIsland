@@ -222,7 +222,9 @@ mvPosition = modelMatrix * mvPosition;
 	} }
 #endif
 #ifndef NO_TERRAIN
-	mvPosition.y += terrainH( mvPosition.xz );
+	#define TERRAIN_Y_DONE
+	float terrainY = terrainH( mvPosition.xz );      // высота считается один раз на вершину: формула длинная, второй вызов удваивал и сборку шейдера, и работу видеокарты
+	mvPosition.y += terrainY;
 #endif
 #ifdef TREE_FADE
 	vTW = mvPosition.xyz;
@@ -230,7 +232,7 @@ mvPosition = modelMatrix * mvPosition;
 mvPosition = viewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
-THREE.ShaderChunk.worldpos_vertex = THREE.ShaderChunk.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\t#ifndef NO_TERRAIN\n\tworldPosition.y += terrainH( worldPosition.xz );\n\t#endif');
+THREE.ShaderChunk.worldpos_vertex = THREE.ShaderChunk.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\t#ifndef NO_TERRAIN\n\t#ifdef TERRAIN_Y_DONE\n\tworldPosition.y += terrainY;\n\t#else\n\tworldPosition.y += terrainH( worldPosition.xz );\n\t#endif\n\t#endif');
 THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );',
   'vec4 terrainOrigin = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );\n\tterrainOrigin.y += terrainH( terrainOrigin.xz );\n\tvec4 mvPosition = viewMatrix * terrainOrigin;');
 // Для собственных шейдеров эффектов: та же формула и готовая строка подъёма
