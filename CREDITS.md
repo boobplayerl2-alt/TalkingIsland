@@ -93,3 +93,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Песчаные люди
 
 - `models/catalog/monster_dune_blade.glb`, `monster_dune_sentinel.glb` и `monster_dune_caster.glb`: оригинальные фигуры, вооружение, материалы, анимации и эффекты «Говорящего Острова», собранные в Blender.
+
+## Вождь Гхарр
+
+- `models/m_orc_warlord.glb`: пробная оригинальная модель для «Говорящего Острова» по описанию автора. Броня, вооружение, материалы, клипы и частицы удара собраны в Blender.

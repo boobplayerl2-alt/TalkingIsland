@@ -14,7 +14,8 @@ const cardByEntry = new Map(), entryByCard = new WeakMap(), thumbnails = new Map
 const pageSize = 24;
 const projectClipNames = { Idle: 'Ожидание', Run: 'Бег', Fly: 'Полёт', Bite: 'Укус', Cast: 'Дальняя атака', Death: 'Гибель', Attack: 'Атака', Wing_Flap: 'Взмах крыла',
   Sand_Punch: 'Песчаный удар', Sand_Whirl: 'Песчаный вихрь', Sand_Slam: 'Ударная волна',
-  Dune_Slash: 'Взмах саблей', Dune_Thrust: 'Выпад копьём', Dune_Cast: 'Песчаный снаряд' };
+  Dune_Slash: 'Взмах саблей', Dune_Thrust: 'Выпад копьём', Dune_Cast: 'Песчаный снаряд',
+  Gharr_Slash: 'Рубящий удар', Gharr_Slam: 'Удар по земле', Gharr_Roar: 'Рёв вождя' };
 let entries = [], page = 1;
 let active, current, mixer, clips = [], paused = false, autoRotate = false, pointer;
 let selection = 0;

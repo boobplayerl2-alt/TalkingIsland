@@ -103,6 +103,8 @@ def stone_material(title, colors):
 
 
 class Golem(Beast):
+    bevel_segments = 3
+
     def __init__(self, title, size, colors):
         material = stone_material(title, colors)
         super().__init__(title, size, material)
@@ -149,7 +151,7 @@ class Golem(Beast):
         obj = self.parts[-1]
         bpy.context.view_layer.objects.active = obj
         bevel = obj.modifiers.new("Скруглённые сколы", "BEVEL")
-        bevel.width, bevel.segments, bevel.angle_limit = .024, 3, .18
+        bevel.width, bevel.segments, bevel.angle_limit = .024, self.bevel_segments, .18
         bpy.ops.object.modifier_apply(modifier=bevel.name)
         normals = obj.modifiers.new("Плоскости среза", "WEIGHTED_NORMAL")
         normals.keep_sharp = True
