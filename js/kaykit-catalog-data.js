@@ -134,10 +134,10 @@ export const projectModels = [
   ['catalog/monster_dune_blade', 'Клинок дюн', 'monster', 'песчаные люди солёные дюны сабля', true],
   ['catalog/monster_dune_sentinel', 'Щитоносец дюн', 'monster', 'песчаные люди солёные дюны копьё щит', true],
   ['catalog/monster_dune_caster', 'Песчаный заклинатель', 'monster', 'песчаные люди солёные дюны маг посох', true],
-  ['m_orc_warlord', 'Вождь Гхарр', 'monster', 'босс большой земли пограничье орк топор пробная модель', true],
-].map(([key, name, kind, terms, embeddedClips = false]) => {
+  ['m_orc_warlord', 'Вождь Гхарр', 'monster', 'босс большой земли пограничье орк топор пробная модель', true, true],
+].map(([key, name, kind, terms, embeddedClips = false, fitIdle = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
-  return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };
+  return { filename, path, url: './' + path, name, kind, terms, embeddedClips, fitIdle, pack: projectPack };
 });
 
 export function collectionUrl(path) {
