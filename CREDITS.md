@@ -81,3 +81,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 - `audio/music/*.ogg`: музыка игры Flare — Brandon Morris, remaxim. Creative Commons Attribution-ShareAlike 3.0. Перекодирована для сайта, сама музыка не менялась.
 - `audio/sfx/*.ogg`: звуки игры Flare — Brandon Morris, Justin Jacobs, rubberduck и другие авторы Flare (https://github.com/flareteam/flare-game). CC-BY-SA 3.0. `audio/sfx/wind_ambient.ogg` — Luke.RUSTLTD, CC0.
 - Подробно: `audio/LICENSE.md`. Дома игра по-прежнему берёт свою музыку и звуки из `SoundPack`, они на сайт не попадают.
+
+## Новые модели зверей, пауков и огоньков
+
+- `models/catalog/monster_*.glb`: оригинальные геометрия, атласы и клипы «Говорящего Острова», собранные в Blender. Баран, секачи, пауки и огоньки используют округлые формы и палитры проекта.

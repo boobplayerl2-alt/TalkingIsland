@@ -116,6 +116,18 @@ export const projectModels = [
   ['catalog/agathion_spark', 'Агатион Искра', 'animal', 'фея питомец полёт огонь', true],
   ['catalog/agathion_stone', 'Агатион Камень', 'animal', 'фея питомец полёт кристалл', true],
   ['catalog/agathion_dew', 'Агатион Роса', 'animal', 'фея питомец полёт лист вода', true],
+  ['catalog/monster_ram', 'Дикий баран', 'animal', 'новая модель процедурные враги пастбища', true],
+  ['catalog/monster_tusker', 'Луговой секач', 'animal', 'новая модель процедурные враги прибрежные луга', true],
+  ['catalog/monster_stoneboar', 'Каменный вепрь', 'animal', 'новая модель процедурные враги каменистые холмы', true],
+  ['catalog/monster_sandboar', 'Песчаный секач', 'animal', 'новая модель процедурные враги солёные дюны', true],
+  ['catalog/monster_spiderling', 'Древесный паучок', 'monster', 'новая модель процедурные враги берёзовая опушка', true],
+  ['catalog/monster_spider', 'Чащобный паук', 'monster', 'новая модель процедурные враги паучья чаща', true],
+  ['catalog/monster_spitter', 'Паук-плевун', 'monster', 'новая модель процедурные враги паучья чаща', true],
+  ['catalog/monster_spider_queen', 'Большой паук', 'monster', 'новая модель процедурные враги паутинная поляна босс', true],
+  ['catalog/monster_seawisp', 'Морской огонёк', 'monster', 'новая модель процедурные враги прибрежные луга', true],
+  ['catalog/monster_minewisp', 'Рудничный огонёк', 'monster', 'новая модель процедурные враги старые выработки', true],
+  ['catalog/monster_icewisp', 'Ледяной огонёк', 'monster', 'новая модель процедурные враги ледник', true],
+  ['catalog/monster_forge_spark', 'Искра горна', 'monster', 'новая модель процедурные враги владыка горна', true],
 ].map(([key, name, kind, terms, embeddedClips = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
   return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };

@@ -12,7 +12,7 @@ const formats = byId('source-format'), kindFilter = byId('kind-filter');
 const previous = byId('previous-page'), next = byId('next-page');
 const cardByEntry = new Map(), entryByCard = new WeakMap(), thumbnails = new Map();
 const pageSize = 24;
-const projectClipNames = { Idle: 'Ожидание', Run: 'Бег', Bite: 'Укус', Death: 'Гибель', Attack: 'Атака', Wing_Flap: 'Взмах крыла' };
+const projectClipNames = { Idle: 'Ожидание', Run: 'Бег', Fly: 'Полёт', Bite: 'Укус', Cast: 'Дальняя атака', Death: 'Гибель', Attack: 'Атака', Wing_Flap: 'Взмах крыла' };
 let entries = [], page = 1;
 let active, current, mixer, clips = [], paused = false, autoRotate = false, pointer;
 let selection = 0;
