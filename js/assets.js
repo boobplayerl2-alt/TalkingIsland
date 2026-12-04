@@ -64,6 +64,7 @@ const LOCAL = document.querySelector('meta[name="talking-island-static-build"]')
 // Полный набор KayKit: эти файлы лежат только в папке models/ (в хранилище страницы claude.ai их нет, там остаётся прежний вид).
 // k_ — персонажи, a_ — общие анимации для скелетов Rig_Medium и Rig_Large, w_ — оружие.
 const LOCAL_ONLY = [
+  'm_harbor',                                                 // гавань Предела: корабль, причалы, верфь, башни (tools/pack-harbor.mjs)
   'm_camp', 'm_dungeon', 'm_town', 'd_hall', 'k_Barbarian', 'k_Knight', 'k_Mage', 'a_med_adv', 'k_Druid', 'k_Rogue_Hooded', 'k_Paladin_with_Helmet',
   'w_axe3', 'w_axe4', 'w_hammer3', 'w_hammer4', 'w_staff2', 'w_staff3', 'w_staff4', 'w_bow2', 'w_bow3', 'w_shield2', 'w_shield3', 'w_shield4', 'w_halberd',
   'w_bow_wood', 'w_bow_hunt', 'w_hammer_paladin',
@@ -78,6 +79,10 @@ const LOCAL_ONLY = [
   'k_4GTN_Forgotten',
   'b_chess',
   'catalog/agathion_spark', 'catalog/agathion_stone', 'catalog/agathion_dew',
+  'catalog/monster_ram', 'catalog/monster_tusker', 'catalog/monster_stoneboar', 'catalog/monster_sandboar',
+  'catalog/monster_spiderling', 'catalog/monster_spider', 'catalog/monster_spitter', 'catalog/monster_spider_queen',
+  'catalog/monster_seawisp', 'catalog/monster_minewisp', 'catalog/monster_icewisp', 'catalog/monster_forge_spark',
+  'catalog/monster_dune_blade', 'catalog/monster_dune_sentinel', 'catalog/monster_dune_caster',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -90,6 +95,8 @@ const GREM = { kind: 'humanoid', look: 'gremlin', attack: 'smash', legLen: 0.5, 
 const WOLF = { kind: 'quadruped', color: 0x7c8088, dark: 0x3d4046, eye: 0xffd24a, legH: 0.62, len: 0.85, girth: 0.27, legR: 0.07, stride: 16 };
 const BOAR = { kind: 'quadruped', variant: 'boar', color: 0x4a3526, dark: 0x241a14, eye: 0xff5a3a, legH: 0.42, len: 0.9, girth: 0.42, legR: 0.09, stride: 14 };
 const BEAST_ANIM = { idle: 'Idle', run: 'Run', attack: 'Bite', death: 'Death' };
+const WISP_ANIM = { ...BEAST_ANIM, run: 'Fly', attack: 'Cast' };
+const monster = (key, animations = BEAST_ANIM, scale = 1) => ({ model: FILES[`catalog/monster_${key}`], animations, scale });
 const SPIDER = { kind: 'spider', color: 0x2c2a30, dark: 0x16151a, mark: 0xb02a1a };
 const villager = (cloth, hood) => ({ ...HUMAN, look: 'rogue', attack: 'smash', weapon: 'club', cloth, hood });
 const K_ANIM = { idle: 'Idle', run: 'Running_A', death: 'Death_A' };
@@ -166,14 +173,15 @@ export const MANIFEST = {
   fox: { model: FILES.beast_fox, animations: BEAST_ANIM, build: { ...WOLF, color: 0xc8642a, dark: 0x5a2a12, scale: 0.7 } },
   boarlet: { model: FILES.beast_boarlet, animations: BEAST_ANIM, build: { ...BOAR, scale: 0.78 } },
   badger: { model: FILES.beast_badger, animations: BEAST_ANIM, build: { ...BOAR, color: 0x76767a, dark: 0x1c1c20, scale: 0.68 } },
-  ram: { build: { ...BOAR, color: 0xd8d2c4, dark: 0x6a6258, eye: 0xffd24a, horns: true, scale: 0.95 } },
-  tusker: { build: { ...BOAR, scale: 1.2 } },
-  stoneboar: { build: { ...BOAR, color: 0x6c6a66, dark: 0x3a3836, scale: 1.2 } },
+  ram: { ...monster('ram'), build: { ...BOAR, color: 0xd8d2c4, dark: 0x6a6258, eye: 0xffd24a, horns: true, scale: 0.95 } },
+  tusker: { ...monster('tusker'), build: { ...BOAR, scale: 1.2 } },
+  stoneboar: { ...monster('stoneboar'), build: { ...BOAR, color: 0x6c6a66, dark: 0x3a3836, scale: 1.2 } },
   agathion_spark: { model: FILES['catalog/agathion_spark'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0xffaa44 } },
   agathion_stone: { model: FILES['catalog/agathion_stone'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0x9aca9c } },
   agathion_dew: { model: FILES['catalog/agathion_dew'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0x68d1ed } },
-  seawisp: { build: { kind: 'wisp', color: 0x4fe0ff } },
-  minewisp: { build: { kind: 'wisp', color: 0xffa24a } },
+  seawisp: { ...monster('seawisp', WISP_ANIM, 1.55), build: { kind: 'wisp', color: 0x4fe0ff } },
+  minewisp: { ...monster('minewisp', WISP_ANIM, 1.55), build: { kind: 'wisp', color: 0xffa24a } },
+  forge_spark: { ...monster('forge_spark', WISP_ANIM, 1.3), build: { kind: 'wisp', color: 0xffa24a } },
   // Люди и великаны
   // Праздник на площади города: артист, зрители, силач
   fest_clown: { build: villager(0xb03a3a, 0xe8d24a), ...K('Clown', { idle: 'Cheering', run: 'Walking_A' }) },
@@ -216,10 +224,10 @@ export const MANIFEST = {
   minion: { build: { ...GREM, skin: 0x8aa84a, scale: 0.78 }, ...K('OrcRaider', A_FIST, { scale: 0.55, tint: 0xd8ff9a }) },
   gremlin_king: { build: { ...GREM, skin: 0x5a8a34, cloth: 0x7a2c22, crown: true, scale: 2.3, stride: 9 }, ...K('OrcBrute', A_BIG, { rig: 'large', scale: 0.9, attach: [hand('w_axe2', { scale: 1.6 })] }) },
   // Пауки
-  spiderling: { build: { ...SPIDER, color: 0x4a4038, dark: 0x2a2420, mark: 0xc8a23a, scale: 0.55 } },
-  spider: { build: { ...SPIDER, scale: 1 } },
-  spitter: { build: { ...SPIDER, color: 0x2c3a26, dark: 0x161e14, mark: 0x7dff4a, eye: 0x7dff4a, scale: 0.95 } },
-  spider_queen: { build: { ...SPIDER, color: 0x1e1a22, dark: 0x0e0c10, mark: 0xd8281a, scale: 2.6, stride: 9 } },
+  spiderling: { ...monster('spiderling'), build: { ...SPIDER, color: 0x4a4038, dark: 0x2a2420, mark: 0xc8a23a, scale: 0.55 } },
+  spider: { ...monster('spider'), build: { ...SPIDER, scale: 1 } },
+  spitter: { ...monster('spitter', { ...BEAST_ANIM, attack: 'Cast' }), build: { ...SPIDER, color: 0x2c3a26, dark: 0x161e14, mark: 0x7dff4a, eye: 0x7dff4a, scale: 0.95 } },
+  spider_queen: { ...monster('spider_queen', BEAST_ANIM, 2.25), build: { ...SPIDER, color: 0x1e1a22, dark: 0x0e0c10, mark: 0xd8281a, scale: 2.6, stride: 9 } },
   // Гномы
   miner: { build: { ...DWARF, attack: 'smash', weapon: 'pick', helmet: true, steel: 0x6a5a48, trim: 0x8a7a5a, cloth: 0x3a2c20, beard: 0xb8642a, scale: 0.92 }, ...K('Engineer', { ...A_2H, attack: 'Pickaxe' }, { scale: 0.82, attach: [hand('w_hammer')] }) },
   guard: { build: { ...DWARF, attack: 'slash', helmet: true, steel: 0x5a6068, trim: 0x9aa0a8, beard: 0x3a2a1c, scale: 0.98 }, ...K('Engineer', A_1H, { scale: 0.86, tint: 0xa8b4c8, attach: [hand('w_sword'), offhand('w_shield')] }) },
@@ -232,7 +240,7 @@ export const MANIFEST = {
     ...K('4GTN_Forgotten', { idle: 'Idle_A', run: 'Running_A', death: 'Death_A' }, { rig: 'large', scale: 0.3 }) },
   // ----- Большая земля (js/mainland-data.js): те же модели KayKit в своих оттенках и с другим оружием -----
   dunewolf: { model: FILES.beast_forest_wolf ?? FILES.m_wolf, scale: FILES.beast_forest_wolf ? 1.05 : 1.4, tint: 0xf0d8a0, animations: BEAST_ANIM, build: { ...WOLF, color: 0xb89a62, dark: 0x6a5434, scale: 1.05 } },
-  sandboar: { build: { ...BOAR, color: 0xa88a5a, dark: 0x5a4a30, scale: 1.3 } },
+  sandboar: { ...monster('sandboar'), build: { ...BOAR, color: 0xa88a5a, dark: 0x5a4a30, scale: 1.3 } },
   orc_scout: { build: { ...GREM, scale: 1.25 }, ...K('OrcRaider', A_1H, { scale: 0.95, tint: 0xe8d8b0, attach: [hand('w_dagger')] }) },
   orc_raider: { build: { ...GREM, cloth: 0x6a2a1a, scale: 1.35 }, ...K('OrcRaider', A_1H, { scale: 1.05, attach: [hand('w_axe2'), offhand('w_shield')] }) },
   orc_thrower: { build: { ...GREM, weapon: 'sling', cloth: 0x4a3a2a, attack: 'shoot', scale: 1.3 }, ...K('OrcRaider', A_THROW, { scale: 1.0, tint: 0xd8c8a0 }) },
@@ -245,12 +253,15 @@ export const MANIFEST = {
   ice_witch: { build: villager(0x8ab8d8, 0x4a6a8a), ...K('Witch', A_MAGIC, { tint: 0xbfe0ff, attach: [hand('w_wand')] }) },
   frost_golem: { build: { kind: 'humanoid', look: 'giant', attack: 'smash', scale: 1.5, stride: 8, legLen: 0.85, torsoH: 1.0, torsoW: 0.62, armLen: 1.2, headR: 0.27 }, ...K('FrostGolem', A_BIGFIST, { rig: 'large', scale: 0.95, tint: 0xd8f0ff }) },
   frost_colossus: { build: { kind: 'humanoid', look: 'giant', attack: 'smash', scale: 2.4, stride: 7, legLen: 0.85, torsoH: 1.0, torsoW: 0.62, armLen: 1.2, headR: 0.27 }, ...K('FrostGolem', A_BIGFIST, { rig: 'large', scale: 1.55, tint: 0xa8d8ff }) },
-  icewisp: { build: { kind: 'wisp', color: 0xbfe8ff } },
+  icewisp: { ...monster('icewisp', WISP_ANIM, 1.55), build: { kind: 'wisp', color: 0xbfe8ff } },
   ghoul: { build: { ...HUMAN, look: 'rogue', attack: 'smash', cloth: 0x3a4a34, hood: 0x2a3424 }, ...K('Caveman', A_FIST, { tint: 0x9ab88a }) },
   death_knight: { build: { ...HUMAN, look: 'knight', cloth: 0x2a2a34 }, ...K('Skeleton_Warrior', A_1H, { tint: 0x7a6a9a, scale: 1.18, attach: [hand('w_sword2'), offhand('w_shield4')] }) },
   dark_witch: { build: villager(0x3a2a3a, 0x1a141a), ...K('Witch', A_MAGIC, { tint: 0x9a7aa8, attach: [hand('w_staff3')] }) },
   lich_king: { build: villager(0x2a1a3a, 0x140c1a), ...K('Necromancer', A_MAGIC, { scale: 2.3, tint: 0xb8a8ff, attach: [hand('w_staff4')] }) },
   npc_savva: { model: FILES.npc_savva, rig: 'medium', animations: { idle: 'Idle_B' }, build: villager(0x304865, 0x4b3b32) },
+  dune_blade: { ...monster('dune_blade', { ...BEAST_ANIM, attack: 'Dune_Slash' }), build: { ...villager(0x975044, 0xb18152), attack: 'slash', weapon: 'sword', scale: 0.9 } },
+  dune_sentinel: { ...monster('dune_sentinel', { ...BEAST_ANIM, attack: 'Dune_Thrust' }), build: { ...villager(0x4a655a, 0xb18152), attack: 'slash', weapon: 'sword' } },
+  dune_caster: { ...monster('dune_caster', { ...BEAST_ANIM, attack: 'Dune_Cast' }), build: { ...villager(0x62556e, 0xbd956d), attack: 'shoot' } },
 };
 // Горожане Причала Ветров (расставляет js/world/town.js): весь набор героев и жителей KayKit в разных нарядах и за разными занятиями.
 // Строка: ключ, модель набора, анимация покоя, цвет заглушки, прочее (hide: что снять, tint: оттенок, attach: что в руках, walk: походка, scale).

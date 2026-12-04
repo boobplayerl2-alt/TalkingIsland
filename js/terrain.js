@@ -6,6 +6,7 @@
 //  JS нужна камере, курсору и подписям. Меняя одну, меняйте и вторую.
 // ============================================================================
 import * as THREE from 'three';
+import { mainH, MAIN_GLSL } from './terrain-mainland.js';      // рельеф Большой земли: своя формула для всего, что западнее x = −4500
 import { CONFIG, CAMP, LAIRS, BELFRY, FARM, COAST, islandR, BROOK, CROSSING, distToBrook, HAMLETS, PONDS, CAMPSITES, STEADS, CIRCUS } from './data.js';
 
 // Ровные площадки: [x, z, радиус ровного места, радиус, где рельеф уже в полную силу]
@@ -62,7 +63,7 @@ export function cityH(x, z) {
   const k = clamp01((9.5 - Math.min(dx, dz)) / 2), r = Math.hypot(dx, dz) * (1 - k) + Math.max(dx, dz) * k;
   return r >= L.outer[1] ? 0 : L.step * (clamp01((L.outer[1] - r) / (L.outer[1] - L.outer[0])) + clamp01((L.inner[1] - r) / (L.inner[1] - L.inner[0])));
 }
-export function groundH(x, z) { return ponds(x, z, brook(x, z, hills(x, z))) + cityH(x, z); }
+export function groundH(x, z) { if (x < -4500) return mainH(x, z); return ponds(x, z, brook(x, z, hills(x, z))) + cityH(x, z); }
 function hills(x, z) {
   let m = 1;
   for (const f of FLATS) { m *= smooth(f[2], f[3], Math.hypot(x - f[0], z - f[1])); if (m <= 0) return 0; }
@@ -99,7 +100,9 @@ const vec2 TERRAIN_BROOK[${BROOK.length}] = vec2[${BROOK.length}](${BROOK.map((b
 float terrainHills(vec2 p);
 float terrainBrook(vec2 p);
 ${PONDS.length ? `const vec3 TERRAIN_PONDS[${PONDS.length}] = vec3[${PONDS.length}](${PONDS.map((p) => `vec3(${p.x.toFixed(2)}, ${p.z.toFixed(2)}, ${f(p.r)})`).join(', ')});` : ''}
+${MAIN_GLSL}
 float terrainH(vec2 p) {
+  if (p.x < -4500.0) return mainH(p);                       // Большая земля (js/terrain-mainland.js)
   float h = terrainBrook(p);
   ${PONDS.length ? `for (int i = 0; i < ${PONDS.length}; i++) {
     float r = TERRAIN_PONDS[i].z, d = distance(p, TERRAIN_PONDS[i].xy);

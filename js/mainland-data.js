@@ -13,23 +13,35 @@ export const OUTPOSTS = [
   { id: 'm_out2', name: 'Последний бастион', x: MAIN.x - 10, z: MAIN.z - 250, r: 26 },
 ];
 export const inMainland = (x, z) => Math.abs(x - MAIN.x) < MAIN.hw + 300 && Math.abs(z - MAIN.z) < MAIN.hh + 300;
-// берег материка: прямоугольник со скруглёнными, изрезанными краями
-export function onMainland(x, z, pad = 0) {
-  const dx = Math.abs(x - MAIN.x), dz = Math.abs(z - MAIN.z);
-  const wob = Math.sin(z * 0.013) * 22 + Math.sin(z * 0.041 + 1) * 9, wobz = Math.sin(x * 0.017 + 2) * 20 + Math.sin(x * 0.05) * 8;
-  const ex = MAIN.hw + wob - pad, ez = MAIN.hh + wobz - pad;
-  if (dx > ex || dz > ez) return false;
-  const c = 120, ox = dx - (ex - c), oz = dz - (ez - c);                  // скруглённые углы
-  return !(ox > 0 && oz > 0 && Math.hypot(ox, oz) > c);
+// Берег материка: радиус от центра по 24 направлениям (0 — восток, 90° — юг, шаг 15°) плюс мелкая изрезанность.
+// Юг: бухта гавани между двумя мысами; юго-восток: полуостров стана вождя; восток: язык ледника между двумя заливами;
+// северо-восток: мыс цитадели; север: бухта мёртвого берега; запад: глубокий залив у перевалов. Та же таблица уходит в шейдер рельефа (js/terrain-mainland.js).
+export const M_COAST = [560, 500, 600, 745, 600, 715, 668, 712, 680, 735, 600, 520, 560, 455, 590, 715, 640, 705, 660, 720, 755, 740, 560, 500];
+export function coastR(angle) {
+  const TAU = Math.PI * 2, a = ((angle % TAU) + TAU) % TAU, fi = a / (TAU / 24), i = Math.floor(fi) % 24, t = fi - Math.floor(fi), s = (1 - Math.cos(t * Math.PI)) * 0.5;
+  return M_COAST[i] * (1 - s) + M_COAST[(i + 1) % 24] * s + Math.sin(a * 11 + 0.6) * 9 + Math.sin(a * 23 + 1.9) * 5 + Math.sin(a * 41) * 2.5;
 }
+// сколько шагов от точки до берега вглубь суши (в море — отрицательное)
+export const shoreDist = (x, z) => coastR(Math.atan2(z - MAIN.z, x - MAIN.x)) - Math.hypot(x - MAIN.x, z - MAIN.z);
+export const onMainland = (x, z, pad = 0) => shoreDist(x, z) > pad;
+// Причал гавани: настил от берега в бухту. z0–z1 — где лежит настил, hw — полуширина прохода, top — высота настила над водой.
+// По нему ходят: герой может стоять либо на суше (в 6 шагах от кромки), либо на причале. Рельеф под настилом поднят (js/terrain-mainland.js).
+export const PIER_WALK = { x: HARBOR.x, z0: HARBOR.z + 50, z1: HARBOR.z + 104, hw: 1.6, top: 0.42 };
+export const onPier = (x, z, pad = 0) => Math.abs(x - PIER_WALK.x) < PIER_WALK.hw + pad && z > PIER_WALK.z0 - 12 && z < PIER_WALK.z1 - 1.5 + pad;
+export const mainWalkable = (x, z) => shoreDist(x, z) > 6 || onPier(x, z);
 export const inHarbor = (p) => Math.hypot(p.x - HARBOR.x, p.z - HARBOR.z) < HARBOR.r || OUTPOSTS.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r);
 
-// пояса с юга на север, районы: центр, запад, восток
-const ROWS = [[MAIN.z + 220, ['m1', 'm2', 'm3']], [MAIN.z - 240, ['m4', 'm5', 'm6']], [-1e9, ['m7', 'm8', 'm9']]];
+// Пояса с юга на север, районы: центр, запад, восток. Границы — волнистые линии, а не сетка:
+// по ним же идут кряжи рельефа (js/terrain-mainland.js) и смена земли (js/world/mainland-ground.js).
+export const rowZ1 = (dx) => 222 + 26 * Math.sin(dx * 0.0125 + 0.6) + 12 * Math.sin(dx * 0.031 + 2.0);     // Пограничье | Ледяные кряжи
+export const rowZ2 = (dx) => -236 + 24 * Math.sin(dx * 0.0115 + 2.4) + 11 * Math.sin(dx * 0.033 + 0.7);    // Ледяные кряжи | Мёртвые земли
+export const colXW = (dz) => -190 + 30 * Math.sin(dz * 0.0105 + 1.0) + 12 * Math.sin(dz * 0.027);          // запад | центр
+export const colXE = (dz) => 190 + 28 * Math.sin(dz * 0.011 + 3.0) + 12 * Math.sin(dz * 0.029 + 1.0);      // центр | восток
+const ROWS = [['m1', 'm2', 'm3'], ['m4', 'm5', 'm6'], ['m7', 'm8', 'm9']];
 export function mainZoneAt(x, z) {
   if (Math.hypot(x - HARBOR.x, z - HARBOR.z) < HARBOR.r + 6) return 'harbor';
-  const row = ROWS.find(([z0]) => z > z0)[1], dx = x - MAIN.x;
-  return dx < -190 ? row[1] : dx > 190 ? row[2] : row[0];
+  const dx = x - MAIN.x, dz = z - MAIN.z, row = ROWS[dz > rowZ1(dx) ? 0 : dz > rowZ2(dx) ? 1 : 2];
+  return dx < colXW(dz) ? row[1] : dx > colXE(dz) ? row[2] : row[0];
 }
 
 const melee = { range: 2.3, attackInterval: 1.4, windup: 0.35, aggro: 13 };
@@ -37,7 +49,8 @@ const none = { p: 0, mix: {} };
 export const M_ZONES = {
   harbor: { name: 'Гавань Предела', lv: [11, 40], tint: '#8a8170', amb: 'coast', packs: 0, mobs: [], veg: none, safe: true, main: true },
   m1: { name: 'Солёные дюны', lv: [11, 14], tint: '#c8b27a', amb: 'coast', packs: 16, main: true, veg: none,
-    mobs: [{ t: 'dunewolf', lv: [11, 13], w: 3 }, { t: 'sandboar', lv: [12, 14], w: 2 }, { t: 'orc_scout', lv: [13, 14], w: 2 }] },
+    mobs: [{ t: 'dunewolf', lv: [11, 13], w: 3 }, { t: 'sandboar', lv: [12, 14], w: 2 }, { t: 'orc_scout', lv: [13, 14], w: 2 },
+      { t: 'dune_blade', lv: [11, 13], w: 2 }, { t: 'dune_sentinel', lv: [12, 14], w: 2 }, { t: 'dune_caster', lv: [13, 14], w: 2 }] },
   m2: { name: 'Орочьи пустоши', lv: [14, 17], tint: '#9a7a4a', amb: 'ravine', packs: 18, main: true, veg: none,
     mobs: [{ t: 'orc_raider', lv: [14, 16], w: 3 }, { t: 'orc_thrower', lv: [15, 17], w: 2 }, { t: 'orc_shaman', lv: [16, 17], w: 1 }] },
   m3: { name: 'Стан вождя', lv: [17, 20], tint: '#7a5a3a', amb: 'ravine', packs: 18, main: true, veg: none,
@@ -77,6 +90,9 @@ export const M_ENEMIES = {
   bone_golem: { name: 'Курганный голем', model: 'skel_golem', speed: 5, radius: 1.2, height: 3.6, hp: 3, atk: 1.5, xp: 2.5, trophy: 'amulet', ...melee, range: 3.4, attackInterval: 2.1, windup: 0.6 },
   death_knight: { name: 'Рыцарь смерти', model: 'death_knight', speed: 6, radius: 0.9, height: 2.6, hp: 1.5, atk: 1.25, xp: 1.4, trophy: 'coinpurse', ...melee, range: 2.6 },
   dark_witch: { name: 'Ведьма тлена', model: 'dark_witch', speed: 5.4, radius: 0.75, height: 2.4, hp: 0.85, atk: 1.3, trophy: 'spark', aggro: 18, range: 14, attackInterval: 2.1, windup: 0.6, ranged: true, projectile: 'orb', projectileSpeed: 16 },
+  dune_blade: { name: 'Клинок дюн', model: 'dune_blade', speed: 7.1, radius: 0.7, height: 2.05, hp: 0.9, trophy: 'amulet', ...melee, attackInterval: 1.25 },
+  dune_sentinel: { name: 'Щитоносец дюн', model: 'dune_sentinel', speed: 5.5, radius: 0.84, height: 2.26, hp: 1.35, trophy: 'ore', ...melee, range: 2.75, windup: 0.48, attackInterval: 1.65 },
+  dune_caster: { name: 'Песчаный заклинатель', model: 'dune_caster', speed: 5.2, radius: 0.7, height: 2.32, hp: 0.8, atk: 1.08, trophy: 'spark', aggro: 16, range: 12, attackInterval: 2.25, windup: 0.6, ranged: true, projectile: 'orb', projectileSpeed: 13 },
 };
 
 export const M_LAIRS = {

@@ -128,9 +128,16 @@ export const projectModels = [
   ['catalog/monster_minewisp', 'Рудничный огонёк', 'monster', 'новая модель процедурные враги старые выработки', true],
   ['catalog/monster_icewisp', 'Ледяной огонёк', 'monster', 'новая модель процедурные враги ледник', true],
   ['catalog/monster_forge_spark', 'Искра горна', 'monster', 'новая модель процедурные враги владыка горна', true],
-].map(([key, name, kind, terms, embeddedClips = false]) => {
+  ['catalog/golem_dune_guard', 'Страж дюн', 'monster', 'песчаные големы песчаник кулак песок', true],
+  ['catalog/golem_sand_whirl', 'Песчаный вихрь', 'monster', 'песчаные големы песок полёт пыль смерч', true],
+  ['catalog/golem_salt_colossus', 'Соляной колосс', 'monster', 'песчаные големы солёные дюны ударная волна', true],
+  ['catalog/monster_dune_blade', 'Клинок дюн', 'monster', 'песчаные люди солёные дюны сабля', true],
+  ['catalog/monster_dune_sentinel', 'Щитоносец дюн', 'monster', 'песчаные люди солёные дюны копьё щит', true],
+  ['catalog/monster_dune_caster', 'Песчаный заклинатель', 'monster', 'песчаные люди солёные дюны маг посох', true],
+  ['m_orc_warlord', 'Вождь Гхарр', 'monster', 'босс большой земли пограничье орк топор пробная модель', true, true],
+].map(([key, name, kind, terms, embeddedClips = false, fitIdle = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
-  return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };
+  return { filename, path, url: './' + path, name, kind, terms, embeddedClips, fitIdle, pack: projectPack };
 });
 
 export function collectionUrl(path) {

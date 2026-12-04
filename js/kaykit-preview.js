@@ -30,8 +30,16 @@ export async function loadModel(entry) {
     disposeModel({ group: model });
     ({ scene: model } = await loader.loadAsync(collectionUrl(mannequin)));
   }
+  const idle = entry.fitIdle && original.animations.find(clip => /^idle(?:_a)?$/i.test(clip.name));
+  const fitting = idle ? new THREE.AnimationMixer(model) : null;
+  if (fitting) {
+    fitting.clipAction(idle).play();
+    fitting.setTime(idle.duration * .2);
+  }
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model, true);
+  fitting?.stopAllAction();
+  fitting?.uncacheRoot(model);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
   const scale = 1.65 / (Math.max(size.x, size.y, size.z) || 1);
@@ -41,7 +49,7 @@ export async function loadModel(entry) {
   group.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
   const flat = size.y < .38 * Math.max(size.x, size.z);
   const focusY = Math.max(.17, size.y * scale * .53);
-  return { group, model, clips: original.animations, isClipPack, flat, focusY, embeddedClips: entry.embeddedClips };
+  return { group, model, clips: original.animations, isClipPack, flat, focusY, fitIdle: entry.fitIdle, embeddedClips: entry.embeddedClips };
 }
 
 export function disposeModel({ group }) {
@@ -127,11 +135,11 @@ export function createView(canvas, stage = false) {
     scene.add(ring);
   }
 
-  let yaw, elevation, distance, flat;
+  let yaw, elevation, distance, flat, frameDistance;
   function reset() {
     yaw = stage ? .43 : .36;
     elevation = flat ? .52 : stage ? .20 : .13;
-    distance = stage ? 4.65 : 3.7;
+    distance = frameDistance ?? (stage ? 4.65 : 3.7);
   }
   reset();
 
@@ -140,6 +148,7 @@ export function createView(canvas, stage = false) {
     frame(model) {
       flat = model.flat;
       target.y = model.focusY;
+      frameDistance = stage && model.fitIdle ? 3.7 : undefined;
       reset();
     },
     orbit(horizontal, vertical) {

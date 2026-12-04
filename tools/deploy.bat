@@ -46,18 +46,35 @@ if errorlevel 1 (
   if errorlevel 1 ( echo Коммит не удался. & pause & exit /b 1 )
 )
 
-rem ----- слияние в main -----
+rem ----- сначала свежий main вливается в текущую ветку -----
+rem Журналы PROGRESS.md и CREDITS.md пополняют сразу несколько чатов. Для них слияние
+rem объединяет строки обеих сторон (merge=union), вместо конфликта. Правило лежит во временном
+rem файле и действует только на это слияние.
+set "ATTR=%TEMP%\talkingisland-merge.attr"
+(echo PROGRESS.md merge=union)> "!ATTR!"
+(echo CREDITS.md merge=union)>> "!ATTR!"
 "%GIT%" fetch origin
+"%GIT%" -c core.attributesFile="!ATTR!" merge --no-edit origin/main -m "Слияние свежего main в !BR!"
+if errorlevel 1 (
+  echo.
+  echo Конфликт при слиянии со свежим main. Слияние отменено, ничего не отправлено.
+  "%GIT%" diff --name-only --diff-filter=U
+  "%GIT%" merge --abort
+  echo Позовите Claude и покажите этот экран.
+  pause & exit /b 1
+)
+
+rem ----- ветка уже содержит main, поэтому её слияние в main проходит без конфликтов -----
 if /i not "!BR!"=="main" (
   "%GIT%" checkout main || ( echo Не удалось перейти на main. & pause & exit /b 1 )
   "%GIT%" merge --ff-only origin/main
   "%GIT%" merge --no-ff "!BR!" -m "Слияние !BR! в main"
   if errorlevel 1 (
     echo.
-    echo Конфликт при слиянии. Слияние отменено, ничего не отправлено.
+    echo Не удалось слить ветку в main. Слияние отменено, ничего не отправлено.
     "%GIT%" merge --abort
     "%GIT%" checkout "!BR!"
-    echo Откройте GitHub Desktop или позовите Claude.
+    echo Позовите Claude и покажите этот экран.
     pause & exit /b 1
   )
 )

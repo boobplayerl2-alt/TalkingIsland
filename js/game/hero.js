@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeSkillFx } from '../skillfx.js';
 import { CONFIG, SKILLS, islandR } from '../data.js';
-import { onMainland } from '../mainland-data.js';
+import { mainWalkable } from '../mainland-data.js';
 import { skillCost, paysHp, scaleSkill } from '../talents.js';
 
 export async function initHero(W) {
@@ -264,8 +264,8 @@ function updatePlayer(dt) {
 
   world.obst.push(P.pos, P_RADIUS);
   const lim = islandR(Math.atan2(P.pos.z, P.pos.x)) - 4, r = Math.hypot(P.pos.x, P.pos.z);
-  if (P.pos.x < -4500) {                                   // Большая земля: не дальше её берега (js/mainland-data.js)
-    if (onMainland(P.pos.x, P.pos.z, 6)) (W.lastMainPos ??= P.pos.clone()).copy(P.pos); else if (W.lastMainPos) P.pos.copy(W.lastMainPos);
+  if (P.pos.x < -4500) {                                   // Большая земля: не дальше её берега и причала (js/mainland-data.js)
+    if (mainWalkable(P.pos.x, P.pos.z)) (W.lastMainPos ??= P.pos.clone()).copy(P.pos); else if (W.lastMainPos) P.pos.copy(W.lastMainPos);
   } else if (r > lim && !G.dng && !G.castle && !G.chess) { P.pos.x *= lim / r; P.pos.z *= lim / r; }
 
   P.actor.setState(moving ? 'run' : P.combatT > 0 && P.actor.actions?.aim ? 'aim' : 'idle');      // лучник в бою стоит с поднятым луком
