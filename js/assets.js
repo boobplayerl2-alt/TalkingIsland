@@ -81,6 +81,7 @@ const LOCAL_ONLY = [
   'catalog/monster_ram', 'catalog/monster_tusker', 'catalog/monster_stoneboar', 'catalog/monster_sandboar',
   'catalog/monster_spiderling', 'catalog/monster_spider', 'catalog/monster_spitter', 'catalog/monster_spider_queen',
   'catalog/monster_seawisp', 'catalog/monster_minewisp', 'catalog/monster_icewisp', 'catalog/monster_forge_spark',
+  'catalog/monster_dune_blade', 'catalog/monster_dune_sentinel', 'catalog/monster_dune_caster',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -257,6 +258,9 @@ export const MANIFEST = {
   dark_witch: { build: villager(0x3a2a3a, 0x1a141a), ...K('Witch', A_MAGIC, { tint: 0x9a7aa8, attach: [hand('w_staff3')] }) },
   lich_king: { build: villager(0x2a1a3a, 0x140c1a), ...K('Necromancer', A_MAGIC, { scale: 2.3, tint: 0xb8a8ff, attach: [hand('w_staff4')] }) },
   npc_savva: { model: FILES.npc_savva, rig: 'medium', animations: { idle: 'Idle_B' }, build: villager(0x304865, 0x4b3b32) },
+  dune_blade: { ...monster('dune_blade', { ...BEAST_ANIM, attack: 'Dune_Slash' }), build: { ...villager(0x975044, 0xb18152), attack: 'slash', weapon: 'sword', scale: 0.9 } },
+  dune_sentinel: { ...monster('dune_sentinel', { ...BEAST_ANIM, attack: 'Dune_Thrust' }), build: { ...villager(0x4a655a, 0xb18152), attack: 'slash', weapon: 'sword' } },
+  dune_caster: { ...monster('dune_caster', { ...BEAST_ANIM, attack: 'Dune_Cast' }), build: { ...villager(0x62556e, 0xbd956d), attack: 'shoot' } },
 };
 // Горожане Причала Ветров (расставляет js/world/town.js): весь набор героев и жителей KayKit в разных нарядах и за разными занятиями.
 // Строка: ключ, модель набора, анимация покоя, цвет заглушки, прочее (hide: что снять, tint: оттенок, attach: что в руках, walk: походка, scale).

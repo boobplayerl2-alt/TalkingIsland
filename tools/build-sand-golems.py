@@ -477,17 +477,17 @@ def animate(model, rig, kind, particles):
     return layers, attack
 
 
-def preview(lineup):
+def preview(lineup, *, spacing=3.65, pedestal=1.62, width=11.6, frame=23):
     scene = bpy.context.scene
     ground = bpy.data.materials.new("Песчаная площадка")
     ground.use_nodes = True
     ground.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (.20, .122, .078, 1)
     for i, (rig, layers, attack) in enumerate(lineup):
-        rig.location.x = (i - 1) * 3.65
+        rig.location.x = (i - 1) * spacing
         rig.rotation_euler.z = (-.27, .12, .29)[i]
         for key, layer in layers.items():
             layer.mute = key != attack
-        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.62, depth=.13,
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=pedestal, depth=.13,
                                            location=(rig.location.x, -.04, -.082))
         bpy.context.object.data.materials.append(ground)
         bevel = bpy.context.object.modifiers.new("Мягкий край", "BEVEL")
@@ -509,11 +509,11 @@ def preview(lineup):
     bpy.ops.object.camera_add(location=(0, -15.5, 6.7))
     scene.camera = bpy.context.object
     scene.camera.rotation_euler = (Vector((0,0,1.3))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
-    scene.camera.data.type, scene.camera.data.ortho_scale = "ORTHO", 11.6
+    scene.camera.data.type, scene.camera.data.ortho_scale = "ORTHO", width
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 1500, 670, 100
     scene.render.filepath = str(SHOTS / "preview.png")
-    scene.frame_set(23)
+    scene.frame_set(frame)
     bpy.ops.render.render(write_still=True)
 
 

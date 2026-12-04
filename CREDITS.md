@@ -89,3 +89,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Песчаные големы
 
 - `models/catalog/golem_*.glb`: Страж дюн, Песчаный вихрь и Соляной колосс. Модели, материалы, движения и анимированные частицы песка созданы для «Говорящего Острова» в Blender.
+
+## Песчаные люди
+
+- `models/catalog/monster_dune_blade.glb`, `monster_dune_sentinel.glb` и `monster_dune_caster.glb`: оригинальные фигуры, вооружение, материалы, анимации и эффекты «Говорящего Острова», собранные в Blender.

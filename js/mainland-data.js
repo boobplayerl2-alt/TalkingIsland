@@ -37,7 +37,8 @@ const none = { p: 0, mix: {} };
 export const M_ZONES = {
   harbor: { name: 'Гавань Предела', lv: [11, 40], tint: '#8a8170', amb: 'coast', packs: 0, mobs: [], veg: none, safe: true, main: true },
   m1: { name: 'Солёные дюны', lv: [11, 14], tint: '#c8b27a', amb: 'coast', packs: 16, main: true, veg: none,
-    mobs: [{ t: 'dunewolf', lv: [11, 13], w: 3 }, { t: 'sandboar', lv: [12, 14], w: 2 }, { t: 'orc_scout', lv: [13, 14], w: 2 }] },
+    mobs: [{ t: 'dunewolf', lv: [11, 13], w: 3 }, { t: 'sandboar', lv: [12, 14], w: 2 }, { t: 'orc_scout', lv: [13, 14], w: 2 },
+      { t: 'dune_blade', lv: [11, 13], w: 2 }, { t: 'dune_sentinel', lv: [12, 14], w: 2 }, { t: 'dune_caster', lv: [13, 14], w: 2 }] },
   m2: { name: 'Орочьи пустоши', lv: [14, 17], tint: '#9a7a4a', amb: 'ravine', packs: 18, main: true, veg: none,
     mobs: [{ t: 'orc_raider', lv: [14, 16], w: 3 }, { t: 'orc_thrower', lv: [15, 17], w: 2 }, { t: 'orc_shaman', lv: [16, 17], w: 1 }] },
   m3: { name: 'Стан вождя', lv: [17, 20], tint: '#7a5a3a', amb: 'ravine', packs: 18, main: true, veg: none,
@@ -77,6 +78,9 @@ export const M_ENEMIES = {
   bone_golem: { name: 'Курганный голем', model: 'skel_golem', speed: 5, radius: 1.2, height: 3.6, hp: 3, atk: 1.5, xp: 2.5, trophy: 'amulet', ...melee, range: 3.4, attackInterval: 2.1, windup: 0.6 },
   death_knight: { name: 'Рыцарь смерти', model: 'death_knight', speed: 6, radius: 0.9, height: 2.6, hp: 1.5, atk: 1.25, xp: 1.4, trophy: 'coinpurse', ...melee, range: 2.6 },
   dark_witch: { name: 'Ведьма тлена', model: 'dark_witch', speed: 5.4, radius: 0.75, height: 2.4, hp: 0.85, atk: 1.3, trophy: 'spark', aggro: 18, range: 14, attackInterval: 2.1, windup: 0.6, ranged: true, projectile: 'orb', projectileSpeed: 16 },
+  dune_blade: { name: 'Клинок дюн', model: 'dune_blade', speed: 7.1, radius: 0.7, height: 2.05, hp: 0.9, trophy: 'amulet', ...melee, attackInterval: 1.25 },
+  dune_sentinel: { name: 'Щитоносец дюн', model: 'dune_sentinel', speed: 5.5, radius: 0.84, height: 2.26, hp: 1.35, trophy: 'ore', ...melee, range: 2.75, windup: 0.48, attackInterval: 1.65 },
+  dune_caster: { name: 'Песчаный заклинатель', model: 'dune_caster', speed: 5.2, radius: 0.7, height: 2.32, hp: 0.8, atk: 1.08, trophy: 'spark', aggro: 16, range: 12, attackInterval: 2.25, windup: 0.6, ranged: true, projectile: 'orb', projectileSpeed: 13 },
 };
 
 export const M_LAIRS = {

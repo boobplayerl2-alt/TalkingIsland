@@ -131,6 +131,9 @@ export const projectModels = [
   ['catalog/golem_dune_guard', 'Страж дюн', 'monster', 'песчаные големы песчаник кулак песок', true],
   ['catalog/golem_sand_whirl', 'Песчаный вихрь', 'monster', 'песчаные големы песок полёт пыль смерч', true],
   ['catalog/golem_salt_colossus', 'Соляной колосс', 'monster', 'песчаные големы солёные дюны ударная волна', true],
+  ['catalog/monster_dune_blade', 'Клинок дюн', 'monster', 'песчаные люди солёные дюны сабля', true],
+  ['catalog/monster_dune_sentinel', 'Щитоносец дюн', 'monster', 'песчаные люди солёные дюны копьё щит', true],
+  ['catalog/monster_dune_caster', 'Песчаный заклинатель', 'monster', 'песчаные люди солёные дюны маг посох', true],
 ].map(([key, name, kind, terms, embeddedClips = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
   return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };
