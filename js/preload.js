@@ -138,7 +138,7 @@ function warmSamples(W) {
     for (const enemy of [false, true]) {
       try {
         const a = new Actor(key), i = actors.length;
-        a.root.position.set(c.x + (i % 12) * 2.5 - 14, 0, c.z + Math.floor(i / 12) * 2.5 - 10);
+        a.root.position.set(c.x + (i % 6) * 1.6 - 4, 0, c.z + (Math.floor(i / 6) % 6) * 1.6 - 4);      // тесно, в 10 м от героя: дальше 22 м тени персонажей выключены (actorShadows), и шейдер теней не собрался бы
         a.enemy = enemy;
         scene.add(a.root);
         actors.push(a);
@@ -153,6 +153,8 @@ function warmSamples(W) {
   } catch (err) { console.warn('Образцы добычи не собрались:', err); }
   const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x140c0c, depthTest: false }));
   bar.position.set(c.x, 3, c.z); scene.add(bar); objs.push(bar);
+  const shard = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.4), new THREE.MeshStandardMaterial({ color: 0xe8e0cc, transparent: true }));      // как кости скелетов (js/juice.js) и камни умений (js/skillfx.js)
+  shard.position.set(c.x, 1, c.z); scene.add(shard); objs.push(shard);
   const loaded = (a) => !a.def.model || a.model || a.parts?.group.visible;      // модель на месте или не загрузилась (тогда виден запасной вид)
   return {
     count: actors.length,

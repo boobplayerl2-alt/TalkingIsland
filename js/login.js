@@ -55,6 +55,9 @@ if (net.online ? !(await net.pull()) : !hasSession()) {
 login.remove();
 net.startSync();
 document.getElementById('game').classList.remove('hidden');
+// Экран загрузки сразу: на сайте модули игры качаются несколько секунд, и без него под залом героев и после него
+// виднелся пустой интерфейс (рамки здоровья, мини-карта). Зал героев ложится поверх, а снимает экран прогрев (js/preload.js).
+document.getElementById('loading')?.classList.remove('hidden');
 // Зал героев открывается до загрузки движка: тот добавляет рельеф острова во все материалы (js/terrain.js)
 await (await import('./lobby.js')).chooseHero();
 await import('./game.js');
