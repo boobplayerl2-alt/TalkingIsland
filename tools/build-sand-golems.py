@@ -1,5 +1,5 @@
 """Собирает три оригинальных GLB с анимациями тела и песка."""
-from math import cos, pi, sin, tau
+from math import cos, hypot, pi, sin, tau
 from pathlib import Path
 from random import Random
 from runpy import run_path
@@ -16,12 +16,12 @@ Beast = LIB["Beast"]
 
 VARIANTS = [
     ("golem_dune_guard", "Страж дюн", "guard", (.91, .94, .94), {
-        "hide": ("9a552d", "e4ab63"), "stripe": ("b47a40", "f7d296"),
-        "bristle": ("5d352b", "a4673c"), "amber": ("dc710f", "ffe282"),
+        "hide": ("9f5731", "cb8550"), "stripe": ("ac7044", "eab782"),
+        "bristle": ("513032", "764d39"), "amber": ("e78022", "ffdc80"),
     }),
     ("golem_sand_whirl", "Песчаный вихрь", "whirl", (.83, .86, .98), {
-        "hide": ("956c50", "e9c492"), "stripe": ("b58b50", "f7daad"),
-        "bristle": ("69483c", "a17b60"), "amber": ("158b7b", "9bf5da"),
+        "hide": ("6c4a48", "ac785f"), "stripe": ("aa7f55", "e4b780"),
+        "bristle": ("3b303b", "60434b"), "amber": ("159982", "adffe0"),
     }),
     ("golem_salt_colossus", "Соляной колосс", "colossus", (1.19, 1.05, 1.19), {
         "hide": ("985d41", "deb887"), "stripe": ("b99c76", "ffebc5"),
@@ -49,58 +49,201 @@ class Golem(Beast):
         if pigment == "amber":
             obj.data.materials[0] = self.glow
 
+    def stone(self, name, cuts, pigment, bone="Body"):
+        """Высотный профиль камня: высота, центр, полуширина, передний и задний края."""
+        rim = ((-.72, 0), (.72, 0), (1, .23), (.96, .77),
+               (.69, 1), (-.75, 1), (-1, .76), (-1, .23))
+        points = [(x + spread * u, front + (back - front) * v, z)
+                  for z, x, spread, front, back in cuts for u, v in rim]
+        width = len(rim)
+        faces = [tuple(reversed(range(width))), tuple(range(len(points) - width, len(points)))]
+        for layer in range(len(cuts) - 1):
+            low = layer * width
+            for i in range(width):
+                j = (i + 1) % width
+                faces.append((low + i, low + j, low + j + width, low + i + width))
+        self.mesh(name, points, faces, pigment, bone)
+        obj = self.parts[-1]
+        bpy.context.view_layer.objects.active = obj
+        bevel = obj.modifiers.new("Скруглённые сколы", "BEVEL")
+        bevel.width, bevel.segments, bevel.angle_limit = .024, 3, .18
+        bpy.ops.object.modifier_apply(modifier=bevel.name)
+        normals = obj.modifiers.new("Плоскости среза", "WEIGHTED_NORMAL")
+        normals.keep_sharp = True
+        for face in obj.data.polygons:
+            face.use_smooth = True
+        bpy.ops.object.modifier_apply(modifier=normals.name)
+
+    def trace(self, name, path, width, pigment, bone="Body"):
+        """Узкая полоса повторяет лицевую поверхность камня."""
+        edges = []
+        for i, (x, y, z) in enumerate(path):
+            a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+            dx, dz = b[0] - a[0], b[2] - a[2]
+            scale = width / (2 * hypot(dx, dz))
+            edges.extend(((x + dz * scale, y, z - dx * scale), (x - dz * scale, y, z + dx * scale)))
+        self.mesh(name, edges, [(i, i + 1, i + 3, i + 2) for i in range(0, len(edges) - 2, 2)],
+                  pigment, bone)
+
+
+SIDES = (("L", -1), ("R", 1))
+
+
+def visor(model, side, z, front, slope=.032):
+    eye = [(side * .079, front, z - slope), (side * .249, front, z), (side * .295, front + .007, z + .018)]
+    model.trace("Каменное углубление", eye, .096, "iris", "Head")
+    model.trace("Свечение из-под козырька",
+                [(x, y - .001, h) for x, y, h in eye], .042, "amber", "Head")
+
+
+def ground_leg(model, label, side, heavy=False):
+    bone = "Leg." + label
+    scale = 1.14 if heavy else 1
+    x = .48 * side * scale
+    model.bone(bone, (x * .80, 0, .89), "Body")
+    model.stone("Ступня и голень", [
+        (.015, x, .27 * scale, -.46, .22), (.15, x, .34 * scale, -.54, .275),
+        (.29, x, .32 * scale, -.49, .245), (.43, x * .99, .27 * scale, -.29, .222),
+        (.74, x * .93, .237 * scale, -.245, .20), (.91, x * .83, .18, -.156, .18),
+    ], "hide", bone)
+    model.trace("Пласт у основания", [(x - .19, -.514, .228), (x + .02, -.517, .223),
+                                      (x + .21, -.532, .17)], .052, "stripe", bone)
+    model.stone("Край коленной плиты", [(.42, x, .20, -.32, -.21),
+        (.52, x * .96, .232 * scale, -.337, -.206), (.69, x * .94, .21, -.28, -.182)], "stripe", bone)
+
+
+def guard(model):
+    stone = model.stone
+    stone("Многослойный корпус", [(.72, 0, .33, -.24, .29), (.94, 0, .48, -.35, .345),
+        (1.11, 0, .52, -.405, .37), (1.58, -.02, .73, -.44, .38),
+        (1.75, -.03, .59, -.382, .32), (1.84, -.03, .43, -.31, .27)], "hide")
+    stone("Левая наклонная плита", [(1.02, -.21, .22, -.423, -.316),
+        (1.26, -.346, .297, -.478, -.345), (1.59, -.40, .273, -.506, -.333),
+        (1.72, -.33, .244, -.45, -.291)], "stripe")
+    stone("Правая плита", [(1.08, .227, .200, -.422, -.347),
+        (1.36, .313, .273, -.482, -.335), (1.63, .37, .249, -.507, -.329),
+        (1.72, .346, .17, -.447, -.303)], "hide")
+    model.trace("Косой пласт на груди", [(.166, -.490, 1.37), (.29, -.501, 1.48),
+        (.511, -.505, 1.49)], .050, "stripe")
+    model.trace("Трещина между пластами", [(.06, -.462, 1.66), (-.034, -.466, 1.52),
+        (.064, -.475, 1.42), (.014, -.445, 1.31), (.09, -.432, 1.19)], .052, "bristle")
+    model.trace("Тлеющая жила", [(-.030, -.467, 1.53), (.062, -.476, 1.42),
+        (.02, -.446, 1.33)], .025, "amber")
+    stone("Широкая маска", [(1.76, 0, .275, -.452, .227), (1.90, 0, .407, -.523, .265),
+        (2.12, -.016, .451, -.532, .28), (2.27, -.021, .370, -.443, .225),
+        (2.35, -.066, .239, -.237, .12)], "hide", "Head")
+    stone("Скол над глазами", [(2.05, -.018, .387, -.581, -.375), (2.13, -.05, .455, -.608, -.353),
+        (2.25, -.07, .407, -.505, -.31)], "stripe", "Head")
+    for label, side in SIDES:
+        visor(model, side, 1.997, -.533)
+        arm, fist = "Arm." + label, "Fist." + label
+        model.bone(arm, (side * .69, 0, 1.57), "Body")
+        model.bone(fist, (side * .94, -.07, 1.09), arm)
+        stone("Скошенный наплечник", [(1.14, side * .801, .181, -.24, .22),
+            (1.44, side * .775, .281, -.32, .316), (1.74, side * .788, .313, -.337, .297),
+            (1.87 if side > 0 else 1.77, side * .796, .244, -.233, .238)], "hide", arm)
+        x, width = (.99, .357) if side > 0 else (-.94, .278)
+        stone("Ударная рукавица", [(.48, x, width * .7, -.34, .14),
+            (.59, x, width, -.483, .247), (.89, x, width, -.493, .235),
+            (1.12, x - .07 * side, width * .67, -.291, .193)], "hide", fist)
+        model.trace("Поперечный слой на кулаке", [(x - width * .66, -.488, .732), (x, -.491, .705),
+            (x + width * .64, -.491, .756)], .075, "stripe", fist)
+        ground_leg(model, label, side)
+
+
+def whirl(model):
+    stone = model.stone
+    stone("Сужающийся обломок", [(.35, .14, .065, -.11, .073), (.61, .10, .208, -.245, .193),
+        (.97, .04, .362, -.324, .303), (1.32, 0, .51, -.37, .342),
+        (1.68, 0, .618, -.39, .382), (1.82, 0, .40, -.315, .29)], "hide")
+    stone("Лицевая плита вихря", [(.86, .05, .139, -.352, -.26),
+        (1.22, .01, .329, -.420, -.30), (1.63, 0, .450, -.461, -.30),
+        (1.75, 0, .352, -.43, -.275)], "stripe")
+    model.trace("Высеченный знак ветра", [(-.24, -.466, 1.62), (0, -.457, 1.49),
+        (.23, -.465, 1.58), (.14, -.444, 1.34), (.012, -.426, 1.18)], .050, "bristle")
+    model.trace("Свечение в знаке", [(-.212, -.466, 1.604), (0, -.458, 1.49),
+        (.207, -.466, 1.57)], .023, "amber")
+    stone("Высокая песчаная корона", [(1.74, 0, .264, -.38, .173), (2.00, 0, .487, -.45, .289),
+        (2.32, 0, .475, -.409, .348), (2.62, .08, .262, -.207, .273),
+        (2.76, .152, .086, -.049, .094)], "hide", "Head")
+    stone("Тёмная клиновидная маска", [(1.81, 0, .107, -.46, -.29), (2.043, 0, .363, -.536, -.31),
+        (2.23, 0, .390, -.514, -.29), (2.33, 0, .256, -.452, -.285)], "bristle", "Head")
+    model.trace("Центральная насечка", [(0, -.532, 2.15), (-.021, -.538, 2.065),
+        (.014, -.526, 2.00), (0, -.493, 1.89)], .035, "amber", "Head")
+    for label, side in SIDES:
+        visor(model, side, 2.117, -.531, .055)
+        arm, fist = "Arm." + label, "Fist." + label
+        model.bone(arm, (side * .69, .055, 1.61), "Body")
+        model.bone(fist, (side * 1.06, -.02, 1.22), arm)
+        stone("Летящая плечевая плита", [(1.27, side * .81, .112, -.15, .16),
+            (1.53, side * .784, .209, -.199, .268), (1.84, side * .83, .183, -.155, .296),
+            (2.04, side * .93, .111, -.055, .179)], "stripe", arm)
+        stone("Ладонь-осколок", [(.83, side * 1.16, .081, -.264, .042),
+            (1.01, side * 1.117, .201, -.365, .078), (1.32, side * 1.066, .212, -.352, .157),
+            (1.52, side * 1.01, .129, -.206, .105)], "hide", fist)
+        model.trace("Жила ладони", [(side * 1.17, -.366, 1.045),
+            (side * 1.10, -.360, 1.188), (side * 1.033, -.355, 1.286)], .038, "amber", fist)
+    for offset in (0, pi):
+        ribbon = []
+        for i in range(20):
+            t = i / 19
+            angle = offset + t * 1.47 * pi
+            r = .55 - .31 * t
+            z = .8 - .62 * t
+            thickness = .055 * sin(pi * t)
+            ribbon.extend(((r * cos(angle), r * sin(angle), z + thickness),
+                           ((r + .062) * cos(angle), (r + .062) * sin(angle), z - thickness)))
+        model.mesh("Песчаный шлейф", ribbon,
+                   [face for i in range(0, len(ribbon) - 2, 2)
+                    for face in ((i, i + 1, i + 3, i + 2), (i + 2, i + 3, i + 1, i))], "stripe")
+
+
+def colossus(model):
+    stone = model.stone
+    stone("Массив песчаника", [(.68, 0, .46, -.283, .315), (.92, 0, .621, -.352, .439),
+        (1.27, 0, .755, -.455, .461), (1.65, 0, .801, -.493, .435),
+        (1.84, 0, .647, -.445, .366), (1.95, 0, .508, -.35, .282)], "bristle")
+    stone("Соляной уступ", [(.93, 0, .47, -.394, -.29), (1.06, .021, .611, -.467, -.288),
+        (1.24, .022, .671, -.519, -.32), (1.38, -.033, .606, -.495, -.359)], "stripe")
+    stone("Выветренная верхняя плита", [(1.38, -.024, .572, -.527, -.33),
+        (1.56, 0, .686, -.568, -.331), (1.777, .04, .603, -.556, -.346),
+        (1.853, -.014, .489, -.471, -.325)], "hide")
+    model.trace("Разлом на груди", [(-.287, -.524, 1.30), (-.171, -.564, 1.50),
+        (-.011, -.575, 1.55), (.052, -.568, 1.695), (.27, -.56, 1.76)], .046, "bristle")
+    model.trace("Горячая кромка разлома", [(-.166, -.565, 1.50), (-.008, -.576, 1.55),
+        (.055, -.569, 1.693)], .019, "amber")
+    stone("Низкая монолитная голова", [(1.83, 0, .301, -.462, .236),
+        (1.961, 0, .381, -.518, .287), (2.22, .018, .396, -.524, .262),
+        (2.351, -.039, .306, -.396, .197)], "hide", "Head")
+    stone("Соляной козырёк", [(2.104, 0, .355, -.544, -.389), (2.184, 0, .42, -.562, -.32),
+        (2.285, -.046, .367, -.515, -.235)], "stripe", "Head")
+    for label, side in SIDES:
+        visor(model, side, 2.056, -.525)
+        arm, fist = "Arm." + label, "Fist." + label
+        model.bone(arm, (side * .82, 0, 1.61), "Body")
+        model.bone(fist, (side * 1.05, -.05, 1.07), arm)
+        stone("Камень плеча", [(1.23, side * .975, .256, -.292, .29),
+            (1.49, side * 1.005, .346, -.357, .338), (1.878, side * .958, .359, -.363, .370),
+            (2.009, side * .913, .265, -.273, .295)], "hide", arm)
+        stone("Соляная шапка", [(1.73, side * .958, .322, -.376, .304),
+            (1.87, side * .945, .397, -.407, .366), (2.056, side * .875, .333, -.308, .326),
+            (2.18 if side < 0 else 2.25, side * .788, .193, -.207, .227)], "stripe", arm)
+        stone("Верхний соляной уступ", [(2.00, side * .95, .144, -.107, .267),
+            (2.23, side * .888, .132, -.074, .256), (2.42 if side < 0 else 2.51, side * .848, .065, .04, .18)],
+            "stripe", arm)
+        x = 1.074 * side
+        stone("Кулак из соляного валуна", [(.443, x, .28, -.388, .188),
+            (.565, x, .384, -.539, .243), (.827, x, .391, -.522, .247),
+            (1.123, x * .96, .318, -.343, .254)], "hide", fist)
+        model.trace("Кристаллический пласт", [(x - .239, -.533, .68), (x - .048, -.530, .75),
+            (x + .239, -.526, .80)], .102, "stripe", fist)
+        ground_leg(model, label, side, heavy=True)
+
 
 def build(model, kind):
-    flying = kind == "whirl"
-    heavy = kind == "colossus"
     model.bone("Body", (0, 0, .85))
     model.bone("Head", (0, -.05, 1.78), "Body")
-    gem = model.gem
-    gem("Таз", (0, .02, .89), (.43 if flying else .56, .34, .3), "bristle")
-    gem("Грудь", (0, .025, 1.32), (.57 if flying else .76 if heavy else .71, .42, .56), "hide")
-    gem("Нагрудный камень", (0, -.322, 1.43), (.43, .14, .37), "stripe")
-    gem("Гнездо ядра", (0, -.437, 1.44), (.217, .054, .243), "bristle")
-    gem("Ядро", (0, -.483, 1.44), (.139, .04, .172), "amber", detail=1)
-    gem("Голова", (0, -.091, 1.99), (.51, .38, .44), "hide", "Head", 3)
-    gem("Маска", (0, -.359, 1.983), (.406, .168, .254), "bristle", "Head")
-    gem("Подбородок", (0, -.415, 1.804), (.259, .133, .114), "stripe", "Head")
-    gem("Надбровье", (0, -.354, 2.135), (.439, .186, .133), "stripe", "Head")
-    for label, side in (("L", -1), ("R", 1)):
-        gem("Глаз", (side * .157, -.51, 2.018), (.106, .043, .048), "amber", "Head")
-        gem("Слои песчаника", (side * .462, -.035, 1.896), (.138, .249, .101), "stripe", "Head")
-        shoulder_x = .77 if flying else .72
-        arm, fist = "Arm." + label, "Fist." + label
-        model.bone(arm, (side * shoulder_x, .0, 1.56), "Body")
-        model.bone(fist, (side * .91, -.065, 1.01), arm)
-        gem("Плечо", (side * shoulder_x, .01, 1.54), (.30 if flying else .36, .34, .354), "hide", arm)
-        gem("Плечевая пластина", (side * (.87 if heavy else .82), .028, 1.75),
-            (.35, .304, .236 if heavy else .141), "stripe", arm)
-        gem("Сустав", (side * .88, .01, 1.21), (.211, .22, .207), "bristle", arm)
-        gem("Кулак", (side * .94, -.124, .816), (.38 if heavy else .315, .34, .357), "hide", fist)
-        gem("Пластина кулака", (side * .965, -.36, .83), (.265, .14, .239), "stripe", fist)
-        gem("Руна на кулаке", (side * .965, -.486, .849), (.132, .023, .039), "amber", fist)
-        if flying:
-            gem("Осколок плеча", (side * 1.24, .10, 1.74), (.152, .154, .221), "stripe", arm, 1)
-            continue
-        leg = "Leg." + label
-        model.bone(leg, (side * .35, 0, .88), "Body")
-        gem("Нога", (side * .415, 0, .59), (.261, .258, .354), "bristle", leg)
-        gem("Наколенник", (side * .44, -.179, .503), (.27, .146, .25), "hide", leg)
-        gem("Ступня", (side * .45, -.122, .222), (.32, .44, .217), "hide", leg)
-        gem("Полоса на ступне", (side * .45, -.264, .224), (.286, .294, .105), "stripe", leg)
-
-    if flying:
-        for i in range(3):
-            gem("Корка вихря", (.09 * i, .06 * i, .69 - .20 * i),
-                (.42 - .10 * i, .28 - .05 * i, .11), "stripe")
-        gem("Острый гребень", (0, .08, 2.32), (.218, .24, .267), "hide", "Head", 1)
-    elif heavy:
-        for side in (-1, 1):
-            gem("Соляной гребень", (side * .353, .02, 2.27), (.229, .285, .29), "stripe", "Head")
-            gem("Соляной нарост", (side * .69, .175, 1.977), (.148, .195, .271), "stripe",
-                "Arm.L" if side < 0 else "Arm.R", 1)
-    else:
-        gem("Камень гребня", (0, -.004, 2.33), (.31, .257, .143), "stripe", "Head")
+    {"guard": guard, "whirl": whirl, "colossus": colossus}[kind](model)
     return make_effects(model)
 
 
