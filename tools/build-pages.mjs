@@ -36,7 +36,7 @@ const styles = Array.from(html.matchAll(/\bhref="(css\/[\w-]+\.css)"/g), m => m[
 const files = [
   ...modules, ...Array.from(keys, key => `models/${key}.glb`),
   ...styles, 'css/lobby.css', 'css/look.css', 'css/audio-settings.css', 'stream.png', 'CREDITS.md',
-  'gharr.html', 'css/gharr.css', 'models/m_orc_warlord.glb',
+  'gharr.html', 'css/gharr.css',
 ];
 for (const file of files) {
   const type = await lstat(path.join(root, file));

@@ -46,7 +46,7 @@ export function initChapter2(W) {
       if (kind === 'scout') { put('building_tent_blue', 0, -2.5, 0.4, 5.5, 2.8); put('flag_blue', 3.6, -1, 0, 11, 0.4); put('crates_stacked', -3.4, 1.2, 0.7, 1, 1.3); put('sword_shield_broken', 2.2, 2.6, 0.5, 1.4, 0, 0.9, djobs); put('barrel_large', -0.8, 3, 0, 0.9, 0.9); }
       else if (kind === 'totem') { put('pillar_decorated', 0, 0, 0, 1.9, 1.4, 0, djobs); for (const a of [0.4, 2.5, 4.6]) put('Rock_3_Q', Math.cos(a) * 3.2, Math.sin(a) * 3.2, a, 0.55, 1.2); put('banner_patternA_blue', 0, 1.3, 0, 1.5, 0, 2.4); }
       else { put('floor_tile_large', 0, 0, 0.4, 1.6, 0, 0.06, djobs); for (const a of [0.8, 2.4, 3.9, 5.5]) put(a < 3 ? 'pillar' : 'rubble_half', Math.cos(a) * 4.2, Math.sin(a) * 4.2, a, 1.5, 1.2, 0, djobs); put('trunk_large_A', 0, 0, 0.6, 1.6, 1.4, 0.2, djobs); put('candle_triple', 1.6, 1.6, 0, 1.5, 0, 0.1, djobs); }
-      const light = new THREE.PointLight(K.light, 0, 24, 1.6); light.position.set(s.x, 3.2, s.z); scene.add(light);
+      const light = new THREE.PointLight(K.light, 0, 24, 1.6); light.position.set(s.x, 3.2, s.z);      // в сцену не добавляется: каждый источник в сцене считается на всём экране, даже погашенный и далёкий. Свет даёт общий запас огней (js/game/loop.js)
       const site = { kind, K, s, light };
       site.o = { kind: 'chapter', x: s.x, z: s.z, reach: 4.6, label: K.label, get action() { return got(kind, s.id) ? K.done : wave?.site === site ? K.busy : K.action; }, use: () => touch(site) };
       W.clickable(site.o, s.x, s.z, 2, 3.4);
@@ -70,7 +70,7 @@ export function initChapter2(W) {
     vfx.pillar(new THREE.Vector3(s.x, 0, s.z), 2, 14, K.light, 1.2); sfx.play('horn'); ui.banner(K.start);
   }
   function waveTick() {
-    for (const site of sites) { const on = wave?.site === site, lit = site.kind !== 'scout' && !got(site.kind, site.s.id); site.light.intensity = on ? 46 : lit ? 16 : 0; }
+    for (const site of sites) { const on = wave?.site === site, lit = site.kind !== 'scout' && !got(site.kind, site.s.id); const i = world.lights.indexOf(site.light); if ((on || lit) && i < 0) world.lights.push(site.light); else if (!on && !lit && i >= 0) world.lights.splice(i, 1); }
     if (!wave || wave.list.some((e) => e.state !== 'dead' && G.enemies.includes(e))) return;
     const { K, s } = wave.site, q = st(K.quest);
     if (q && q.s === 'active') { (q.got ??= []).push(s.id); W.questProgress((g) => g[K.goal]); }
