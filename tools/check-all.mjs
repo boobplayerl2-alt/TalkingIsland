@@ -64,6 +64,14 @@ try {
   await check(page, 'Защита замка: вход, волна, итог и рейтинг', async () => { const W = __game.W, G = __game.G; await sleep(3000); await W.castle.enter('normal'); for (let i = 0; i < 120 && !G.castle; i++) await sleep(500);
     W.castle.begin(); await sleep(2500); const n = G.enemies.filter((e) => e.castle && e.state !== 'dead').length; const st = W.castle.state; st.cleared = 3; st.time = 100; W.castle.finish(false, 'проверка'); await sleep(300);
     const rec = st.last?.res?.place; W.castle.leave(); await sleep(1500); return { ok: n > 0 && rec > 0 && !G.castle, info: `врагов ${n}, место ${rec}` }; });
+  await check(page, 'Бездна: вход, бой, дар, дверь, выход', async () => { const W = __game.W, G = __game.G, P = __game.P; if (!W.rogue) return { ok: false, info: 'режим не подключён' };
+    const skills = P.skills.length; await W.rogue.enter(); for (let i = 0; i < 120 && W.rogue.run?.phase !== 'fight'; i++) { if (W.rogue.run?.offer) W.rogue.debug.pick(0); await sleep(500); }
+    const r = W.rogue.run; if (!r) return { ok: false, info: 'забег не начался' };
+    const mobs = r.mobs.length, got = P.skills.length; W.rogue.debug.souls(40); await sleep(300); const paused = r.paused; for (let i = 0; i < 6 && r.offer; i++) { W.rogue.debug.pick(0); await sleep(200); }
+    W.rogue.debug.clear(); for (let i = 0; i < 40 && r.phase !== 'doors'; i++) { if (r.offer) W.rogue.debug.pick(0); await sleep(300); }
+    const doors = (r.doors ?? []).filter(Boolean).length, boons = Object.keys(r.boons).length; W.rogue.debug.door(); await sleep(1500); const room = r.room;
+    W.dungeon.exit(false); await sleep(1200); document.querySelector('.rogue-result button')?.click();
+    return { ok: mobs > 0 && got >= skills && paused && boons > 0 && doors > 0 && room === 1 && !G.dng && !W.rogue.run && P.skills.length === skills, info: `врагов ${mobs}, даров ${boons}, дверей ${doors}` }; });
   await check(page, 'Костяные чертоги: вход и счёт', async () => { const W = __game.W, G = __game.G; await W.dungeon.enter('normal'); for (let i = 0; i < 120 && !G.dng; i++) await sleep(500); await sleep(1500);
     let e = null;
     for (let i = 0; i < 40 && !e; i++) {

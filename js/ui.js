@@ -765,6 +765,7 @@ export class UI {
     } else if (n.role === 'dungeon') {
       row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень. Три сложности: обычная, героическая и кошмар.</span>', 'Выбрать сложность', () => actions.enterDungeon());
       row('<b>Глубинные выработки</b><br><span class="small">Старые шахты под западными холмами: девяносто взбесившихся гномов и рудных огоньков, а в кузне — Владыка горна. Те же три сложности.</span>', 'Выбрать сложность', () => actions.enterDungeon());
+      this.g.npcRole?.('dungeon_more')?.(n, { box, row, section, say, el, art, rerender: () => this.renderDialog() });      // задания Бездны: js/rogue.js
     } else if (n.role === 'cartographer') {
       row('<b>Карта острова</b><br><span class="small">Дороги, районы охоты и их уровни</span>', 'Открыть карту', () => { this.closeDialog(); this.openWin('map'); });
     } else if (n.role === 'alchemist') {
