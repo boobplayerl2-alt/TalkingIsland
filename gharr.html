@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вождь Гхарр · Говорящий Остров</title>
+  <link rel="icon" href="art/icons/favicon.png">
+  <link rel="stylesheet" href="css/gharr.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+  </script>
+  <script type="module" src="js/gharr-preview.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="./">Говорящий Остров</a>
+      <h1>Вождь Гхарр</h1>
+    </header>
+    <div id="stage">
+      <canvas id="model" aria-label="Интерактивная 3D-модель Вождя Гхарра"></canvas>
+      <p id="status" role="status">Загружаем модель…</p>
+    </div>
+    <div class="controls">
+      <label>Анимация <select id="clip" disabled aria-label="Анимация"></select></label>
+      <div class="buttons" role="group" aria-label="Управление просмотром">
+        <button id="play" type="button" disabled>Пауза</button>
+        <button id="left" type="button" aria-label="Повернуть влево" disabled>←</button>
+        <button id="right" type="button" aria-label="Повернуть вправо" disabled>→</button>
+        <button id="out" type="button" aria-label="Отдалить" disabled>−</button>
+        <button id="in" type="button" aria-label="Приблизить" disabled>+</button>
+        <button id="reset" type="button" disabled>Сбросить вид</button>
+      </div>
+    </div>
+    <p class="hint">Перетащите модель для поворота. Колесо мыши меняет масштаб.</p>
+  </main>
+</body>
+</html>
