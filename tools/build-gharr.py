@@ -25,11 +25,12 @@ CLIPS = (
     ("Death", "a_lrg_general", "Death_A"),
 )
 GRIP_SPACING = .76
-RIGHT_GRIP = .22
+# Левая кисть держит древко ближе к лезвию, правая — у конца рукояти.
+UPPER_GRIP = .22
 # Центры обхвата в локальных координатах кистей Orc Brute.
 PALM_CENTER = {"r": Vector((0,0,.025)), "l": Vector((.055,0,.155))}
 FPS = 60
-IMPACT = Vector((-.62,-3.75,0))
+IMPACT = Vector((.41,-4.25,0))
 
 
 class Glb:
@@ -228,7 +229,7 @@ def weapon(m):
         ((0,0,1.431),.098)],"bristle","Axe")
     for z in (-.934,.671,1.404):
         m.tube("Латунная втулка", [((0,0,z-.032),.079),((0,0,z+.04),.079)],"trim","Axe")
-    for z in (RIGHT_GRIP,RIGHT_GRIP-GRIP_SPACING):
+    for z in (UPPER_GRIP,UPPER_GRIP-GRIP_SPACING):
         m.tube("Кожаная обмотка рукояти", [((0,0,z-.22),.067),((0,0,z-.18),.072),
             ((0,0,z+.18),.072),((0,0,z+.22),.067)],"dark","Axe")
     profile = [(0,.764),(.315,.75),(.501,.692),(.68,.601),(.821,.715),(.912,.906),
@@ -282,48 +283,48 @@ def aim_bone(pose, old_end, new_start, new_end):
 
 def place_hands(poses, name, t, release_pose):
     right, left = (poses["handslot."+side]@PALM_CENTER[side] for side in ("r", "l"))
-    carry = Vector((-.86, -.26, .43)).normalized()
+    carry = Vector((.86, -.26, .43)).normalized()
     forward = Vector((0,-1,0))
     up = Vector((0,0,1))
     center = (right+left)*.5
     # Штатный Slam сделан для двух кулаков: кисти сходятся вместе.
     # Поэтому сохраняем работу корпуса, а топору задаём собственную дугу.
     if name == "Gharr_Slam":
-        direction = interpolate_keys(((0,carry),(.13,(-.85,-.13,.53)),
-            (.24,(-.58,.65,.49)),(.29,(-.46,-.61,.64)),(.37,(-.40,-.91,-.02)),
-            (.62,(-.49,-.87,-.02)),(.83,(-.82,-.12,.52)),(1,carry)), t).normalized()
-        edge_down = (.29,-.13,1)
+        direction = interpolate_keys(((0,carry),(.13,(.85,-.13,.53)),
+            (.24,(.58,.65,.49)),(.29,(.46,-.61,.64)),(.37,(.40,-.91,-.02)),
+            (.62,(.49,-.87,-.02)),(.83,(.82,-.12,.52)),(1,carry)), t).normalized()
+        edge_down = (-.29,-.13,1)
         face = interpolate_keys(((0,forward),(.29,forward),(.36,edge_down),
             (.66,edge_down),(.87,forward)),t)
         center = center.lerp(Vector((0,-.98,1.66)), max(0,1-min(t,1-t)*9))
         center.z += .16*smoothstep(.30,.38,t)*(1-smoothstep(.63,.78,t))
     elif name == "Gharr_Slash":
-        direction = interpolate_keys(((0,carry),(.20,(-.58,-.38,.69)),(.30,carry),
-            (.40,(-.87,-.47,.15)),(.54,(-.73,-.60,.31)),(1,carry)),t).normalized()
+        direction = interpolate_keys(((0,carry),(.20,(.58,-.38,.69)),(.30,carry),
+            (.40,(.87,-.47,.15)),(.54,(.73,-.60,.31)),(1,carry)),t).normalized()
         face = forward
     elif name == "Death":
-        direction = interpolate_keys(((0,carry),(.28,(-.82,-.41,.4)),
-            (.52,(-.91,-.32,.19))),t).normalized()
+        direction = interpolate_keys(((0,carry),(.28,(.82,-.41,.4)),
+            (.52,(.91,-.32,.19))),t).normalized()
         face = forward
         left_hold = 1-smoothstep(.08,.22,t)
         right_hold = 1-smoothstep(.43,.58,t)
-        center = (right-direction*GRIP_SPACING*.5).lerp(Vector((0,-.98,1.66)),left_hold)
+        center = (right+direction*GRIP_SPACING*.5).lerp(Vector((0,-.98,1.66)),left_hold)
     else:
         direction, face = carry, forward
     y = (face-direction*face.dot(direction)).normalized()
     x = y.cross(direction).normalized()
 
     arms = []
-    for side, sign in (("r",1),("l",-1)):
+    for side, sign in (("r",-1),("l",1)):
         upper, lower, wrist, hand, slot = (".".join((part,side)) for part in
             ("upperarm","lowerarm","wrist","hand","handslot"))
         shoulder, elbow, joint = (poses[tag].translation for tag in (upper,lower,wrist))
         palm = poses[slot]@PALM_CENTER[side]
         # Оси оружейных слотов проходят через закрытые кисти вдоль -Y.
         slot_axis = -poses[slot].to_3x3().col[1]
-        swing = slot_axis.rotation_difference(direction)
+        swing = slot_axis.rotation_difference(-direction)
         if side == "l":
-            swing = Quaternion(direction,.37)@swing
+            swing = Quaternion(-direction,.37)@swing
         offset = swing @ (joint-palm)
         reach = ((elbow-shoulder).length, (joint-elbow).length)
         arms.append((upper,lower,wrist,hand,slot,shoulder,elbow,joint,palm,
@@ -358,11 +359,11 @@ def place_hands(poses, name, t, release_pose):
         delta.translation = new_joint-swing@joint
         for tag in (wrist,hand,slot):
             poses[tag] = poses[tag].lerp(delta@poses[tag],blend)
-    origin = center+direction*(GRIP_SPACING*.5-RIGHT_GRIP)
+    origin = center+direction*(GRIP_SPACING*.5-UPPER_GRIP)
     if release_pose is not None and t > .43:
         # Топор падает рядом с орком и остаётся лежать на земле.
         fall = smoothstep(.43,.75,t)
-        flat = Vector((-.91,-.41,0)).normalized()
+        flat = Vector((.62,-.78,0)).normalized()
         landing = release_pose.translation + Vector((-.48,-.56,0))
         landing.z = .14
         origin = release_pose.translation.lerp(landing,fall)
