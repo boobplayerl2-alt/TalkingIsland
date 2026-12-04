@@ -16,11 +16,12 @@ export async function initHero(W) {
 function damagePlayer(amount, quiet = false) {
   if (P.dead || inSafe(P.pos)) return;
   if (P.invuln > 0) { if (!quiet) floatAt(P.pos, 2.8, 'Уклонение', 'xp'); return; }
-  const dmg = Math.max(1, Math.round(amount * rand(0.9, 1.1) * 100 / (100 + P.stats.def)));
+  let dmg = Math.max(1, Math.round(amount * rand(0.9, 1.1) * 100 / (100 + P.stats.def)));
+  dmg = W.agathions?.absorb(dmg) ?? dmg;
   P.hp -= dmg;
   P.combatT = 5; P.resting = null;
-  floatAt(P.pos, 2.8, `-${dmg}`, 'hurt');
-  if (!quiet) {
+  floatAt(P.pos, 2.8, dmg ? `-${dmg}` : 'Щит агатиона', dmg ? 'hurt' : 'xp');
+  if (!quiet && dmg) {
     P.actor.flash();
     vfx.burst(P.pos, { n: 8, y: 1.3, color: [2.4, 0.4, 0.3], speed: 4, up: 3, life: 0.35, size: 0.3 });
     vfx.kick(0.2); sfx.play('hurt'); ui.hurt();

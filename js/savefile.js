@@ -1,6 +1,7 @@
 // Перенос одного героя в новый слот зала. Формат файла не привязан к ключам аккаунта.
 import { CLASSES, ITEMS, EQUIP_SLOTS, SKILLS, QUESTS, MAX_LEVEL, QUALITY } from './data.js';
 import { MAX_HEROES } from './lobby.js';
+import { validAgathionSave } from './agathion-data.js';
 
 const FORMAT = 'talking-island-hero';
 const ROSTER = 'talking-island-roster-v1';
@@ -40,6 +41,7 @@ export function readHeroFile(text, dailyIds) {
   if (d.crafts) verify(['wood','fish','herb','mine'].every(k => record(d.crafts[k]) && int(d.crafts[k].lv,1) && int(d.crafts[k].xp)));
   if (d.daily?.tasks) verify(Array.isArray(d.daily.tasks) && d.daily.tasks.every(t => record(t) && typeof t.id === 'string' && (!dailyIds || dailyIds.has(t.id)) && int(t.n)));
   if (d.daily?.achievements) verify(record(d.daily.achievements.progress) && record(d.daily.achievements.claimed));
+  if (d.agathions !== undefined) verify(validAgathionSave(d.agathions));
   const hero = { ...d, bag: d.bag.map(it => item(it)), equip: Object.fromEntries(Object.entries(d.equip).map(([k, it]) => [k, item(it, k)])) };
   hero.untracked = Array.isArray(d.untracked) ? d.untracked.filter(k => Object.hasOwn(QUESTS, k)) : [];
   return hero;

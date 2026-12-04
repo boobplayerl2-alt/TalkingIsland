@@ -272,6 +272,7 @@ function tick() {
   pf?.add('мир и бой', performance.now() - t0);
   for (let i = 1; i < (G.fast || 1); i++) step(0.05);       // ускоренная прокрутка для проверочных прогонов
   W.mountUpdate?.(dt);                                       // лошадь: поза всадника поверх анимации, скорость, спешивание (js/mount.js)
+  W.agathions?.tick(dt);
   const sh = vfx.shake;
   focus.lerp(W.camFocus ?? P.pos, 1 - Math.exp(-raw * (W.camFocus ? 3.2 : 9) * (G.fast || 1)));      // камера: за героем или на боссе при его появлении
   heroU.value.set(P.pos.x, groundH(P.pos.x, P.pos.z), P.pos.z); windU.value = G.time;

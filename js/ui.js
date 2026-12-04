@@ -25,8 +25,8 @@ const rewardText = (r) => [r.coins && `${r.coins} монет`, r.xp && `${r.xp} 
 const rarity = (it) => (ITEMS[it.base].price === 0 && it.level > 1 ? QUALITY[3] : QUALITY[it.q || 0]).slice(0, 2);       // именные вещи боссов всегда эпические
 const wornSlot = (P, it) => (it.slot === 'ring' ? (P.equip.ring1 && !P.equip.ring2 ? 'ring2' : 'ring1') : it.slot);
 const BAR_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
-const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', quests: 'questlog', help: 'help' };
-const CENTER = ['char', 'skills', 'map', 'quests', 'help'];       // окна по центру экрана: открыто только одно
+const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', quests: 'questlog', help: 'help', agathions: 'agathionwin' };
+const CENTER = ['char', 'skills', 'map', 'quests', 'help', 'agathions'];       // окна по центру экрана: открыто только одно
 const INV_TABS = [['all', 'Все'], ['gear', 'Снаряжение'], ['use', 'Расходники'], ['mat', 'Материалы']];
 const MENU_ICONS = { inv: 'bag', skills: 'skills', map: 'map', quests: 'journal', help: 'help' };
 const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor: 'skills', cartographer: 'cartographer', dungeon: 'boss-bonelord', castle_npc: 'gate' };
@@ -484,6 +484,7 @@ export class UI {
     if (n === 'dialog') { this.dialog = null; $('dialog').classList.add('hidden'); }
     else $(WINS[n]).classList.add('hidden');
     if (n === 'map') this.clearMapTip();
+    if (n === 'agathions') this.g.agathions?.()?.onClose();
     this.hideTip();
     return true;
   }
@@ -498,6 +499,7 @@ export class UI {
   renderWin(n) {
     if (n === 'inv') this.renderInv(); else if (n === 'char') this.renderChar(); else if (n === 'skills') this.renderSkills();
     else if (n === 'map') this.drawMap(); else if (n === 'quests') this.renderQuests(); else if (n === 'dialog') this.renderDialog();
+    else if (n === 'agathions') this.g.agathions?.()?.render();
   }
   refresh() { for (const n of this.stack) this.renderWin(n); this.renderBar(); this.renderTracker(); if (this.tipEl) this.showTip(); }
   // прежние имена, которыми пользуются проверочные прогоны

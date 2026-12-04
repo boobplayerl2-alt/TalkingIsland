@@ -31,6 +31,8 @@ import { initWorldNet } from './net-world.js';            // общий мир: 
 import { initSaveFile } from './savefile.js';
 import { initAchievements } from './achievements.js';
 
+import { initAgathions } from './agathions.js';
+
 // Движок разрезан на части в js/game/. Каждая получает общий объект W и запускается по порядку:
 // то, что создано раньше, следующая часть берёт из W; то, что появляется позже или меняется на ходу, читается как W.имя.
 // Порядок вызовов менять нельзя.
@@ -66,5 +68,6 @@ try { initBreakables(W); } catch (err) { console.warn('Ломающиеся пр
 try { initGearLook(W); } catch (err) { console.warn('Вид снаряжения не подключился:', err); }
 try { initReflect(W); } catch (err) { console.warn('Отражения в воде не подключились:', err); }
 initWorldNet(W);
+initAgathions(W);
 initSaveFile(W);
 if (window.__game) window.__game.W = W;                   // общий объект движка для проверок (tools/check-all.mjs) и консоли

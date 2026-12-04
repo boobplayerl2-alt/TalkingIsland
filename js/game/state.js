@@ -6,6 +6,7 @@ import { applySetBonuses } from '../sets.js';
 import * as THREE from 'three';
 import { CONFIG, CLASSES, SKILLS, ITEMS, CAMP, SPAWN, EQUIP_SLOTS, QUALITY } from '../data.js';
 import { Actor } from '../assets.js';
+import { agathionBonuses, validAgathionSave } from '../agathion-data.js';
 
 export async function initState(W) {
   const { SAVE_KEY, HERO, dist2, city, scene, world } = W;
@@ -62,6 +63,8 @@ function recalc() {
   const eq = { atk: 0, def: 0, hp: 0, mp: 0, crit: 0 };
   for (const slot of EQUIP_SLOTS) { const it = P.equip[slot]; if (!it) continue; const k = upMult(it); for (const key in eq) eq[key] += (it[key] || 0) * (key === 'crit' ? 1 : k); }
   applySetBonuses(P.equip, eq);
+  const fairy = agathionBonuses(P.agathions);
+  for (const key of ['hp', 'mp', 'def']) eq[key] += fairy[key] || 0;
   const buff = P.rageT > 0 ? SKILLS[P.buffSkill ?? cls.slots[4]] : null;
   s.atk = (b.atk + pl.atk * L + eq.atk) * (has('mastery') ? 1 + SKILLS.mastery.atk : 1) * (buff ? 1 + buff.atk : 1);
   s.def = b.def + pl.def * L + eq.def;
@@ -87,7 +90,7 @@ function syncWeapon() {
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse', 'agathions'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };
@@ -99,7 +102,7 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || !d.equip) return false;
-    for (const k of SAVED) if (d[k] !== undefined) P[k] = d[k];
+    for (const k of SAVED) if (d[k] !== undefined && (k !== 'agathions' || validAgathionSave(d[k]))) P[k] = d[k];
     if (!d.bossWeapons && cls.id === 'berserker') for (const id of ['gremlin_king', 'gnome_lord']) {
       if (P.bossKills[id]) P.bossWeapons[id] = true;
     }

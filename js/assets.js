@@ -75,6 +75,7 @@ const LOCAL_ONLY = [
   'beast_pup', 'beast_boarlet', 'beast_forest_wolf', 'beast_circus_wolf',
   'beast_fox', 'beast_badger',
   'npc_savva',
+  'catalog/agathion_spark', 'catalog/agathion_stone', 'catalog/agathion_dew',
 ];
 export const FILES = Object.fromEntries([...Object.keys(BLOBS), ...(LOCAL ? LOCAL_ONLY : [])].map((k) => [k, LOCAL ? `models/${k}.glb` : BLOBS[k]]));
 // Общие анимации: у персонажей полного набора клипов внутри файла нет, они берутся отсюда по полю rig
@@ -162,6 +163,9 @@ export const MANIFEST = {
   ram: { build: { ...BOAR, color: 0xd8d2c4, dark: 0x6a6258, eye: 0xffd24a, horns: true, scale: 0.95 } },
   tusker: { build: { ...BOAR, scale: 1.2 } },
   stoneboar: { build: { ...BOAR, color: 0x6c6a66, dark: 0x3a3836, scale: 1.2 } },
+  agathion_spark: { model: FILES['catalog/agathion_spark'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0xffaa44 } },
+  agathion_stone: { model: FILES['catalog/agathion_stone'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0x9aca9c } },
+  agathion_dew: { model: FILES['catalog/agathion_dew'], animations: { idle: 'Idle' }, build: { kind: 'wisp', color: 0x68d1ed } },
   seawisp: { build: { kind: 'wisp', color: 0x4fe0ff } },
   minewisp: { build: { kind: 'wisp', color: 0xffa24a } },
   // Люди и великаны

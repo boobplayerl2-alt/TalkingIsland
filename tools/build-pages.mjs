@@ -24,7 +24,7 @@ const local = registry.match(/const LOCAL_ONLY = \[([\s\S]*?)\n\];/)?.[1];
 if (!blobs || !local) throw Error('Не найдены списки игровых моделей в js/assets.js.');
 const keys = new Set([
   ...Array.from(blobs.matchAll(/^\s*(\w+):/gm), m => m[1]),
-  ...Array.from(local.matchAll(/'([\w-]+)'/g), m => m[1]),
+  ...Array.from(local.matchAll(/'((?:catalog\/)?[\w-]+)'/g), m => m[1]),
 ]);
 const html = await readFile(path.join(root, 'index.html'), 'utf8');
 const styles = Array.from(html.matchAll(/\bhref="(css\/[\w-]+\.css)"/g), m => m[1]);

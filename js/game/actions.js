@@ -33,6 +33,7 @@ function questDone(id) {
   P.quests[id] = { s: 'done', n: P.quests[id]?.n ?? 0 };
   sfx.play('quest');
   giveReward(q.reward, `Поручение выполнено: ${q.name}`);
+  W.agathions?.quest(id);
   save(); ui.refresh();
 }
 function questProgress(test) {

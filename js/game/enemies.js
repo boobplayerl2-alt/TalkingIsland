@@ -79,6 +79,7 @@ function damageEnemy(e, mult, opts = {}) {
   if (world.obst.blocksAttack(opts.from ?? P.pos, e.pos)) return;
   const s = P.stats, crit = Math.random() < s.crit;
   let dmg = s.atk * mult * rand(0.9, 1.1) * (crit ? 2 : 1) * 100 / (100 + e.st.def);
+  if (opts.raw == null) dmg *= W.agathions?.damageMultiplier() ?? 1;
   if (e.vulnerable) dmg *= VULNERABLE_MULT;
   dmg = Math.max(1, Math.round(dmg));
   e.hp -= dmg;
@@ -110,6 +111,7 @@ function killEnemy(e) {
   W.juice?.kill(e);                                         // душа, кости, пыль: js/juice.js
   if (e.elite) ui.log(`Повержен элитный враг: <span style="color:${e.elite.color}">${e.tpl.name}</span>`);
   W.daily?.track('kill', 1);
+  W.agathions?.kill(e);
   if (e.boss && !e.dng) W.daily?.track('boss', 1);
   if (e.dng) W.dungeon.onKill(e);
   if (e.castle) W.castle?.onKill(e);
