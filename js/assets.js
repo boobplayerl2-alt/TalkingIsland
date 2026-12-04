@@ -64,6 +64,7 @@ const LOCAL = document.querySelector('meta[name="talking-island-static-build"]')
 // Полный набор KayKit: эти файлы лежат только в папке models/ (в хранилище страницы claude.ai их нет, там остаётся прежний вид).
 // k_ — персонажи, a_ — общие анимации для скелетов Rig_Medium и Rig_Large, w_ — оружие.
 const LOCAL_ONLY = [
+  'm_harbor',                                                 // гавань Предела: корабль, причалы, верфь, башни (tools/pack-harbor.mjs)
   'm_camp', 'm_dungeon', 'm_town', 'd_hall', 'k_Barbarian', 'k_Knight', 'k_Mage', 'a_med_adv', 'k_Druid', 'k_Rogue_Hooded', 'k_Paladin_with_Helmet',
   'w_axe3', 'w_axe4', 'w_hammer3', 'w_hammer4', 'w_staff2', 'w_staff3', 'w_staff4', 'w_bow2', 'w_bow3', 'w_shield2', 'w_shield3', 'w_shield4', 'w_halberd',
   'w_bow_wood', 'w_bow_hunt', 'w_hammer_paladin',

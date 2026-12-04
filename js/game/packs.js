@@ -30,16 +30,18 @@ function generatePacks(rng) {
     }
   }
   // Большая земля: стаи по районам материка (js/mainland-data.js)
+  // У материка свой счётчик случайных чисел: правки берега, дорог и воды Большой земли не сдвигают стаи острова ниже.
+  let ms = 20261204; const mrng = () => (ms = (Math.imul(ms, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (const [id, zone] of Object.entries(ZONES)) {
     if (!zone.main || !zone.packs) continue;
     let made = 0;
     for (let t = 0; t < 20000 && made < zone.packs * CONFIG.packDensity; t++) {
-      const x = MAIN.x + (rng() * 2 - 1) * MAIN.hw, z = MAIN.z + (rng() * 2 - 1) * MAIN.hh;
+      const x = MAIN.x + (mrng() * 2 - 1) * MAIN.hw, z = MAIN.z + (mrng() * 2 - 1) * MAIN.hh;
       if (zoneAt(x, z) !== id || distToMRoads(x, z) < 14 || !mainFree(x, z, 10) || out.some((p) => Math.abs(p.x - x) < 18 && Math.abs(p.z - z) < 18)) continue;
       let total = 0; for (const m of zone.mobs) total += m.w;
-      let r = rng() * total, mob = zone.mobs[0];
+      let r = mrng() * total, mob = zone.mobs[0];
       for (const m of zone.mobs) { r -= m.w; if (r <= 0) { mob = m; break; } }
-      out.push({ zone: id, x, z, type: mob.t, level: mob.lv[0] + ((rng() * (mob.lv[1] - mob.lv[0] + 1)) | 0), count: 3 + ((rng() * 3) | 0) });
+      out.push({ zone: id, x, z, type: mob.t, level: mob.lv[0] + ((mrng() * (mob.lv[1] - mob.lv[0] + 1)) | 0), count: 3 + ((mrng() * 3) | 0) });
       made++;
     }
   }

@@ -97,3 +97,7 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Вождь Гхарр
 
 - `models/m_orc_warlord.glb`: тело и скелет из KayKit Orc Brute, основные движения из KayKit Character Animations (Kay Lousberg, CC0). Расцветка, рогатый шлем, наплечник, плащ, топор, рёв и эффекты удара собраны для «Говорящего Острова» в Blender.
+
+## Гавань Предела
+
+- `models/m_harbor.glb`: корабль, лодки, стойка для лодок, якорь, причал, верфь, дозорная вышка, пушечная башня, угловые пролёты стены, мост, синий и красный шатры, красная вышка и башня с катапультой из KayKit Medieval Hexagon Pack 1.0.1 (Kay Lousberg, CC0). Собирает `tools/pack-harbor.mjs`.

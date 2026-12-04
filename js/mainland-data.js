@@ -13,23 +13,30 @@ export const OUTPOSTS = [
   { id: 'm_out2', name: 'Последний бастион', x: MAIN.x - 10, z: MAIN.z - 250, r: 26 },
 ];
 export const inMainland = (x, z) => Math.abs(x - MAIN.x) < MAIN.hw + 300 && Math.abs(z - MAIN.z) < MAIN.hh + 300;
-// берег материка: прямоугольник со скруглёнными, изрезанными краями
-export function onMainland(x, z, pad = 0) {
-  const dx = Math.abs(x - MAIN.x), dz = Math.abs(z - MAIN.z);
-  const wob = Math.sin(z * 0.013) * 22 + Math.sin(z * 0.041 + 1) * 9, wobz = Math.sin(x * 0.017 + 2) * 20 + Math.sin(x * 0.05) * 8;
-  const ex = MAIN.hw + wob - pad, ez = MAIN.hh + wobz - pad;
-  if (dx > ex || dz > ez) return false;
-  const c = 120, ox = dx - (ex - c), oz = dz - (ez - c);                  // скруглённые углы
-  return !(ox > 0 && oz > 0 && Math.hypot(ox, oz) > c);
+// Берег материка: радиус от центра по 24 направлениям (0 — восток, 90° — юг, шаг 15°) плюс мелкая изрезанность.
+// Юг: бухта гавани между двумя мысами; юго-восток: полуостров стана вождя; восток: язык ледника между двумя заливами;
+// северо-восток: мыс цитадели; север: бухта мёртвого берега; запад: глубокий залив у перевалов. Та же таблица уходит в шейдер рельефа (js/terrain-mainland.js).
+export const M_COAST = [560, 500, 600, 745, 600, 715, 668, 712, 680, 735, 600, 520, 560, 455, 590, 715, 640, 705, 660, 720, 755, 740, 560, 500];
+export function coastR(angle) {
+  const TAU = Math.PI * 2, a = ((angle % TAU) + TAU) % TAU, fi = a / (TAU / 24), i = Math.floor(fi) % 24, t = fi - Math.floor(fi), s = (1 - Math.cos(t * Math.PI)) * 0.5;
+  return M_COAST[i] * (1 - s) + M_COAST[(i + 1) % 24] * s + Math.sin(a * 11 + 0.6) * 9 + Math.sin(a * 23 + 1.9) * 5 + Math.sin(a * 41) * 2.5;
 }
+// сколько шагов от точки до берега вглубь суши (в море — отрицательное)
+export const shoreDist = (x, z) => coastR(Math.atan2(z - MAIN.z, x - MAIN.x)) - Math.hypot(x - MAIN.x, z - MAIN.z);
+export const onMainland = (x, z, pad = 0) => shoreDist(x, z) > pad;
 export const inHarbor = (p) => Math.hypot(p.x - HARBOR.x, p.z - HARBOR.z) < HARBOR.r || OUTPOSTS.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r);
 
-// пояса с юга на север, районы: центр, запад, восток
-const ROWS = [[MAIN.z + 220, ['m1', 'm2', 'm3']], [MAIN.z - 240, ['m4', 'm5', 'm6']], [-1e9, ['m7', 'm8', 'm9']]];
+// Пояса с юга на север, районы: центр, запад, восток. Границы — волнистые линии, а не сетка:
+// по ним же идут кряжи рельефа (js/terrain-mainland.js) и смена земли (js/world/mainland-ground.js).
+export const rowZ1 = (dx) => 222 + 26 * Math.sin(dx * 0.0125 + 0.6) + 12 * Math.sin(dx * 0.031 + 2.0);     // Пограничье | Ледяные кряжи
+export const rowZ2 = (dx) => -236 + 24 * Math.sin(dx * 0.0115 + 2.4) + 11 * Math.sin(dx * 0.033 + 0.7);    // Ледяные кряжи | Мёртвые земли
+export const colXW = (dz) => -190 + 30 * Math.sin(dz * 0.0105 + 1.0) + 12 * Math.sin(dz * 0.027);          // запад | центр
+export const colXE = (dz) => 190 + 28 * Math.sin(dz * 0.011 + 3.0) + 12 * Math.sin(dz * 0.029 + 1.0);      // центр | восток
+const ROWS = [['m1', 'm2', 'm3'], ['m4', 'm5', 'm6'], ['m7', 'm8', 'm9']];
 export function mainZoneAt(x, z) {
   if (Math.hypot(x - HARBOR.x, z - HARBOR.z) < HARBOR.r + 6) return 'harbor';
-  const row = ROWS.find(([z0]) => z > z0)[1], dx = x - MAIN.x;
-  return dx < -190 ? row[1] : dx > 190 ? row[2] : row[0];
+  const dx = x - MAIN.x, dz = z - MAIN.z, row = ROWS[dz > rowZ1(dx) ? 0 : dz > rowZ2(dx) ? 1 : 2];
+  return dx < colXW(dz) ? row[1] : dx > colXE(dz) ? row[2] : row[0];
 }
 
 const melee = { range: 2.3, attackInterval: 1.4, windup: 0.35, aggro: 13 };
