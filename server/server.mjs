@@ -94,6 +94,22 @@ function addBoard(login, r) {
   return { place: place >= 0 ? place + 1 : null, total: top.length };
 }
 
+// ----- рейтинг Бездны (js/rogue.js): сколько комнат пройдено за забег, из 18 (server/data/rogue.json) -----
+const ROGUE = path.join(DATA, 'rogue.json'), rogueAt = new Map();
+function readRogue() { try { const d = JSON.parse(fs.readFileSync(ROGUE, 'utf8')); return Array.isArray(d) ? d : []; } catch { return []; } }
+function addRogue(login, r) {
+  const rec = {
+    login, hero: String(r.hero ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || login,
+    cls: /^[a-z_]{1,20}$/.test(r.cls || '') ? r.cls : 'berserker', hlv: Math.max(1, Math.min(99, r.hlv | 0)),
+    depth: Math.max(0, Math.min(18, r.depth | 0)), win: r.win && (r.depth | 0) >= 18 ? 1 : 0, time: Math.max(0, Math.min(36000, r.time | 0)), date: Date.now(),
+  };
+  if (!rec.depth) return { place: null };
+  const list = readRogue(); list.push(rec); list.sort((a, b) => b.depth - a.depth || a.time - b.time);
+  const top = list.slice(0, BOARD_MAX), place = top.indexOf(rec);
+  const tmp = `${ROGUE}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(top)); fs.renameSync(tmp, ROGUE);
+  return { place: place >= 0 ? place + 1 : null, total: top.length };
+}
+
 // ----- рейтинг разломов: самый глубокий пройденный уровень (server/data/rifts.json) -----
 const RIFTS = path.join(DATA, 'rifts.json'), riftAt = new Map();
 function readRifts() { try { const d = JSON.parse(fs.readFileSync(RIFTS, 'utf8')); return Array.isArray(d) ? d : []; } catch { return []; } }
@@ -154,6 +170,13 @@ async function api(req, res, url) {
     if (now - last < 20000) return send(res, 429, { error: 'Слишком часто' });
     riftAt.set(who.name, now);
     return send(res, 200, addRift(who.name, await readBody(req, 2048)));
+  }
+  if (url === '/api/rogue' && req.method === 'GET') return send(res, 200, { board: readRogue().slice(0, 100).map(({ login, ...r }) => r) });
+  if (url === '/api/rogue' && req.method === 'POST') {
+    const now = Date.now(), last = rogueAt.get(who.name) || 0;
+    if (now - last < 20000) return send(res, 429, { error: 'Слишком часто' });
+    rogueAt.set(who.name, now);
+    return send(res, 200, addRogue(who.name, await readBody(req, 2048)));
   }
   return send(res, 404, { error: 'Нет такого запроса' });
 }

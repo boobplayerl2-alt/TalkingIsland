@@ -6,7 +6,7 @@
 //  JS нужна камере, курсору и подписям. Меняя одну, меняйте и вторую.
 // ============================================================================
 import * as THREE from 'three';
-import { mainH, MAIN_GLSL } from './terrain-mainland.js';      // рельеф Большой земли: своя формула для всего, что западнее x = −4500
+import { mainH, MAIN_GLSL, MAIN_HMAP } from './terrain-mainland.js';      // рельеф Большой земли: своя формула для всего, что западнее x = −4500
 import { CONFIG, CAMP, LAIRS, BELFRY, FARM, COAST, islandR, BROOK, CROSSING, distToBrook, HAMLETS, PONDS, CAMPSITES, STEADS, CIRCUS } from './data.js';
 
 // Ровные площадки: [x, z, радиус ровного места, радиус, где рельеф уже в полную силу]
@@ -146,6 +146,18 @@ float terrainHills(vec2 p) {
 }
 `;
 
+// Карта высот Большой земли: одна текстура на все материалы. Шейдер читает её только западнее x = −4500.
+// Стандартным материалам three.js она попадает через их общий набор параметров, своим шейдерам (ShaderMaterial) —
+// при назначении uniforms, поэтому в коде эффектов её указывать не нужно.
+const mainHTex = new THREE.DataTexture(MAIN_HMAP.half, MAIN_HMAP.nx, MAIN_HMAP.nz, THREE.RedFormat, THREE.HalfFloatType);
+mainHTex.magFilter = mainHTex.minFilter = THREE.LinearFilter; mainHTex.generateMipmaps = false; mainHTex.needsUpdate = true;
+mainHTex.clone = () => mainHTex;                            // материалы копируют параметры: текстура остаётся одной
+export const mainHU = { value: mainHTex };
+for (const lib of Object.values(THREE.ShaderLib)) lib.uniforms.uMainH = mainHU;
+{
+  const d = { configurable: true, get() { return this._uniforms; }, set(v) { if (v && !v.uMainH && Object.isExtensible(v)) v.uMainH = mainHU; this._uniforms = v; } };
+  Object.defineProperty(THREE.ShaderMaterial.prototype, 'uniforms', d);
+}
 // Встраиваем подъём по рельефу во все стандартные материалы движка, включая тени и спрайты
 THREE.ShaderChunk.terrain_h = GLSL;
 THREE.ShaderChunk.common += GLSL + /* glsl */`

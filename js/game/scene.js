@@ -2,6 +2,7 @@
 // Часть движка: запускается из js/game.js по порядку. Общие вещи лежат в объекте W:
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
+import '../fast-matrix.js';                                // предметы, которые не двигались, не пересчитываются каждый кадр
 import { buildWorld, makeSkyEnvironment } from '../world.js';
 import { VFX } from '../vfx.js';
 import { SFX } from '../sfx.js';

@@ -261,3 +261,39 @@
 #game .rift-board tr.me td { background: rgba(160, 110, 255, 0.12); }
 #game .dng-hud em { font-style: normal; font-variant-numeric: tabular-nums; }
 #game .dng-hud em.bad { color: #ff7a6a; }
+
+/* Бездна (js/rogue.js): строка состояния, выбор дара, список даров, карточка в окне «Подземелья» */
+#game .rogue-hud { width: min(30em, 94vw); }
+#game .rogue-hud > div > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#game .rogue-hud .rogue-list { margin-left: 0.8em; padding: 0.25em 0.7em; font-size: 0.85em; pointer-events: auto; white-space: nowrap; }
+#game .rogue-hud .game-icon { width: 1em; vertical-align: -0.15em; margin-right: 0.15em; }
+#game .rogue-boons { position: absolute; left: 50%; top: 7.2em; transform: translateX(-50%); width: min(30em, 92vw); max-height: 46vh; overflow: auto; padding: 0.6em 0.9em; z-index: 31; color: #e8dfc8; }
+#game .rogue-boons ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35em; }
+#game .rogue-boons li { display: grid; grid-template-columns: 1.6em auto; column-gap: 0.5em; align-items: center; }
+#game .rogue-boons li .game-icon { width: 1.5em; grid-row: span 2; }
+#game .rogue-boons li b { color: var(--rc); font-weight: 600; }
+#game .rogue-boons li span { grid-column: 2; font-size: 0.85em; opacity: 0.85; }
+#game .rogue-pick { position: absolute; inset: 0; z-index: 41; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9em; background: radial-gradient(ellipse at center, rgba(8, 8, 16, 0.55), rgba(4, 4, 10, 0.82)); color: #efe6cf; }
+#game .rogue-pick h3 { margin: 0; font: 1.9em/1.1 var(--display, serif); color: #d9c8ff; text-shadow: 0 0 0.6em rgba(160, 110, 255, 0.55); }
+#game .rogue-pick .rp-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1em; max-width: 96vw; }
+#game .rogue-pick .rp-card { position: relative; width: 15em; min-height: 15em; padding: 1em 1em 1.1em; border-radius: 0.6em; background: linear-gradient(#3a2c1e, #241a12 60%, #1a130d); display: flex; flex-direction: column; align-items: center; gap: 0.45em; text-align: center; cursor: pointer; color: inherit; font: inherit;
+  border: 2px solid var(--rc); box-shadow: 0 0 1.2em color-mix(in srgb, var(--rc) 35%, transparent); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+#game .rogue-pick .rp-card:hover, #game .rogue-pick .rp-card:focus-visible { transform: translateY(-0.4em); box-shadow: 0 0 2em color-mix(in srgb, var(--rc) 65%, transparent); outline: none; }
+#game .rogue-pick .rp-card em { font-style: normal; font-size: 0.8em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rc); }
+#game .rogue-pick .rp-card .game-icon { width: 4em; margin: 0.3em 0; }
+#game .rogue-pick .rp-card b { font: 1.25em/1.15 var(--display, serif); color: var(--rc); }
+#game .rogue-pick .rp-card span { font-size: 0.92em; line-height: 1.35; opacity: 0.92; }
+#game .rogue-pick .rp-foot { display: flex; gap: 0.7em; }
+#game .rogue-fade { position: absolute; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+#game .rogue-fade.on { opacity: 1; }
+#game .rogue-result h3 { color: #9ad0ff; text-shadow: 0 0 0.6em rgba(110, 170, 255, 0.5); }
+#game .rogue-card h5 { margin: 0.8em 0 0.35em; font: 1.05em/1.2 var(--display, serif); color: #e6cc98; }
+#game .rogue-card .rogue-ups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 0.4em 0.9em; }
+#game .rogue-card .rogue-ups li { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.35em 0.55em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.22); }
+#game .rogue-card .rogue-ups li div { display: grid; }
+#game .rogue-card .rogue-ups li em { font-style: normal; opacity: 0.6; font-size: 0.85em; }
+#game .rogue-card .rogue-ups li span { font-size: 0.85em; opacity: 0.85; }
+#game .rogue-card .rogue-ups li i { font-style: normal; font-size: 0.8em; color: #9ad08a; }
+#game .rogue-card .rogue-ups li.max b { color: #9ad08a; }
+#game .rogue-card .rogue-ups .btn { white-space: nowrap; padding: 0.25em 0.6em; }
+#game .rogue-card .rogue-ups .btn .game-icon { width: 1em; vertical-align: -0.15em; margin-right: 0.2em; }

@@ -462,7 +462,7 @@ export function initCastle(W) {
           <p>Дробильня, рудный зал, плавильня и затопленный забой, полные взбесившихся гномов и рудных огоньков. В конце — Владыка горна в своей кузне: огненные лужи, удар по земле и искры-помощники.</p>
           ${tierCards('mines')}
           <div class="trial-go"><button type="button" class="btn gold" data-a="mines" ${canD ? '' : 'disabled'}>Спуститься: ${tierById(pick.mines).name}</button><span>${canD ? '' : why}</span></div>
-        </section>${W.chess?.card(pick.chess, here) ?? ''}${W.rift?.card(here, () => { if (win.style.display === 'flex' && pick.tab === 'trials') renderWin(); }) ?? ''}`;
+        </section>${W.chess?.card(pick.chess, here) ?? ''}${W.rift?.card(here, () => { if (win.style.display === 'flex' && pick.tab === 'trials') renderWin(); }) ?? ''}${W.rogue?.card(here, () => { if (win.style.display === 'flex' && pick.tab === 'trials') renderWin(); }) ?? ''}`;
     }
     win.innerHTML = `<header class="trials-head"><h3>Подземелья</h3><button type="button" class="x" data-a="close" aria-label="Закрыть">×</button></header>${tabs}<div class="trials-body">${body}</div>`;
   }
@@ -489,6 +489,7 @@ export function initCastle(W) {
     else if (a === 'mines') { closeWindow(); W.dungeon?.enter(pick.mines, 'mines'); }
     else if (a === 'chess') { closeWindow(); W.chess?.enter(pick.chess); }
     else if (a === 'rift') { closeWindow(); W.rift?.enter(); }
+    else if (a?.startsWith('rogue')) { if (W.rogue?.act(a)) closeWindow(); else { renderWin(); } }      // Бездна: вход и покупка улучшений (js/rogue.js)
   });
   window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && win.style.display !== 'none' && win.style.display) { closeWindow(); ev.stopPropagation(); } }, true);
   win.addEventListener('keydown', (ev) => { if (ev.target.id !== 'co-code') return; ev.stopPropagation(); if (ev.key === 'Enter') W.coop?.join(ev.target.value); });      // буквы кода не управляют героем
