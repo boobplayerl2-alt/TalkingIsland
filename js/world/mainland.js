@@ -4,7 +4,7 @@
 // Часть сборки мира: вызывается из js/world.js после районов острова. Данные материка: js/mainland-data.js.
 import * as THREE from 'three';
 import { ZONES } from '../data.js';
-import { MAIN, HARBOR, PIER, OUTPOSTS, M_LAIRS, onMainland, mainZoneAt, shoreDist } from '../mainland-data.js';
+import { MAIN, HARBOR, PIER, OUTPOSTS, M_LAIRS, CH_SITES, onMainland, mainZoneAt, shoreDist } from '../mainland-data.js';
 import { R, pick } from './paint.js';
 import { buildMainGround } from './mainland-ground.js';
 import { buildMainFlora } from './mainland-flora.js';
@@ -37,6 +37,7 @@ export function mainFree(x, z, pad = 0) {
   if (Math.hypot(x - HARBOR.x, z - HARBOR.z) < HARBOR.r + 20 + pad || (z > PIER.z - 40 && Math.abs(x - HARBOR.x) < 90)) return false;      // гавань и её бухта с причалом
   if (OUTPOSTS.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 14 + pad)) return false;
   if (Object.values(M_LAIRS).some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 8 + pad)) return false;
+  if (Object.values(CH_SITES).some((l) => l.some((s) => Math.hypot(x - s.x, z - s.z) < 9 + pad))) return false;      // места заданий глав (js/chapter2.js)
   if (distToMRiver(x, z) < 9 + pad || M_LAKES.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 5 + pad)) return false;      // река и озёра
   return true;
 }

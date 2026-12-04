@@ -5,7 +5,7 @@
 // ============================================================================
 import { FORGE, forgeChance, forgeLines, rankOf, ladderOf, nextRank, reforgeCost, elementOf } from './forge.js';
 import { STABLE } from './mount.js';
-import { CONFIG, ENEMY_TYPES, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, PROF_LEVELS, SHOP_MAIN, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
+import { CONFIG, ENEMY_TYPES, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, PROF_LEVELS, profGate, SHOP_MAIN, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
   xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS } from './data.js';
 import { MAP_VIEW } from './world.js';
 import { groundH } from './terrain.js';
@@ -217,8 +217,9 @@ export class UI {
     $('mp-text').textContent = `${Math.floor(P.mp)} / ${Math.round(s.maxMp)}`;
     $('pf-level').textContent = P.level;
     const need = xpToNext(P.level), cap = P.level >= MAX_LEVEL;
-    $('xp-fill').style.width = cap ? '100%' : pct(P.xp, need);
-    $('xp-text').textContent = cap ? `Уровень ${MAX_LEVEL}: предел · SP ${P.sp}` : `Опыт ${P.xp} / ${need} · SP ${P.sp}`;
+    const gate = profGate(P);                               // застава профессии: опыт не идёт (js/data.js)
+    $('xp-fill').style.width = cap ? '100%' : gate ? '0%' : pct(P.xp, need);
+    $('xp-text').textContent = cap ? `Уровень ${MAX_LEVEL}: предел · SP ${P.sp}` : gate ? `Опыт не идёт: нужна ${P.prof ? 'вторая' : 'первая'} профессия · SP ${P.sp}` : `Опыт ${P.xp} / ${need} · SP ${P.sp}`;
     $('coins').textContent = P.coins;
 
     for (const sl of this.slots) {
@@ -664,6 +665,7 @@ export class UI {
     const q = QUESTS[id], st = this.g.P.quests[id];
     if (st.s === 'ready') return 'Вернитесь за наградой';
     if (st.s === 'done') return 'Выполнено';
+    if (q.goal.line) return q.goal.line(st, q);               // свои цели дополнений описывают себя сами (js/chapter2.js, M_STORY)
     if (q.goal.reach) return 'Дойдите до площади города';
     if (q.goal.talk) return q.where;
     if (q.goal.courier) return st.n ? 'Доставьте донесение Харальду на Южную заставу' : 'Возьмите коня у коновязи на западе города';
@@ -984,7 +986,7 @@ export class UI {
     $('eq-left').replaceChildren(...EQUIP_SLOTS.slice(0, 8).map(slotCell));
     $('eq-right').replaceChildren(...EQUIP_SLOTS.slice(8).map(slotCell));
     const need = xpToNext(P.level), row = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`, hd = (t) => `<div class="hd">${t}</div>`;
-    $('stats').innerHTML = hd('Развитие') + row('Уровень', P.level) + row('Опыт', P.level >= MAX_LEVEL ? 'предел' : `${P.xp} / ${need}`) + row('Очки умений', P.sp)
+    $('stats').innerHTML = hd('Развитие') + row('Уровень', P.level) + row('Опыт', P.level >= MAX_LEVEL ? 'предел' : profGate(P) ? 'ждёт профессии' : `${P.xp} / ${need}`) + row('Очки умений', P.sp)
       + hd('Нападение') + row('Атака', Math.round(s.atk)) + row('Шанс крита', `${Math.round(s.crit * 100)}%`) + row('Удар раз в', `${s.attackInterval.toFixed(2)} с`)
       + hd('Защита') + row('Здоровье', Math.round(s.maxHp)) + row('Защита', Math.round(s.def)) + row('Мана', Math.round(s.maxMp))
       + hd('Прочее') + row('Скорость бега', s.speed) + row('Монеты', P.coins)

@@ -135,7 +135,9 @@ export const MANIFEST = {
     animations: { idle: '2H_Melee_Idle', run: 'Running_A', attack: '2H_Melee_Attack_Slice', smash: '2H_Melee_Attack_Chop',
       spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' },
     build: { ...DWARF, attack: 'slash', scale: 1.08 },
-    ...K('Knight', { idle: 'Melee_2H_Idle', run: 'Running_A', attack: 'Melee_2H_Attack_Slice', smash: 'Melee_2H_Attack_Chop', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W),      // берсерк: Рыцарь
+    // берсерк: Варвар крупного телосложения на большом скелете. В наборе большого скелета нет вращения
+    // и кувырка: вращение заменено серией ударов, кувырок — поза группировки из roll.js
+    ...K('Barbarian_Large', { idle: 'Melee_2H_Idle', run: 'Running_A', attack: 'Melee_2H_Attack', smash: 'Melee_2H_Slam', spin: 'Melee_Dualwield_SlashCombo', death: 'Death_A' }, { ...HERO_W, rig: 'large', scale: 0.72 }),
   },
   hero_custom: {      // берсерк из модели автора: чтобы вернуть, укажите model: 'hero_custom' у класса в data.js
     model: FILES.m_berserker, scale: 1.4, rotationY: 0,
@@ -143,9 +145,9 @@ export const MANIFEST = {
     animations: { idle: 'Idle', run: 'Run', attack: 'SlashRight', attack2: 'SlashLeft', smash: 'Overhead', spin: 'Whirlwind', dodge: 'DodgeRoll', death: 'Death' },
     build: { ...DWARF, attack: 'slash', scale: 1.08 },
   },
-  // Лучник, маг и паладин: временные модели из набора KayKit, пока нет своих
+  // Лучник (Следопыт KayKit), маг и паладин: модели из набора KayKit, пока нет своих
   hero_archer: { model: FILES.Rogue_Hooded, scale: 1, hide: ['Knife_Offhand', '1H_Crossbow', 'Knife', 'Throwable'],
-    animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', smash: '2H_Ranged_Shoot', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c), ...K('Rogue_Hooded', { idle: 'Ranged_Bow_Idle', aim: 'Ranged_Bow_Aiming_Idle', run: 'Running_HoldingBow', draw: 'Ranged_Bow_Draw', attack: 'Ranged_Bow_Release', drawUp: 'Ranged_Bow_Draw_Up', smash: 'Ranged_Bow_Release_Up', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
+    animations: { idle: 'Idle', run: 'Running_A', attack: '2H_Ranged_Shoot', smash: '2H_Ranged_Shoot', spin: '2H_Melee_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x4a6a4a, 0x2c3d2c), ...K('Ranger', { idle: 'Ranged_Bow_Idle', aim: 'Ranged_Bow_Aiming_Idle', run: 'Running_HoldingBow', draw: 'Ranged_Bow_Draw', attack: 'Ranged_Bow_Release', drawUp: 'Ranged_Bow_Draw_Up', smash: 'Ranged_Bow_Release_Up', spin: 'Melee_2H_Attack_Spin', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
   hero_mage: { model: FILES.Mage, scale: 1, hide: ['Spellbook', 'Spellbook_open', '1H_Wand'],
     animations: { idle: 'Idle', run: 'Running_A', attack: 'Spellcast_Shoot', smash: 'Spellcast_Raise', spin: 'Spellcast_Long', dodge: 'Dodge_Forward', death: 'Death_A' }, build: villager(0x5b3a78, 0x3a2a4a), ...K('Mage', { idle: 'Holding_A', run: 'Running_A', attack: 'Ranged_Magic_Shoot', smash: 'Ranged_Magic_Raise', spin: 'Ranged_Magic_Spellcasting_Long', dodge: 'Dodge_Forward', death: 'Death_A' }, HERO_W) },
   hero_paladin: { model: FILES.Knight, scale: 1, hide: ['1H_Sword_Offhand', 'Badge_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'],

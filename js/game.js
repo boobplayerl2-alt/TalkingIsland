@@ -41,6 +41,7 @@ import { initRifts } from './rifts.js';                     // разломы: �
 import { initProfessions } from './professions.js';         // профессии на 10, 20 и 40 уровнях
 import { initMainland } from './mainland.js';               // Большая земля: корабль, доска гавани, карты
 import { initChapter } from './chapter.js';                 // глава «Пограничье»: цепочка коменданта гавани
+import { initChapter2 } from './chapter2.js';               // главы «Ледяные кряжи» и «Мёртвые земли»: командиры застав
 import { initAgathions } from './agathions.js';
 import { initPreload } from './preload.js';                 // прогрев перед игрой: экран загрузки ждёт модели, шейдеры, текстуры
 
@@ -89,6 +90,7 @@ try { initRifts(W); } catch (err) { console.warn('Разломы не подкл
 try { initProfessions(W); } catch (err) { console.warn('Профессии не подключились:', err); }
 try { initMainland(W); } catch (err) { console.warn('Большая земля не подключилась:', err); }
 try { initChapter(W); } catch (err) { console.warn('Глава «Пограничье» не подключилась:', err); }
+try { initChapter2(W); } catch (err) { console.warn('Главы кряжей и Мёртвых земель не подключились:', err); }
 initWorldNet(W);
 try { initPreload(W); } catch (err) { console.warn('Прогрев перед игрой не запустился:', err); W.holdLoading = false; W.finishLoading?.(); }
 initAgathions(W);

@@ -24,6 +24,8 @@ CLIPS = (
     ("Gharr_Roar", "a_lrg_melee", "Melee_2H_Idle"),
     ("Death", "a_lrg_general", "Death_A"),
 )
+GRIP_SPACING = .76
+RIGHT_GRIP = .33
 
 
 class Glb:
@@ -252,22 +254,94 @@ def add_parts(rig, m):
     return obj
 
 
-def hand_axis(locations, hold):
-    right, left = (locations["handslot."+side].translation for side in ("r","l"))
-    span = right-left
-    z = span.normalized()
-    offset = max(.14, span.length-.90) if hold else .14
-    if not hold:
-        right_pose = locations["handslot.r"]
-        z = (right_pose.to_3x3() @ Vector((0,0,1))).normalized()
-    # Плоскость лезвия следует за хватом, но не переворачивается при выпуске топора.
-    normal = Vector((0,1,.04))
-    normal -= z * normal.dot(z)
-    if normal.length < .12:
-        normal = Vector((1,0,0)) - z * z.x
-    y = normal.normalized()
-    x = y.cross(z).normalized()
-    return Matrix.LocRotScale(right-z*offset, Matrix((x,y,z)).transposed().to_quaternion(), Vector((1,1,1)))
+def interpolate_keys(keys, time):
+    for (start, first), (end, last) in zip(keys, keys[1:]):
+        if time <= end:
+            weight = np.clip((time-start)/(end-start), 0, 1)
+            weight = weight*weight*(3-2*weight)
+            return Vector(first).lerp(Vector(last), weight)
+    return Vector(keys[-1][1])
+
+
+def aim_bone(pose, old_end, new_start, new_end):
+    aim = (old_end-pose.translation).rotation_difference(new_end-new_start)
+    rotated = aim.to_matrix().to_4x4() @ pose
+    rotated.translation = new_start
+    return rotated
+
+
+def place_hands(poses, name, t):
+    right, left = (poses["handslot."+side].translation for side in ("r", "l"))
+    carry = Vector((-.88, -.16, .43)).normalized()
+    forward = Vector((0,-1,0))
+    up = Vector((0,0,1))
+    center = (right+left)*.5
+    # Штатный Slam сделан для двух кулаков: кисти сходятся вместе.
+    # Поэтому сохраняем работу корпуса, а топору задаём собственную дугу.
+    if name == "Gharr_Slam":
+        direction = interpolate_keys(((0,carry),(.13,(-.85,-.13,.53)),
+            (.24,(-.58,.65,.49)),(.29,(-.46,-.61,.64)),(.37,(-.40,-.91,-.02)),
+            (.62,(-.49,-.87,-.02)),(.83,(-.82,-.12,.52)),(1,carry)), t).normalized()
+        face = interpolate_keys(((0,forward),(.29,forward),(.36,up),(.66,up),(.87,forward)),t)
+        center = center.lerp(Vector((0,-.98,1.66)), max(0,1-min(t,1-t)*9))
+        center.z += interpolate_keys(((0,(0,0,0)),(.30,(0,0,0)),(.38,(0,0,.20)),
+            (.63,(0,0,.20)),(.78,(0,0,0))),t).z
+    elif name == "Gharr_Slash":
+        direction = interpolate_keys(((0,carry),(.20,(-.58,-.38,.69)),(.30,carry),
+            (.40,(-.87,-.47,.15)),(.54,(-.73,-.60,.31)),(1,carry)),t).normalized()
+        face = forward
+    elif name == "Death":
+        direction = interpolate_keys(((0,carry),(.28,(-.82,-.41,.4)),
+            (.55,(-.91,-.32,.19)),(.76,(-.87,-.49,0))),t).normalized()
+        face = interpolate_keys(((0,forward),(.55,forward),(.80,up)),t)
+        hold = interpolate_keys(((0,(1,0,0)),(.20,(0,0,0))),t).x
+        center = (right-direction*GRIP_SPACING*.5).lerp(Vector((0,-.98,1.66)),hold)
+    else:
+        direction, face = carry, forward
+    y = (face-direction*face.dot(direction)).normalized()
+    x = y.cross(direction).normalized()
+
+    arms = []
+    for side, sign in (("r",1),("l",-1)):
+        upper, lower, wrist, hand, slot = (".".join((part,side)) for part in
+            ("upperarm","lowerarm","wrist","hand","handslot"))
+        shoulder, elbow, joint, palm = (poses[tag].translation for tag in (upper,lower,wrist,slot))
+        # Оси оружейных слотов проходят через закрытые кисти вдоль -Y.
+        slot_axis = -poses[slot].to_3x3().col[1]
+        swing = slot_axis.rotation_difference(direction)
+        offset = swing @ (joint-palm)
+        reach = ((elbow-shoulder).length, (joint-elbow).length)
+        arms.append((upper,lower,wrist,hand,slot,shoulder,elbow,joint,palm,
+                     direction*(sign*GRIP_SPACING*.5)+offset,swing,reach))
+    if name == "Death":
+        arms = arms[:1] + (arms[1:] if hold else [])
+
+    # Общий сдвиг оружия сохраняет разнос рук даже у предела выпрямления.
+    for _ in range(8):
+        for *_, shoulder, elbow, joint, palm, grip, swing, reach in arms:
+            delta = center+grip-shoulder
+            maximum = sum(reach)-.025
+            if delta.length > maximum:
+                center -= delta.normalized()*(delta.length-maximum)
+
+    for upper,lower,wrist,hand,slot,shoulder,elbow,joint,palm,grip,swing,reach in arms:
+        new_joint = center+grip
+        axis = (new_joint-shoulder).normalized()
+        dist = (new_joint-shoulder).length
+        a,b = reach
+        along = (a*a-b*b+dist*dist)/(2*dist)
+        pole = elbow-shoulder
+        bend = (pole-axis*pole.dot(axis)).normalized()
+        new_elbow = shoulder+axis*along+bend*np.sqrt(max(0,a*a-along*along))
+        blend = hold if name == "Death" and slot.endswith(".l") else 1
+        poses[upper] = poses[upper].lerp(aim_bone(poses[upper],elbow,shoulder,new_elbow),blend)
+        poses[lower] = poses[lower].lerp(aim_bone(poses[lower],joint,new_elbow,new_joint),blend)
+        delta = swing.to_matrix().to_4x4()
+        delta.translation = new_joint-swing@joint
+        for tag in (wrist,hand,slot):
+            poses[tag] = poses[tag].lerp(delta@poses[tag],blend)
+    origin = center+direction*(GRIP_SPACING*.5-RIGHT_GRIP)
+    return Matrix.LocRotScale(origin, Matrix((x,y,direction)).transposed().to_quaternion(), Vector((1,1,1)))
 
 
 def sample_clip(source, rig, parent, rests, name, animation, extra):
@@ -303,7 +377,7 @@ def sample_clip(source, rig, parent, rests, name, animation, extra):
                 native[tag] = native.get(parent[tag],Matrix.Identity(4)) @ local
                 poses[tag] = CONVERT @ native[tag] @ rests[tag].inverted() @ CONVERT.inverted() @ bone.bone.matrix_local
             elif tag == "Axe":
-                poses[tag] = hand_axis(poses,name!="Death" or t<.24)
+                poses[tag] = place_hands(poses,name,t)
             elif tag == "Banner":
                 poses[tag] = poses["Axe"] @ Euler((.14*sin(phase*2),.12*sin(phase),.30*sin(phase)*(.4+t))).to_matrix().to_4x4()
             elif tag == "Cloak":
@@ -322,6 +396,9 @@ def sample_clip(source, rig, parent, rests, name, animation, extra):
                     radius = (.52+1.96*after)*speed
                     p = Vector((-1.43+cos(angle)*radius,-2.61+sin(angle)*radius,.041+strength*(.21+.30*speed)))
                     poses[tag] = Matrix.LocRotScale(p,Quaternion(),Vector((max(.001,strength*.76),)*3)) @ bone.bone.matrix_local
+        for bone in rig.pose.bones:
+            tag = bone.name
+            parent_tag = bone.parent.name if bone.parent else None
             rest_parent = bone.parent.bone.matrix_local if bone.parent else Matrix.Identity(4)
             parent_pose = poses[parent_tag] if parent_tag else Matrix.Identity(4)
             basis = bone.bone.matrix_local.inverted() @ rest_parent @ parent_pose.inverted() @ poses[tag]
@@ -370,6 +447,7 @@ def studio(rig,layers):
     scene.render.resolution_x,scene.render.resolution_y,scene.render.resolution_percentage = 1120,1120,100
     scene.render.filepath = str(SHOTS/"preview.png")
     scene.frame_set(9)
+    bpy.ops.wm.save_as_mainfile(filepath=str(SHOTS/"m_orc_warlord.blend"))
     bpy.ops.render.render(write_still=True)
     for key, layer in layers.items():
         layer.mute = key != "Gharr_Slam"

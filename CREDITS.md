@@ -90,6 +90,11 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 
 - `models/m_orc_warlord.glb`: тело и скелет из KayKit Orc Brute, основные движения из KayKit Character Animations (Kay Lousberg, CC0). Расцветка, рогатый шлем, наплечник, плащ, топор, рёв и эффекты удара собраны для «Говорящего Острова» в Blender.
 
+## Ледяной колосс и Морвен
+
+- `models/m_frost_colossus.glb`: основа FrostGolem и большой скелет KayKit. Расцветка, корона, ледяные гребни, светящееся ядро и эффекты созданы для проекта в Blender.
+- `models/m_lich_king.glb`: череп и скелет Skeleton Golem из KayKit. Мантия, костяные кисти, корона, посох и руны собраны для проекта в Blender. Базовые движения обоих боссов взяты из KayKit Character Animations (Kay Lousberg, CC0).
+
 ## Песчаные големы
 
 - `models/catalog/golem_*.glb`: Страж дюн, Песчаный вихрь и Соляной колосс. Модели, материалы, движения и анимированные частицы песка созданы для «Говорящего Острова» в Blender.
