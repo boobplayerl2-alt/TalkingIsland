@@ -3,8 +3,11 @@ from math import cos, hypot, pi, sin, tau
 from pathlib import Path
 from random import Random
 from runpy import run_path
+import struct
+import zlib
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 
@@ -13,39 +16,119 @@ OUT = ROOT / "models" / "catalog"
 SHOTS = ROOT / "shots" / "sand-golems"
 LIB = run_path(str(ROOT / "tools" / "build-starter-beasts.py"))
 Beast = LIB["Beast"]
+ATLAS_CELL = 128
 
 VARIANTS = [
     ("golem_dune_guard", "Страж дюн", "guard", (.91, .94, .94), {
         "hide": ("9f5731", "cb8550"), "stripe": ("ac7044", "eab782"),
         "bristle": ("513032", "764d39"), "amber": ("e78022", "ffdc80"),
+        "trim": ("733f28", "ce8a4c"),
     }),
     ("golem_sand_whirl", "Песчаный вихрь", "whirl", (.83, .86, .98), {
         "hide": ("6c4a48", "ac785f"), "stripe": ("aa7f55", "e4b780"),
         "bristle": ("3b303b", "60434b"), "amber": ("159982", "adffe0"),
+        "trim": ("3a554e", "668778"),
     }),
     ("golem_salt_colossus", "Соляной колосс", "colossus", (1.19, 1.05, 1.19), {
         "hide": ("985d41", "deb887"), "stripe": ("b99c76", "ffebc5"),
         "bristle": ("5d3940", "926252"), "amber": ("cd5b34", "ffa66a"),
+        "trim": ("927d73", "edddd2"),
     }),
 ]
 
 
+def noise_field(rng, grid):
+    lattice = rng.random((grid + 1, grid + 1))
+    sample = np.linspace(0, grid, ATLAS_CELL, endpoint=False)
+    index = sample.astype(int)
+    t = sample - index
+    t = t * t * (3 - 2 * t)
+    across = lattice[:, index] * (1 - t) + lattice[:, index + 1] * t
+    return across[index, :] * (1 - t[:, None]) + across[index + 1, :] * t[:, None] - .5
+
+
+def packed_texture(name, pixels):
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    width = pixels.shape[1]
+    rows = b"".join(b"\0" + row.tobytes() for row in pixels)
+    path = SHOTS / (name + ".png")
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, width, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows, 7)) + chunk(b"IEND", b""))
+    image = bpy.data.images.load(str(path))
+    image.pack()
+    return image
+
+
+def stone_material(title, colors):
+    size = 4 * ATLAS_CELL
+    albedo = np.empty((size, size, 3), dtype=np.uint8)
+    normals = np.empty_like(albedo)
+    rng = np.random.default_rng(sum(ord(c) for c in title))
+    yy, xx = np.mgrid[0:1:complex(0, ATLAS_CELL), 0:1:complex(0, ATLAS_CELL)]
+    for slot, (pigment, (low, high)) in enumerate((LIB["PALETTE"] | colors).items()):
+        patches = noise_field(rng, 6)
+        pores = noise_field(rng, 30)
+        grains = rng.random((ATLAS_CELL, ATLAS_CELL)) - .5
+        layers = np.sin(tau * (4.4 * yy + .51 * xx + .16 * patches))
+        relief = .32 * patches + .14 * pores + .075 * grains + .11 * layers
+        if pigment in ("amber", "iris", "trim"):
+            relief *= .35
+        light = np.clip(.82 - .59 * yy + relief, 0, 1)
+        lower = np.array(list(bytes.fromhex(low)))
+        upper = np.array(list(bytes.fromhex(high)))
+        dy, dx = np.gradient(relief)
+        x, y = slot % 4 * ATLAS_CELL, slot // 4 * ATLAS_CELL
+        bounds = np.s_[y:y+ATLAS_CELL, x:x+ATLAS_CELL]
+        albedo[bounds] = lower + (upper - lower) * light[:, :, None]
+        normals[bounds] = np.clip(np.dstack((128 - dx * 280, 128 + dy * 280, np.full_like(dx, 252))), 0, 255)
+    material = bpy.data.materials.new("Слоистый песчаник и соль")
+    material.use_nodes = True
+    tree = material.node_tree
+    shader = tree.nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = .83
+    base = tree.nodes.new("ShaderNodeTexImage")
+    base.name = "Альбедо песчаника"
+    base.image = packed_texture(title + " — цвет", albedo)
+    fine = tree.nodes.new("ShaderNodeTexImage")
+    fine.image = packed_texture(title + " — рельеф", normals)
+    fine.image.colorspace_settings.name = "Non-Color"
+    normal = tree.nodes.new("ShaderNodeNormalMap")
+    normal.inputs["Strength"].default_value = .42
+    tree.links.new(base.outputs["Color"], shader.inputs["Base Color"])
+    tree.links.new(fine.outputs["Color"], normal.inputs["Color"])
+    tree.links.new(normal.outputs["Normal"], shader.inputs["Normal"])
+    return material
+
+
 class Golem(Beast):
     def __init__(self, title, size, colors):
-        create_atlas = LIB["create_atlas"]
-        create_atlas.__globals__["PREVIEW"] = SHOTS
-        material = create_atlas(LIB["PALETTE"] | colors, title + ".png")
+        material = stone_material(title, colors)
         super().__init__(title, size, material)
         self.glow = material.copy()
         self.glow.name = "Светящиеся руны"
         nodes = self.glow.node_tree.nodes
         shader = nodes.get("Principled BSDF")
         shader.inputs["Emission Strength"].default_value = .85
-        texture = next(node for node in nodes if node.type == "TEX_IMAGE")
+        texture = nodes["Альбедо песчаника"]
         self.glow.node_tree.links.new(texture.outputs["Color"], shader.inputs["Emission Color"])
 
     def paint(self, obj, pigment, bone, bands=None):
         super().paint(obj, pigment, bone, bands)
+        uv = obj.data.uv_layers.active
+        coords = np.array([vertex.co[:] for vertex in obj.data.vertices])
+        low = coords.min(axis=0)
+        span = np.maximum(.001, coords.max(axis=0) - low)
+        unit = (coords - low) / span
+        slot = LIB["SLOTS"][pigment]
+        for face in obj.data.polygons:
+            axis = max(range(3), key=lambda i: abs(face.normal[i]))
+            horizontal, vertical = ((1, 2), (0, 2), (0, 1))[axis]
+            for index in face.loop_indices:
+                vert = unit[obj.data.loops[index].vertex_index]
+                u, v = vert[horizontal] * .86 + .07, vert[vertical] * .86 + .07
+                uv.data[index].uv = ((slot % 4 + u) / 4, 1 - (slot // 4 + 1 - v) / 4)
         if pigment == "amber":
             obj.data.materials[0] = self.glow
 
@@ -84,6 +167,21 @@ class Golem(Beast):
             edges.extend(((x + dz * scale, y, z - dx * scale), (x - dz * scale, y, z + dx * scale)))
         self.mesh(name, edges, [(i, i + 1, i + 3, i + 2) for i in range(0, len(edges) - 2, 2)],
                   pigment, bone)
+
+    def crystal(self, base, tip, radius, pigment, bone):
+        foot, end = Vector(base), Vector(tip)
+        direction = (end - foot).normalized()
+        across = direction.cross(Vector((0, 1, 0))).normalized()
+        depth = direction.cross(across)
+        corners = [cos(i * tau / 5) * across + .83 * sin(i * tau / 5) * depth for i in range(5)]
+        points = [foot + (end - foot) * spread + corner * radius * width
+                  for spread, width in ((0, .66), (.34, 1), (.78, .54)) for corner in corners]
+        points.append(end)
+        faces = [(4, 3, 2, 1, 0)]
+        for i in range(5):
+            j = (i + 1) % 5
+            faces.extend(((i, j, j+5, i+5), (i+5, j+5, j+10, i+10), (i+10, j+10, 15)))
+        self.mesh("Соляной кристалл", points, faces, pigment, bone)
 
 
 SIDES = (("L", -1), ("R", 1))
@@ -125,6 +223,13 @@ def guard(model):
         (1.72, .346, .17, -.447, -.303)], "hide")
     model.trace("Косой пласт на груди", [(.166, -.490, 1.37), (.29, -.501, 1.48),
         (.511, -.505, 1.49)], .050, "stripe")
+    model.trace("Вырезанный шов левой плиты", [(-.451, -.501, 1.48), (-.338, -.499, 1.453),
+        (-.268, -.490, 1.38), (-.198, -.487, 1.355)], .027, "bristle")
+    stone("Ребро заднего скола", [(1.04, -.118, .376, .304, .377),
+        (1.33, -.089, .503, .327, .457), (1.61, -.068, .43, .314, .446),
+        (1.72, .011, .283, .282, .375)], "bristle")
+    model.trace("След древнего разлома", [(-.31, .440, 1.59), (-.164, .452, 1.47),
+        (-.236, .460, 1.36), (-.11, .428, 1.24)], .044, "stripe")
     model.trace("Трещина между пластами", [(.06, -.462, 1.66), (-.034, -.466, 1.52),
         (.064, -.475, 1.42), (.014, -.445, 1.31), (.09, -.432, 1.19)], .052, "bristle")
     model.trace("Тлеющая жила", [(-.030, -.467, 1.53), (.062, -.476, 1.42),
@@ -134,6 +239,8 @@ def guard(model):
         (2.35, -.066, .239, -.237, .12)], "hide", "Head")
     stone("Скол над глазами", [(2.05, -.018, .387, -.581, -.375), (2.13, -.05, .455, -.608, -.353),
         (2.25, -.07, .407, -.505, -.31)], "stripe", "Head")
+    model.trace("Диагональная зарубка на козырьке", [(-.22, -.565, 2.185), (-.180, -.596, 2.146),
+        (-.195, -.602, 2.117)], .033, "bristle", "Head")
     for label, side in SIDES:
         visor(model, side, 1.997, -.533)
         arm, fist = "Arm." + label, "Fist." + label
@@ -146,8 +253,16 @@ def guard(model):
         stone("Ударная рукавица", [(.48, x, width * .7, -.34, .14),
             (.59, x, width, -.483, .247), (.89, x, width, -.493, .235),
             (1.12, x - .07 * side, width * .67, -.291, .193)], "hide", fist)
-        model.trace("Поперечный слой на кулаке", [(x - width * .66, -.488, .732), (x, -.491, .705),
-            (x + width * .64, -.491, .756)], .075, "stripe", fist)
+        stone("Кромка рукавицы", [(.50, x, width * .74, -.398, -.281),
+            (.58, x - .018, width * .87, -.508, -.354), (.679, x, width * .86, -.513, -.393),
+            (.71, x + .008, width * .74, -.492, -.38)], "trim", fist)
+        for groove in (-.43, .02, .44):
+            gx = x + width * groove
+            model.trace("Зарубка передней кромки", [(gx + .022, -.513, .667),
+                (gx, -.515, .628)], .029, "stripe", fist)
+        if side > 0:
+            model.trace("Узор ударной плиты", [(x - .185, -.495, .793), (x - .039, -.497, .846),
+                (x + .09, -.498, .797), (x + .185, -.497, .833)], .037, "amber", fist)
         ground_leg(model, label, side)
 
 
@@ -168,6 +283,10 @@ def whirl(model):
         (2.76, .152, .086, -.049, .094)], "hide", "Head")
     stone("Тёмная клиновидная маска", [(1.81, 0, .107, -.46, -.29), (2.043, 0, .363, -.536, -.31),
         (2.23, 0, .390, -.514, -.29), (2.33, 0, .256, -.452, -.285)], "bristle", "Head")
+    stone("Каменный налобник", [(2.315, 0, .137, -.420, -.273), (2.402, .03, .207, -.387, -.225),
+        (2.54, .058, .142, -.294, -.170), (2.613, .085, .064, -.228, -.136)], "trim", "Head")
+    model.trace("Линия ветра на налобнике", [(.064, -.306, 2.529), (.023, -.363, 2.445),
+        (-.048, -.399, 2.385), (.079, -.415, 2.337)], .035, "stripe", "Head")
     model.trace("Центральная насечка", [(0, -.532, 2.15), (-.021, -.538, 2.065),
         (.014, -.526, 2.00), (0, -.493, 1.89)], .035, "amber", "Head")
     for label, side in SIDES:
@@ -178,11 +297,17 @@ def whirl(model):
         stone("Летящая плечевая плита", [(1.27, side * .81, .112, -.15, .16),
             (1.53, side * .784, .209, -.199, .268), (1.84, side * .83, .183, -.155, .296),
             (2.04, side * .93, .111, -.055, .179)], "stripe", arm)
+        stone("Боковой скол плечевой плиты", [(1.47, side * .977, .053, -.11, .143),
+            (1.65, side * .997, .076, -.119, .164), (1.85, side * 1.023, .06, -.071, .122),
+            (1.936, side * 1.036, .025, -.011, .067)], "trim", arm)
         stone("Ладонь-осколок", [(.83, side * 1.16, .081, -.264, .042),
             (1.01, side * 1.117, .201, -.365, .078), (1.32, side * 1.066, .212, -.352, .157),
             (1.52, side * 1.01, .129, -.206, .105)], "hide", fist)
         model.trace("Жила ладони", [(side * 1.17, -.366, 1.045),
             (side * 1.10, -.360, 1.188), (side * 1.033, -.355, 1.286)], .038, "amber", fist)
+        model.trace("Высеченный завиток на спине", [(side * .282, .372, 1.588),
+            (side * .084, .364, 1.508), (side * .241, .348, 1.336),
+            (side * .112, .335, 1.22), (side * .040, .315, 1.065)], .042, "trim")
     for offset in (0, pi):
         ribbon = []
         for i in range(20):
@@ -212,6 +337,10 @@ def colossus(model):
         (-.011, -.575, 1.55), (.052, -.568, 1.695), (.27, -.56, 1.76)], .046, "bristle")
     model.trace("Горячая кромка разлома", [(-.166, -.565, 1.50), (-.008, -.576, 1.55),
         (.055, -.569, 1.693)], .019, "amber")
+    model.trace("Ответвление разлома", [(-.013, -.576, 1.552), (-.114, -.568, 1.616),
+        (-.26, -.569, 1.621), (-.341, -.565, 1.686)], .028, "bristle")
+    stone("Соляной наст на спине", [(1.07, .07, .524, .345, .469), (1.3, .054, .641, .352, .497),
+        (1.53, .028, .591, .345, .501), (1.706, -.034, .475, .323, .45)], "trim")
     stone("Низкая монолитная голова", [(1.83, 0, .301, -.462, .236),
         (1.961, 0, .381, -.518, .287), (2.22, .018, .396, -.524, .262),
         (2.351, -.039, .306, -.396, .197)], "hide", "Head")
@@ -231,12 +360,18 @@ def colossus(model):
         stone("Верхний соляной уступ", [(2.00, side * .95, .144, -.107, .267),
             (2.23, side * .888, .132, -.074, .256), (2.42 if side < 0 else 2.51, side * .848, .065, .04, .18)],
             "stripe", arm)
+        model.crystal((side * .99, -.21, 2.067), (side * 1.13, -.21, 2.27), .102, "trim", arm)
+        model.crystal((side * .82, -.205, 2.1), (side * .73, -.221, 2.27), .077, "stripe", arm)
+        model.crystal((side * 1.105, -.17, 1.974), (side * 1.23, -.13, 2.118), .082, "stripe", arm)
+        model.crystal((side * .89, .22, 2.04), (side * .99, .342, 2.285), .093, "trim", arm)
         x = 1.074 * side
         stone("Кулак из соляного валуна", [(.443, x, .28, -.388, .188),
             (.565, x, .384, -.539, .243), (.827, x, .391, -.522, .247),
             (1.123, x * .96, .318, -.343, .254)], "hide", fist)
         model.trace("Кристаллический пласт", [(x - .239, -.533, .68), (x - .048, -.530, .75),
             (x + .239, -.526, .80)], .102, "stripe", fist)
+        model.trace("Ломаный край пласта", [(x - .246, -.535, .643), (x - .053, -.533, .706),
+            (x + .065, -.536, .646)], .030, "bristle", fist)
         ground_leg(model, label, side, heavy=True)
 
 
