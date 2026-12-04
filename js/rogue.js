@@ -26,130 +26,20 @@
 // ============================================================================
 import * as THREE from 'three';
 import { FILES, loadProp } from './assets.js';
-import { BOSSES, ZONES, SKILLS, CONFIG, QUALITY, CLASSES, rollGear } from './data.js';
-import { STAT_TEXT, scaleSkill, skillCost, paysHp } from './talents.js';
+import { BOSSES, SKILLS, QUESTS, CONFIG, QUALITY, CLASSES, rollGear } from './data.js';
+import { scaleSkill, skillCost, paysHp } from './talents.js';
 import { profSkillOk } from './prof-data.js';
 import { forceElite } from './elites.js';
 import { fmtTime } from './trials.js';
 import { online, rogueGet, roguePost } from './net.js';
+import { FLOORS, LAYOUTS, PEACE_LAYOUT, FIGHT_LAYOUTS, ROOM, RAR, BOONS, boonById, boonText, SYNERGY, UPGRADES, ASC, weekId, seeded, ABYSS_LOOT, abyssTier } from './rogue-data.js';
+export { FLOORS, BOONS, UPGRADES, ASC };
 import { art } from './icons.js';
 
 const KEY = 'talking-island-rogue-v1';
 const ROOMS = 6;                                             // комнат на этаже, последняя — босс
 const CELL = 6, NX = 9, NZ = 6, HX = NX * CELL / 2, HZ = NZ * CELL / 2, S = CELL / 4;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-// ----- этажи -----
-export const FLOORS = [
-  { id: 'crypt', name: 'Склеп', ox: 5200, oz: -600, floor: 'floor_tile_large', walls: ['wall', 'wall_arched', 'wall', 'wall_cracked', 'wall_pillar'], pillar: 'pillar', banner: 'banner_patternA_red',
-    bg: 0x07070c, fog: [40, 120], sun: 0.34, hemi: 0.5, exposure: 0.98, light: 0xffc890, tint: null,
-    mobs: [['skel_minion', 4], ['skel_warrior', 3], ['skel_rogue', 2], ['skel_mage', 2]], heavy: 'skel_golem',
-    boss: { type: 'rogue_bonelord', hp: [900, 520], atk: [9, 3.4], def: [2, 1], rage: ['bone_call', 'grave_circles', 'bone_leap', 'bone_sweep', 'bone_quake', 'rest_short', 'grave_circles', 'bone_leap', 'rest_long'], color: 0xb060ff } },
-  { id: 'forge', name: 'Горн', ox: 5400, oz: -600, floor: 'floor_dirt_large', walls: ['wall_cracked', 'wall_shelves', 'wall', 'wall_cracked', 'wall_pillar'], pillar: 'column', banner: 'banner_shield_red',
-    bg: 0x0c0705, fog: [38, 115], sun: 0.3, hemi: 0.44, exposure: 1.02, light: 0xffa860, tint: null, ember: true,
-    mobs: [['miner', 4], ['guard', 3], ['quarrier', 2], ['minewisp', 2], ['stoneboar', 2], ['hammerer', 2]], heavy: 'cliffgiant',
-    boss: { type: 'rogue_forgelord', hp: [1100, 600], atk: [10, 3.8], def: [3, 1.1], rage: ['magma_circles', 'forge_slam', 'forge_sweep', 'call_sparks', 'magma_circles', 'leap', 'forge_sweep', 'rest_short', 'forge_slam', 'rest_long'], color: 0xff6a1a } },
-  { id: 'throne', name: 'Трон мертвеца', ox: 5600, oz: -600, floor: 'floor_tile_large', walls: ['wall_arched', 'wall', 'wall_archedwindow_gated', 'wall_pillar', 'wall_cracked'], pillar: 'pillar_decorated', banner: 'banner_patternA_red',
-    bg: 0x050b0d, fog: [36, 110], sun: 0.3, hemi: 0.5, exposure: 1.0, light: 0x8fe8d0, tint: 0x9fd0e0,
-    mobs: [['ghoul', 4], ['grave_warrior', 3], ['grave_rogue', 2], ['grave_mage', 2], ['death_knight', 2], ['dark_witch', 2]], heavy: 'bone_golem',
-    boss: { type: 'rogue_lich', hp: [1500, 720], atk: [12, 4.3], def: [3, 1.2], rage: ['grave_circles', 'bone_call', 'bone_leap', 'bone_sweep', 'grave_circles', 'bone_quake', 'rest_short', 'bone_leap', 'rest_long'], color: 0x60ffd0 } },
-];
-// Боссы этажей — свои виды, копии боссов мира: победа в Бездне не трогает их таймеры возрождения, именные трофеи и задания.
-for (const [id, from, mats] of [['rogue_bonelord', 'bonelord', { shard: 8 }], ['rogue_forgelord', 'forgelord', { shard: 12, ore: 4 }], ['rogue_lich', 'lich_king', { shard: 18, spark: 4 }]]) {
-  BOSSES[id] = { ...BOSSES[from], dungeon: true, lair: undefined, respawn: 0, loot: { mats } };
-}
-ZONES.rogue = { name: 'Бездна', lv: [1, 40], tint: '#20202c', amb: 'thicket', packs: 0, mobs: [], veg: { p: 0, mix: {} } };
-// Расстановка препятствий в комнате: [деталь, x, z, поворот, размер, радиус]. P — колонна этажа.
-const LAYOUTS = [
-  [['P', -13, -7, 0, 1.15, 1.7], ['P', 13, -7, 0, 1.15, 1.7], ['P', -13, 7, 0, 1.15, 1.7], ['P', 13, 7, 0, 1.15, 1.7], ['barrel_large', -22, -13, 0.4, 1.15, 1.3], ['crates_stacked', 22, -12, 1.2, 1.15, 1.4]],
-  [['P', -17, 0, 0, 1.15, 1.7], ['P', 17, 0, 0, 1.15, 1.7], ['P', -8, -8, 0, 1.15, 1.7], ['P', 8, -8, 0, 1.15, 1.7], ['P', -8, 8, 0, 1.15, 1.7], ['P', 8, 8, 0, 1.15, 1.7]],
-  [['rubble_large', -11, -4, 0.6, 1.2, 2.6], ['rubble_large', 12, 5, 2.4, 1.2, 2.6], ['crates_stacked', 15, -9, 0.3, 1.15, 1.4], ['barrel_small_stack', -16, 8, 1.1, 1.15, 1.4], ['table_medium_broken', 2, -9, 0.2, 1.15, 1.6], ['keg', -21, -6, 0, 1.15, 1.1]],
-  [['P', -6, -5, 0, 1.15, 1.7], ['P', 6, -5, 0, 1.15, 1.7], ['P', -6, 5, 0, 1.15, 1.7], ['P', 6, 5, 0, 1.15, 1.7], ['rubble_half', -19, 9, 0.5, 1.15, 2.2], ['rubble_half', 19, -9, 3.6, 1.15, 2.2], ['box_stacked', 21, 10, 0.8, 1.15, 1.3]],
-  [['barrel_large', -22, -13, 0, 1.15, 1.3], ['keg', 22, -13, 0, 1.15, 1.1], ['shelf_large', -24, 2, Math.PI / 2, 1.15, 1.5], ['coin_stack_large', 20, 11, 0, 1.15, 0.9]],      // мирные комнаты: середина свободна
-];
-const PEACE_LAYOUT = 4;
-
-// ----- комнаты -----
-const ROOM = {
-  fight: { name: 'Бой', color: 0xff7a4a, hint: 'две волны врагов, затем дар' },
-  elite: { name: 'Элита', color: 0xc070ff, hint: 'элитные враги, дар получше и больше осколков' },
-  treasure: { name: 'Сокровищница', color: 0xffd060, hint: 'сундук: монеты, осколки, иногда вещь' },
-  rest: { name: 'Привал', color: 0x70e090, hint: 'восстановить здоровье и ману' },
-  altar: { name: 'Алтарь', color: 0x60d0ff, hint: 'редкий дар за часть здоровья' },
-  boss: { name: 'Босс', color: 0xff3a3a, hint: 'хозяин этажа' },
-  down: { name: 'Спуск', color: 0x9ad0ff, hint: 'на следующий этаж' },
-};
-
-// ----- дары: rar 0 обычный, 1 редкий, 2 эпический; max — сколько раз можно взять; mods — ключи бонусов (js/talents.js) -----
-const RAR = [{ name: 'Обычный', color: '#cfc7b2' }, { name: 'Редкий', color: '#6fb6ff' }, { name: 'Эпический', color: '#c98cff' }];
-const B = (id, name, rar, icon, mods, o = {}) => ({ id, name, rar, icon, mods, max: 3, ...o });
-export const BOONS = [
-  B('fury', 'Ярость клинка', 0, 'attack', { atkPct: 0.10 }), B('hide', 'Толстая шкура', 0, 'hp', { hpPct: 0.12 }), B('plate', 'Железная кожа', 0, 'safe', { defPct: 0.20 }),
-  B('eye', 'Меткий глаз', 0, 'bloodlust', { crit: 0.06 }), B('haste', 'Быстрые руки', 0, 'rage', { aspd: 0.10 }), B('feet', 'Лёгкие ноги', 0, 'dash', { move: 0.08 }),
-  B('focus', 'Ясный ум', 0, 'skills', { cdr: 0.12 }), B('well', 'Родник маны', 0, 'mp', { mpPct: 0.20, mpRegen: 1 }), B('heavy', 'Тяжёлая рука', 0, 'cleave', { basicDmg: 0.18 }),
-  B('art', 'Искусность', 0, 'arcane', { skillDmg: 0.15 }), B('sweep', 'Широкий замах', 0, 'earthshatter', { area: 0.15 }), B('herb', 'Травник', 0, 'hp', { potion: 0.30 }),
-  B('roll', 'Увёртливость', 0, 'tumble', { dashCd: 0.20 }), B('thrift', 'Бережливость', 0, 'mp', { cost: 0.15 }), B('greed', 'Золотая жила', 0, 'coins', { gold: 0.40 }, { text: 'и на 15% больше осколков бездны' }),
-  B('stun', 'Сковывание', 0, 'stun', { stunDur: 0.25, stunDmg: 0.15 }),
-  B('vamp', 'Вампиризм', 1, 'vulnerable', { leech: 0.04 }), B('reaper', 'Жнец', 1, 'hp', { killHp: 0.04 }), B('siphon', 'Поглощение', 1, 'mp', { killMp: 0.05 }),
-  B('exec', 'Палач', 1, 'target', { execute: 0.30 }), B('hunter', 'Убийца великанов', 1, 'bossquest', { bossDmg: 0.22 }), B('cruel', 'Жестокость', 1, 'bloodlust', { critMult: 0.35 }),
-  B('ward', 'Оберег', 1, 'safe', { dmgRed: 0.08 }), B('regen', 'Заживление', 1, 'rest', { hpRegen: 0.008 }), B('battle', 'Боевой раж', 1, 'rage', { atkPct: 0.06, aspd: 0.06, move: 0.04 }),
-  B('storm', 'Гроза', 1, 'arcane', {}, { text: (n) => `Каждые ${(4.5 - n).toFixed(1)} с молния бьёт случайного врага на 150% атаки` }),
-  B('nova', 'Кольцо огня', 1, 'earthshatter', {}, { text: (n) => `Каждые 3 с огонь вокруг героя бьёт врагов в ${5 + n} шагах на ${50 + 20 * n}% атаки` }),
-  B('corpse', 'Взрыв костей', 1, 'cleave', {}, { text: (n) => `Убитый враг взрывается: ${50 + 30 * n}% атаки всем в 5 шагах` }),
-  B('spring', 'Целебный источник', 1, 'rest', {}, { text: (n) => `После каждой комнаты возвращается ${12 * n}% здоровья` }),
-  B('lucky', 'Счастливая звезда', 1, 'quality', {}, { max: 2, text: () => 'Редкие и эпические дары выпадают чаще, и ещё одна замена даров' }),
-  B('glass', 'Стеклянная пушка', 2, 'attack', { atkPct: 0.40, hpPct: -0.20 }, { max: 1 }), B('wrath', 'Гнев раненого', 2, 'rage', { wrath: 1 }, { max: 1 }),
-  B('mind', 'Щит разума', 2, 'mp', { mindShield: 0.30 }, { max: 1 }), B('phoenix', 'Перо феникса', 2, 'blessing', {}, { max: 2, text: () => 'Один раз за забег герой встаёт после гибели с половиной здоровья' }),
-  B('titan', 'Сила титана', 2, 'hp', { atkPct: 0.15, hpPct: 0.15, defPct: 0.15 }, { max: 2 }), B('tempest', 'Буря клинков', 2, 'bloodlust', { aspd: 0.20, crit: 0.08 }, { max: 2 }),
-  B('arch', 'Архимаг', 2, 'arcane', { skillDmg: 0.25, cdr: 0.15, area: 0.10 }, { max: 2 }), B('blood', 'Кровавый договор', 2, 'vulnerable', { leech: 0.06, atkPct: 0.12, hpPct: -0.10 }, { max: 2 }),
-  B('sand', 'Песок времени', 2, 'skills', { cdr: 0.25, dashCd: 0.30 }, { max: 2 }),
-  // дары, которые меняют умения по их виду (у каждого класса есть умения каждого вида)
-  B('echo', 'Эхо удара', 1, 'cleave', {}, { text: (n) => `Удары перед собой повторяются через мгновение на ${25 + 25 * n}% силы` }),
-  B('vortex', 'Воронка', 1, 'whirlwind', {}, { max: 2, text: (n) => `Круговые умения стягивают врагов к герою с ${6 + 3 * n} шагов` }),
-  B('scorch', 'Горящая земля', 1, 'earthshatter', {}, { text: (n) => `Удары по области оставляют огонь на 4 с: ${20 * n}% атаки дважды в секунду, враги горят` }),
-  B('warcry', 'Боевой клич', 1, 'rage', {}, { text: (n) => `Усиления оглушают врагов рядом на ${(1 + 0.5 * n).toFixed(1)} с и лечат на ${8 * n}%` }),
-  B('trail', 'Огненный след', 1, 'dash', {}, { text: (n) => `Рывки оставляют за собой огонь на 3 с: ${25 * n}% атаки дважды в секунду` }),
-  B('kindle', 'Растопка', 1, 'arcane', {}, { text: (n) => `Кольцо огня поджигает врагов. Горящие получают на ${20 * n}% больше урона от грозы, кольца и взрывов` }),
-  B('magnet', 'Притяжение', 0, 'quality', {}, { text: (n) => `Души, осколки и лечение притягиваются с ${3 + 3 * n} шагов` }),
-  B('tempo', 'Скорая рука', 1, 'skills', { cdr: 0.08 }, { max: 2, text: (n) => `Автобой применяет умения ${n === 1 ? 'в полтора раза' : 'втрое'} чаще` }),
-  B('onslaught', 'Натиск', 2, 'charge', {}, { max: 1, text: () => 'Автобой сам делает рывок сквозь группу из трёх и более врагов' }),
-  // трофейные дары: появляются среди предложенных после победы над боссом мира (need)
-  B('t_king', 'Корона гремлинов', 1, 'coins', { gold: 0.5, find: 0.3 }, { max: 1, need: 'gremlin_king' }),
-  B('t_queen', 'Паучий яд', 1, 'vulnerable', { execute: 0.25, leech: 0.03 }, { max: 1, need: 'spider_queen' }),
-  B('t_gnome', 'Подгорная сталь', 1, 'safe', { defPct: 0.3, dmgRed: 0.06 }, { max: 1, need: 'gnome_lord' }),
-  B('t_warlord', 'Знамя Гхарра', 2, 'attack', { atkPct: 0.2, aspd: 0.1 }, { max: 1, need: 'orc_warlord' }),
-  B('t_colossus', 'Сердце ледника', 2, 'hp', { hpPct: 0.25, hpRegen: 0.01 }, { max: 1, need: 'frost_colossus' }),
-  B('t_lich', 'Филактерий', 2, 'blessing', { killHp: 0.03 }, { max: 1, need: 'lich_king', text: () => 'и одно воскрешение за забег' }),
-];
-// Ступени глубины: открываются по одной победой на предыдущей. Условия складываются.
-export const ASC = [
-  { name: 'Обычная', text: 'без условий' },
-  { name: 'Глубина I', text: 'враги сильнее на 20%' },
-  { name: 'Глубина II', text: 'лечение в забеге слабее на 40%' },
-  { name: 'Глубина III', text: 'в каждом бою есть элитный враг' },
-  { name: 'Глубина IV', text: 'ловушки чаще и их больше' },
-  { name: 'Глубина V', text: 'боссы в ярости с первого удара' },
-];
-const weekId = (d = new Date()) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - y0) / 86400000 + 1) / 7)).padStart(2, '0')}`; };
-const seeded = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619); return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const boonById = Object.fromEntries(BOONS.map((b) => [b.id, b]));
-function boonText(b, n) {
-  const parts = Object.entries(b.mods).map(([k, v]) => STAT_TEXT[k]?.(Math.round(v * n * 10000) / 10000) ?? k);
-  if (b.text) parts.push(typeof b.text === 'function' ? b.text(n) : b.text);
-  return parts.join(' · ');
-}
-
-// ----- постоянные улучшения за осколки бездны: действуют только в забегах -----
-export const UPGRADES = [
-  { id: 'vigor', name: 'Закалка бездны', cost: [20, 40, 70, 110, 160], text: (n) => `+${4 * n}% к здоровью в забеге`, mods: { hpPct: 0.04 } },
-  { id: 'might', name: 'Острота', cost: [20, 40, 70, 110, 160], text: (n) => `+${3 * n}% к урону в забеге`, mods: { atkPct: 0.03 } },
-  { id: 'camp', name: 'Привычка к привалам', cost: [30, 70, 120], text: (n) => `+${4 * n}% здоровья после каждой комнаты` },
-  { id: 'reroll', name: 'Переменчивая судьба', cost: [40, 90, 160], text: (n) => `${n} ${n === 1 ? 'замена' : 'замены'} предложенных даров за забег` },
-  { id: 'greed', name: 'Жадность бездны', cost: [50, 100, 180], text: (n) => `+${15 * n}% осколков` },
-  { id: 'luck', name: 'Путеводная звезда', cost: [60, 120, 200], text: (n) => `Редкие и эпические дары чаще (ступень ${n})` },
-  { id: 'gift', name: 'Дар на пороге', cost: [120], text: () => 'Забег начинается с выбора дара' },
-  { id: 'phoenix', name: 'Второе дыхание', cost: [150], text: () => 'Одно воскрешение в каждом забеге' },
-];
 
 export function loadRogueBoard() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d.filter((r) => r && Number.isInteger(r.depth)) : []; } catch { return []; }
@@ -183,6 +73,7 @@ export function initRogue(W) {
   const pick = document.createElement('div'); pick.className = 'rogue-pick'; pick.style.display = 'none'; host.appendChild(pick);
   const result = document.createElement('div'); result.className = 'skin-panel riveted rift-result rogue-result'; result.style.display = 'none'; host.appendChild(result);
   const fade = document.createElement('div'); fade.className = 'rogue-fade'; host.appendChild(fade);
+  const timer = document.createElement('div'); timer.className = 'rogue-timer'; timer.style.display = 'none'; host.appendChild(timer);
   const list = document.createElement('div'); list.className = 'skin-panel rogue-boons'; list.style.display = 'none'; hudHost.appendChild(list);
   const showHud = () => {
     if (!run) return;
@@ -191,8 +82,10 @@ export function initRogue(W) {
     const n = Object.values(run.boons).reduce((a, v) => a + v, 0);
     hud.style.setProperty('--tc', '#9ad0ff');
     hud.innerHTML = `<span class="sh-tier">${run.floor + 1}</span><div><b>${F.name} · ${run.room + 1}/${ROOMS}</b><span>${line} · ${art('quality')}${run.shards} · ур. ${run.lvl + 1} (${run.xp}/${soulsNeed()})${run.revives ? ` · перьев ${run.revives}` : ''}</span>
-      <i class="sh-bar"><i style="width:${b && b.state !== 'dead' ? 100 * Math.max(0, b.hp) / b.st.hp : 100 * (run.floor * ROOMS + run.room) / (FLOORS.length * ROOMS)}%"></i></i></div><button type="button" class="btn rogue-auto${meta().auto !== false ? ' gold' : ''}" title="Автобой: герой сам бьёт и применяет умения, вы только бегаете">Авто: ${meta().auto !== false ? 'вкл' : 'выкл'}</button><button type="button" class="btn rogue-list" title="Дары этого забега">Дары: ${n}</button>`;
+      <i class="sh-bar"><i style="width:${b && b.state !== 'dead' ? 100 * Math.max(0, b.hp) / b.st.hp : 100 * (run.floor * ROOMS + run.room) / (FLOORS.length * ROOMS)}%"></i></i></div><i class="rogue-xp" title="Души до следующего уровня забега"><i style="width:${Math.min(100, 100 * run.xp / soulsNeed())}%"></i></i><button type="button" class="btn rogue-auto${meta().auto !== false ? ' gold' : ''}" title="Автобой: герой сам бьёт и применяет умения, вы только бегаете">Авто: ${meta().auto !== false ? 'вкл' : 'выкл'}</button><button type="button" class="btn rogue-list" title="Дары этого забега">Дары: ${n}</button>`;
     hud.classList.toggle('boss', !!b && b.state !== 'dead');
+    const cd = run.phase === 'fight' && run.mode === 'survive' ? Math.max(0, Math.ceil(run.left)) : null;
+    timer.style.display = cd === null ? 'none' : 'block'; if (cd !== null) { timer.textContent = cd; timer.classList.toggle('low', cd <= 10); }
     if (list.style.display !== 'none') showList();
   };
   const showList = () => {
@@ -207,7 +100,7 @@ export function initRogue(W) {
   function labelSprite() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false })); sp.scale.set(8, 3, 1); sp.renderOrder = 22;
-    sp.userData.set = (text, color) => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 96); x.font = '600 38px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText(text, 128, 48); x.fillStyle = `#${color.toString(16).padStart(6, '0')}`; x.fillText(text, 128, 48); tex.needsUpdate = true; };
+    sp.userData.set = (text, color, sub = '') => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 96); x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.font = '600 36px Georgia, serif'; x.lineWidth = 7; x.strokeText(text, 128, 32); x.fillStyle = `#${color.toString(16).padStart(6, '0')}`; x.fillText(text, 128, 32); x.font = '500 21px Georgia, serif'; x.lineWidth = 5; x.strokeText(sub, 128, 72); x.fillStyle = '#e8dfc8'; x.fillText(sub, 128, 72); tex.needsUpdate = true; };
     return sp;
   }
   async function build(fi) {
@@ -265,7 +158,12 @@ export function initRogue(W) {
     // выход: лестница у южной стены
     W.clickable({ kind: 'portal', x: F.ox, z: F.oz + HZ - 0.6 }, F.ox, F.oz + HZ - 0.6, 2.6, 4);
     const lights = torches.map(([x, z]) => { const l = new THREE.PointLight(F.light, 26, 26, 1.6); l.position.set(F.ox + x, 3.4, F.oz + z); world.emitters.push({ kind: 'fire', x: F.ox + x, z: F.oz + z }); return l; });      // свет даёт общий запас огней (world.lights)
-    arenas[fi] = { F, root, layouts, gates, glows, labels, doorObj, doorX, spot, lights };
+    const barrels = [0, 1, 2].map(() => {                     // три пороховые бочки: красная метка сверху, место меняется каждую комнату
+      const g = new THREE.Group(); g.visible = false; root.add(g); mk('barrel_large', [mat4(F.ox, 0, F.oz, 0, 1.1)], g);
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dropTex, color: 0xff4020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.position.set(F.ox, 2.6, F.oz); m.scale.setScalar(1.6); g.add(m);
+      return { g, x: 0, z: 0, live: false, fuse: false, obst: null };
+    });
+    arenas[fi] = { F, root, layouts, gates, glows, labels, doorObj, doorX, spot, lights, barrels };
   }
   const arena = () => arenas[run.floor];
   const inside = (x, z) => { if (!run) return false; const F = FLOORS[run.floor]; return Math.abs(x - F.ox) < HX - 1.3 && z > F.oz - HZ + 1.3 && z < F.oz + HZ - 0.4; };
@@ -279,7 +177,7 @@ export function initRogue(W) {
     const A = arena(); run.doors = doors;                    // doors: по слоту двери тип комнаты или null
     A.gates.forEach((g, k) => { for (const m of g) m.visible = !doors?.[k]; });
     A.glows.forEach((g, k) => { g.visible = !!doors?.[k]; if (doors?.[k]) g.material.color.set(ROOM[doors[k]].color); });
-    A.labels.forEach((l, k) => { l.visible = !!doors?.[k]; if (doors?.[k]) l.userData.set(ROOM[doors[k]].name, ROOM[doors[k]].color); });
+    A.labels.forEach((l, k) => { l.visible = !!doors?.[k]; if (doors?.[k]) l.userData.set(ROOM[doors[k]].name, ROOM[doors[k]].color, ROOM[doors[k]].short); });
   }
 
   // ----- враги -----
@@ -318,7 +216,68 @@ export function initRogue(W) {
     n = Math.min(n, Math.max(0, MAX_ALIVE - aliveN()));
     for (let i = 0; i < n; i++) spawn(pickType(), WEAK);
     for (let i = 0; i < heavy; i++) spawn(FLOORS[run.floor].heavy, { hp: 0.8, souls: 3 });
+    if (n && run.depth >= 1 && run.type !== 'boss') for (let i = 0; i < (run.floor >= 2 ? 2 : 1); i++) spawnRole(ROLE_ORDER[run.roleI++ % ROLE_ORDER.length]);
     run.waveAt = run.clock; if (n || heavy) sfx.play('horn');
+  }
+  // Враги с ролями: от них зависит, к кому бежать первым. Модель берётся у врага этажа (roles в js/rogue-data.js).
+  const ROLES = {
+    bomber: { name: 'Подрывник', color: 0xff2a2a, hp: 0.3, atk: 0.5, speed: 1.5, souls: 2 },      // бежит к герою и взрывается
+    shaman: { name: 'Шаман', color: 0x60ff90, hp: 0.6, atk: 0.6, speed: 0.8, souls: 3 },         // лечит остальных
+    shield: { name: 'Щитоносец', color: 0x6aa8ff, hp: 1.0, atk: 0.7, speed: 0.85, souls: 3 },    // врагам рядом урон вдвое меньше
+  };
+  const ROLE_ORDER = ['bomber', 'shaman', 'bomber', 'shield'];
+  function spawnRole(kind) {
+    const R = ROLES[kind], type = FLOORS[run.floor].roles[kind];
+    if (aliveN() >= MAX_ALIVE) return;
+    const e = spawn(type, { hp: R.hp, atk: R.atk, souls: R.souls });
+    e.role = kind; e.roleT = 2 + Math.random() * 2; e.tpl = { ...e.tpl, name: R.name, speed: e.tpl.speed * R.speed };
+  }
+  function kill(e, color) { e.hp = 0; e.state = 'dead'; e.deadT = 99; vfx.pillar(e.pos.clone(), 1, 8, color, 0.4); if (e.actor) e.actor.root.visible = false; if (e.bar) e.bar.visible = false; if (P.target === e) P.target = null; if (P.attackTarget === e) P.attackTarget = null; }
+  function rolesTick(dt, alive) {
+    const mark = (run.markT = (run.markT || 0) - dt) <= 0; if (mark) run.markT = 0.7;
+    const shields = alive.filter((e) => e.role === 'shield');
+    for (const e of alive) {
+      // щитоносец: половина потерянного за кадр здоровья возвращается тем, кто стоит рядом с ним
+      if (e.prevHp !== undefined && e.hp < e.prevHp && e.role !== 'shield' && shields.some((s) => Math.hypot(s.pos.x - e.pos.x, s.pos.z - e.pos.z) < 6)) e.hp += (e.prevHp - e.hp) * 0.5;
+      e.prevHp = e.hp;
+      if (!e.role) continue;
+      const R = ROLES[e.role], d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z);
+      if (mark) vfx.ring(e.pos, R.color, e.role === 'shield' ? 5.6 : 0.6, e.role === 'shield' ? 6 : 1.4, 0.5);      // метка роли у ног
+      if (e.role === 'bomber' && !e.fuse && d < 2.6) {
+        e.fuse = true; e.stun = 2; const at = { x: e.pos.x, z: e.pos.z }, r0 = run;
+        W.telegraph({ shape: 'circle', radius: 3.8 }, at, null, 0.85, DANGER, () => {
+          if (run !== r0 || e.state === 'dead') return;
+          vfx.ring(at, DANGER, 1, 4.2, 0.4); vfx.kick(0.3); sfx.play('boom'); kill(e, DANGER);
+          if (!run.paused && !P.dead && Math.hypot(P.pos.x - at.x, P.pos.z - at.z) < 3.8) { hurtBy('подрывник'); W.damagePlayer(hazardDmg() * 1.3); }
+        }, HAZ);
+      } else if (e.role === 'shaman' && (e.roleT -= dt) <= 0) {
+        e.roleT = 4;
+        for (const m of alive) if (m !== e && m.hp < m.st.hp && Math.hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z) < 9) { m.hp = Math.min(m.st.hp, m.hp + m.st.hp * (m.boss ? 0.02 : 0.12)); m.prevHp = m.hp; vfx.ring(m.pos, 0x60ff90, 0.4, 1.8, 0.4); }
+        vfx.pillar(e.pos.clone(), 0.8, 7, 0x60ff90, 0.4);
+      }
+    }
+  }
+  // Пороховые бочки: герой подбегает — бочка шипит и через секунду взрывается. Бьёт врагов сильно, героя тоже.
+  function setBarrels(on) {
+    const A = arena(), F = FLOORS[run.floor];
+    A.barrels.forEach((b) => {
+      b.live = false; b.g.visible = false; if (b.obst) { world.obst.remove(b.obst); b.obst = null; }
+      if (!on) return;
+      const p = freeSpot(7); b.x = p.x; b.z = p.z; b.g.position.set(p.x - F.ox, 0, p.z - F.oz); b.g.visible = true; b.live = true; b.fuse = false; b.obst = world.obst.add(p.x, p.z, 1.1, false);
+    });
+  }
+  function barrelsTick() {
+    for (const b of arena().barrels) {
+      if (!b.live || b.fuse || Math.hypot(P.pos.x - b.x, P.pos.z - b.z) > 2.6) continue;
+      b.fuse = true; const at = { x: b.x, z: b.z }, r0 = run; sfx.play('draw');
+      W.telegraph({ shape: 'circle', radius: 5 }, at, null, 1.0, 0xffa030, () => {
+        if (run !== r0) return;
+        b.live = false; b.g.visible = false; if (b.obst) { world.obst.remove(b.obst); b.obst = null; }
+        vfx.ring(at, 0xffa030, 1, 5.5, 0.45); vfx.pillar(new THREE.Vector3(at.x, 0, at.z), 2, 12, 0xff8030, 0.5); vfx.kick(0.5); sfx.play('boom');
+        for (const e of run.mobs) if (e.state !== 'dead' && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) < 5 + e.tpl.radius) hit(e, 3, 'Бочки');
+        if (!run.paused && !P.dead && Math.hypot(P.pos.x - at.x, P.pos.z - at.z) < 5) { hurtBy('своя же бочка'); W.damagePlayer(hazardDmg()); }
+      }, HAZ);
+    }
   }
   const MAX_ALIVE = 20;                                      // врагов на арене разом: у каждого своя модель с костями
   function startFight() {
@@ -347,6 +306,7 @@ export function initRogue(W) {
     showHud();
   }
   // ----- ловушки на полу: круг или полоса загорается, через delay бьёт героя, если он не ушёл -----
+  const DANGER = 0xff2a2a;                                   // всё, что бьёт героя, красное; своё — тёплое, подбираемое — холодное, безопасное — зелёное
   const HAZ = { rogue: true, hazard: true };                 // «хозяин» ловушек: по нему они гасятся при смене комнаты и выходе
   const clearHazards = () => { for (const t of G.telegraphs) if (t.owner === HAZ) t.cancel = true; };
   const hazardDmg = () => (9 + 5 * level()) * 1.5 * (1 + 0.2 * run.asc);
@@ -355,7 +315,7 @@ export function initRogue(W) {
     W.telegraph(shape, at, dir, delay, color, (t) => {
       if (run !== r0 || run.paused || P.dead) return;
       if (shape.shape === 'circle') { vfx.ring(t.pos, color, shape.radius * 0.3, shape.radius * 1.15, 0.35); vfx.pillar(new THREE.Vector3(t.pos.x, 0, t.pos.z), shape.radius * 0.5, 8, color, 0.35); }
-      if (W.inShape(shape, t.pos, t.dir, P.pos, 0.4)) W.damagePlayer(hazardDmg() * k);
+      if (W.inShape(shape, t.pos, t.dir, P.pos, 0.4)) { hurtBy('ловушка'); W.damagePlayer(hazardDmg() * k); }
     }, HAZ);
   }
   function roomHazards(dt) {
@@ -363,7 +323,7 @@ export function initRogue(W) {
     if ((run.hazT -= dt) > 0) return;
     const F = FLOORS[run.floor], more = run.asc >= 4 ? 1 : 0;
     run.hazT = 6.5 - 0.7 * run.floor - more * 1.5;
-    const col = F.boss.color, lead = P.hasMove ? 2.5 : 0, dx = P.move.x - P.pos.x, dz = P.move.z - P.pos.z, L = Math.hypot(dx, dz) || 1;
+    const col = DANGER, lead = P.hasMove ? 2.5 : 0, dx = P.move.x - P.pos.x, dz = P.move.z - P.pos.z, L = Math.hypot(dx, dz) || 1;
     hazard({ shape: 'circle', radius: 3.4 }, { x: P.pos.x + dx / L * lead, z: P.pos.z + dz / L * lead }, null, 1.25, col);      // один круг — туда, куда герой бежит
     for (let i = 0; i < 1 + run.floor + more; i++) hazard({ shape: 'circle', radius: 3 }, freeSpot(0), null, 1.25 + i * 0.25, col);
   }
@@ -372,7 +332,7 @@ export function initRogue(W) {
     const b = run.boss; if (!b || b.state === 'dead') return;
     if ((run.addT -= dt) <= 0) { run.addT = 14; if (aliveN() < 9) wave(4); }      // подручные: чтобы автобою было кого косить и откуда брать души
     if ((run.bossT -= dt) > 0) return;
-    const F = FLOORS[run.floor], col = F.boss.color, fast = run.enraged ? 0.7 : 1;
+    const F = FLOORS[run.floor], col = DANGER, fast = run.enraged ? 0.7 : 1;
     if (F.id === 'crypt' || (F.id === 'throne' && run.enraged && Math.random() < 0.4)) {      // костяной дождь
       run.bossT = 7 * fast; ui.banner('Костяной дождь');
       hazard({ shape: 'circle', radius: 3.4 }, { x: P.pos.x, z: P.pos.z }, null, 1.3, col);
@@ -380,14 +340,15 @@ export function initRogue(W) {
     } else if (F.id === 'forge') {                            // огненные полосы через всю арену, между ними безопасные проходы
       run.bossT = 8 * fast; ui.banner('Горн выдыхает пламя');
       const off = Math.random() * 10;
-      for (let z = -HZ + 3 + off; z < HZ - 2; z += 10) hazard({ shape: 'rect', length: NX * CELL, width: 4.6 }, { x: F.ox - HX, z: F.oz + z }, { x: 1, z: 0 }, 1.7, 0xff6a1a, 1.2);
+      for (let z = -HZ + 3 + off; z < HZ - 2; z += 10) hazard({ shape: 'rect', length: NX * CELL, width: 4.6 }, { x: F.ox - HX, z: F.oz + z }, { x: 1, z: 0 }, 1.7, DANGER, 1.2);
     } else {                                                  // безопасный круг: всё вне его накрывает тлен
       run.bossT = 11 * fast; ui.banner('Тлен идёт: встаньте в зелёный круг');
-      const at = freeSpot(0), r0 = run, R = 6.5;
+      const at = freeSpot(0), r0 = run, R = 6.5; run.safeAt = at;
       W.telegraph({ shape: 'circle', radius: R }, at, null, 3.4, 0x60ff90, () => {
+        if (run === r0) run.safeAt = null;
         if (run !== r0 || run.paused || P.dead) return;
         vfx.ring({ x: F.ox, z: F.oz }, col, 4, 34, 0.7); vfx.kick(0.5); sfx.play('boom');
-        if (Math.hypot(P.pos.x - at.x, P.pos.z - at.z) > R) W.damagePlayer(hazardDmg() * 2.2); else vfx.ring(at, 0x60ff90, 1, R, 0.5);
+        if (Math.hypot(P.pos.x - at.x, P.pos.z - at.z) > R) { hurtBy('тлен Короля-лича'); W.damagePlayer(hazardDmg() * 2.2); } else vfx.ring(at, 0x60ff90, 1, R, 0.5);
       }, HAZ);
     }
   }
@@ -415,7 +376,7 @@ export function initRogue(W) {
       const left = D.life - d.t;
       sp.position.y = 0.9 + Math.sin(t * 4 + i) * 0.15; sp.visible = left > 2 || Math.sin(t * 22) > 0;      // перед исчезновением мигает
       if (dist < 1.3) {
-        if (d.kind === 'soul') gainSoul(1); else if (d.kind === 'shard') { addShards(1); W.floatAt?.(P.pos, 2.8, '+осколок', 'xp'); } else heal(0.06);
+        if (d.kind === 'soul') { gainSoul(1); if ((run.soulFx = (run.soulFx || 0) + 1) % 3 === 0) vfx.ring(P.pos, 0x9ad0ff, 0.3, 1.6, 0.25); } else if (d.kind === 'shard') { addShards(1); W.floatAt?.(P.pos, 2.8, '+осколок', 'xp'); } else heal(0.06);
         sfx.play('pick');
       } else if (left > 0) continue;
       scene.remove(sp); dropPool.push(sp); drops.splice(i, 1);
@@ -438,7 +399,7 @@ export function initRogue(W) {
     for (let i = run.zones.length - 1; i >= 0; i--) {
       const z = run.zones[i]; z.t -= dt; z.tick -= dt;
       if (Math.random() < 0.5) vfx.emit(z.x + (Math.random() - 0.5) * z.r * 1.6, 0.2, z.z + (Math.random() - 0.5) * z.r * 1.6, 0, 1.5 + Math.random() * 1.5, 0, 0.5, 0.5, 2.6, 0.9, 0.2);
-      if (z.tick <= 0) { z.tick = 0.5; vfx.ring(z, 0xff8a3c, z.r * 0.8, z.r, 0.3); for (const e of run.mobs) if (e.state !== 'dead' && Math.hypot(e.pos.x - z.x, e.pos.z - z.z) <= z.r + e.tpl.radius) { e.burnT = 3; hit(e, z.mult); } }
+      if (z.tick <= 0) { z.tick = 0.5; vfx.ring(z, 0xff8a3c, z.r * 0.8, z.r, 0.3); for (const e of run.mobs) if (e.state !== 'dead' && Math.hypot(e.pos.x - z.x, e.pos.z - z.z) <= z.r + e.tpl.radius) { e.burnT = 3; hit(e, z.mult, 'Огонь на земле'); } }
       if (z.t <= 0) run.zones.splice(i, 1);
     }
   };
@@ -457,7 +418,7 @@ export function initRogue(W) {
       aimV.set(aim.x - P.pos.x, 0, aim.z - P.pos.z); if (aimV.lengthSq() < 0.01) aimV.set(0, 0, 1); aimV.normalize();
       if (k.type === 'cone' && B0.echo) {
         const at = { x: P.pos.x, z: P.pos.z }, dir = { x: aimV.x, z: aimV.z }, shape = { shape: 'cone', range: k.range, angle: k.angle }, r0 = run, m = k.mult * (0.25 + 0.25 * B0.echo);
-        setTimeout(() => { if (run !== r0) return; vfx.slash?.(at, aimV.clone().set(dir.x, 0, dir.z), k.range, k.angle, 0x9ad0ff, 0.28); for (const e of run.mobs) if (e.state !== 'dead' && W.inShape(shape, at, dir, e.pos, e.tpl.radius)) hit(e, m); }, 350);
+        setTimeout(() => { if (run !== r0) return; vfx.slash?.(at, aimV.clone().set(dir.x, 0, dir.z), k.range, k.angle, 0x9ad0ff, 0.28); for (const e of run.mobs) if (e.state !== 'dead' && W.inShape(shape, at, dir, e.pos, e.tpl.radius)) hit(e, m, 'Эхо удара'); }, 350);
       } else if (k.type === 'spin' && B0.vortex) { run.pull = { t: 1.4, r: 6 + 3 * B0.vortex }; vfx.ring(P.pos, 0x9ad0ff, 6 + 3 * B0.vortex, 1, 0.5); }
       else if (k.type === 'ground' && B0.scorch) { const d = Math.min(k.castRange, Math.hypot(aim.x - P.pos.x, aim.z - P.pos.z)); run.zones.push({ x: P.pos.x + aimV.x * d, z: P.pos.z + aimV.z * d, r: k.radius, t: 4 + (k.delay || 0), tick: (k.delay || 0) + 0.2, mult: 0.2 * B0.scorch }); }
       else if (k.type === 'buff' && B0.warcry) { vfx.ring(P.pos, 0xffd060, 1, 9, 0.5); for (const e of run.mobs) if (e.state !== 'dead' && !e.boss && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 9) e.stun = Math.max(e.stun, 1 + 0.5 * B0.warcry); heal(0.08 * B0.warcry, 0xffd060); }
@@ -504,11 +465,12 @@ export function initRogue(W) {
     clearMobs(); clearHazards(); clearDrops();
     run.type = type; run.spotUsed = false; run.boss = null; run.zones = []; run.pull = null; run.paused = false;
     const peaceful = ['treasure', 'rest', 'altar'].includes(type);
-    setLayout(peaceful ? PEACE_LAYOUT : type === 'boss' ? 0 : (rnd() * 4) | 0);
+    setLayout(peaceful ? PEACE_LAYOUT : type === 'boss' ? 0 : (rnd() * FIGHT_LAYOUTS) | 0);
     for (const [t, g] of Object.entries(A.spot.props)) g.visible = t === type;
     setDoors(null);
     P.pos.set(F.ox, 0, F.oz + HZ - 5); P.hasMove = false; P.target = null; P.interact = null; P.path = null; lastOk.copy(P.pos); W.focus?.copy(P.pos);
-    if (peaceful) { run.phase = 'event'; run.depth++; openDoors(); ui.banner(ROOM[type].name); }      // мирная комната засчитывается сразу
+    setBarrels(type === 'fight' || type === 'elite');
+    if (peaceful) { run.phase = 'event'; run.depth++; W.questProgress?.((g) => g.abyss === 'room'); openDoors(); ui.banner(ROOM[type].name); }      // мирная комната засчитывается сразу
     else startFight();
     showHud();
   }
@@ -516,14 +478,14 @@ export function initRogue(W) {
     if (!run || run.phase !== 'fight') return;
     const f = run.floor, boss = run.type === 'boss', elite = run.type === 'elite';
     run.depth++; run.phase = 'reward';
-    if (boss) delete P.bossKills[FLOORS[f].boss.type];       // боссы Бездны в счёт побед над боссами мира (очки талантов) не идут
+    if (boss) delete P.bossKills[FLOORS[f].boss.type];
+    W.questProgress?.((g) => g.abyss === 'room'); if (boss && f === 0) W.questProgress?.((g) => g.abyss === 'boss'); if (boss && f === FLOORS.length - 1) W.questProgress?.((g) => g.abyss === 'win');       // боссы Бездны в счёт побед над боссами мира (очки талантов) не идут
     const L = level(), coins = Math.round((24 + 5 * L) * (1 + 0.12 * run.depth) * (boss ? 5 : elite ? 2 : 1));
     P.coins += coins; run.coins += coins;
     W.gainXp(Math.round(12 * L * (1 + 0.08 * run.depth) * (boss ? 6 : elite ? 2 : 1)), boss ? 6 : 0);
     addShards(boss ? 20 * (f + 1) : elite ? 8 + 2 * f : 3 + f);
     if (boss) {
-      const g = rollGear(Math.min(P.level + 1, 40), P.clsId);
-      if (g) give(W.makeItem(g.id, Math.min(3, Math.max(g.q, f + 1))));
+      give(W.makeItem(`${ABYSS_LOOT[f]}_${abyssTier(P.level)}`, Math.min(3, f + 1)));      // вещь, которая падает только здесь
       sfx.play('bossdown'); ui.banner(`${BOSSES[FLOORS[f].boss.type].name} повержен`);
       if (f === FLOORS.length - 1) { run.won = true; W.save(); showHud(); setTimeout(() => finish('win'), 1600); return; }
     } else ui.banner('Комната пройдена');
@@ -578,7 +540,7 @@ export function initRogue(W) {
   }
   function showOffer() {
     const o = run.offer; if (!o) return;
-    pick.innerHTML = `<h3>${o.title ?? (o.bonus === 2 ? 'Алтарь принял жертву' : 'Выберите дар')}</h3><div class="rp-cards">${o.list.map((b, i) => { const n = (run.boons[b.id] || 0) + 1; return `<button type="button" class="rp-card" data-i="${i}" style="--rc:${RAR[b.rar].color}"><em>${RAR[b.rar].name}${n > 1 ? ` · ступень ${n}` : ''}</em>${art(b.icon)}<b>${b.name}</b><span>${boonText(b, n)}</span></button>`; }).join('')}</div>
+    pick.innerHTML = `<h3>${o.title ?? (o.bonus === 2 ? 'Алтарь принял жертву' : 'Выберите дар')}</h3><div class="rp-cards">${o.list.map((b, i) => { const n = (run.boons[b.id] || 0) + 1; return `<button type="button" class="rp-card" data-i="${i}" style="--rc:${RAR[b.rar].color}"><em>${RAR[b.rar].name}${n > 1 ? ` · ступень ${n}` : ''}</em>${art(b.icon)}<b>${b.name}</b><span>${boonText(b, n)}</span>${(SYNERGY[b.id] ?? []).filter((id) => run.boons[id]).length ? `<i>Связка: ${(SYNERGY[b.id] ?? []).filter((id) => run.boons[id]).map((id) => boonById[id].name).join(', ')}</i>` : ''}</button>`; }).join('')}</div>
       <div class="rp-foot">${run.rerolls > 0 ? `<button type="button" class="btn" data-a="reroll">Заменить дары (осталось ${run.rerolls})</button>` : ''}<button type="button" class="btn" data-a="skip">Отказаться</button></div>`;
     pick.style.display = 'flex';
   }
@@ -619,7 +581,7 @@ export function initRogue(W) {
     const back = opts.backPos ?? { x: P.pos.x, z: P.pos.z };
     run = { floor: 0, room: 0, depth: 0, type: 'fight', phase: 'enter', boons: {}, revives: up('phoenix'), rerolls: up('reroll'), shards: 0, coins: 0, items: [], mobs: [], boss: null, doors: null, back, t0: performance.now(), stormT: 3, novaT: 3,
       asc: mode.weekly ? 0 : Math.min(meta().asc || 0, meta().ascMax || 0), week: mode.weekly ? weekId() : null, rng: mode.weekly ? seeded(`abyss-${weekId()}`) : null,
-      xp: 0, lvl: 0, pendingLv: 0, zones: [], clock: 0, paused: false };
+      xp: 0, lvl: 0, pendingLv: 0, zones: [], clock: 0, paused: false, roleI: 0, stats: { kills: 0, dmg: {}, hurt: null, hurtAt: 0 } };
     if (!arenas[0]) ui.banner('Спуск в Бездну…');
     try { await enterFloor(); } catch (err) { console.warn('Бездна не собралась:', err); ui.log('Бездна не загрузилась.'); run = null; return; }
     W.mount?.dismount?.('Лошадь осталась у входа.');
@@ -646,12 +608,12 @@ export function initRogue(W) {
     if (!G.dng || !run) return;
     const r = run, reason = r.won ? 'win' : r.died ? 'dead' : 'left';
     clearMobs(); clearHazards(); clearDrops();
-    for (const a of arenas) if (a) { a.root.visible = false; for (const L of a.layouts) { for (const o of L.live) world.obst.remove(o); L.live = []; } }
+    for (const a of arenas) if (a) { a.root.visible = false; for (const L of a.layouts) { for (const o of L.live) world.obst.remove(o); L.live = []; } for (const b of a.barrels) { b.live = false; b.g.visible = false; if (b.obst) { world.obst.remove(b.obst); b.obst = null; } } }
     run = null; setLights(false);
     G.dng = false; G.dngZone = null; G.dngBackup = null;
     if (r.learned) { P.skills = r.learned.skills; P.bar = r.learned.bar; }
     W.recalc(); P.hp = Math.min(P.hp, P.stats.maxHp); P.mp = Math.min(P.mp, P.stats.maxMp);
-    hud.style.display = 'none'; pick.style.display = 'none'; list.style.display = 'none'; fade.classList.remove('on');
+    hud.style.display = 'none'; pick.style.display = 'none'; list.style.display = 'none'; timer.style.display = 'none'; fade.classList.remove('on');
     if (!silent) { P.pos.set(r.back.x, 0, r.back.z + 2.5); P.hasMove = false; P.target = null; ui.banner('Вы вернулись в город'); }
     record(r, reason);
     ui.refresh(); W.save();
@@ -671,9 +633,16 @@ export function initRogue(W) {
       if (online) roguePost(rec).then((x) => { if (x?.place) ui.log(`Бездна: место в общем рейтинге сервера ${x.place}.`); serverBoard = null; });
     }
     const boons = Object.entries(r.boons).map(([id, n]) => `<span style="color:${RAR[boonById[id].rar].color}">${boonById[id].name}${n > 1 ? ` ×${n}` : ''}</span>`);
+    const top = Object.entries(r.stats.dmg).sort((a, b) => b[1] - a[1])[0], sum = [`Повержено врагов: <b>${r.stats.kills}</b>`];
+    if (top && top[1] > 0) sum.push(`Самый сильный дар: <b>${top[0]}</b> — ${Math.round(top[1]).toLocaleString('ru')} урона`);
+    if (reason === 'dead') sum.push(`Причина гибели: <b>${esc(r.stats.cause ?? 'враги')}</b>`);
+    { const nextUp = UPGRADES.map((u) => ({ u, cost: u.cost[up(u.id)] })).filter((x) => x.cost !== undefined).sort((a, b) => a.cost - b.cost)[0];
+      if (nextUp) sum.push(m.shards >= nextUp.cost ? `Осколков хватает на улучшение «${nextUp.u.name}» (${nextUp.cost})` : `До улучшения «${nextUp.u.name}» не хватает ${nextUp.cost - m.shards} осколков`); }
+    if (!r.won && !r.week && m.best && r.depth < m.best.depth) sum.push(`До личного рекорда не хватило комнат: ${m.best.depth - r.depth}`);
     const title = reason === 'win' ? 'Бездна пройдена' : reason === 'dead' ? 'Бездна взяла своё' : 'Забег прерван';
     result.innerHTML = `<h3>${title}</h3><p>${r.week ? 'Забег недели · ' : r.asc ? `${ASC[r.asc].name} · ` : ''}Пройдено комнат: <b>${r.depth}</b> из ${FLOORS.length * ROOMS} · этаж ${r.floor + 1} · ${fmtTime(time)} · уровень забега ${r.lvl + 1}${r.depth && better && !r.week ? ' · <b>личный рекорд</b>' : ''}</p>${opened ? `<p><b>Открыта ступень «${opened.name}»:</b> ${opened.text}, осколков на 25% больше.</p>` : ''}
       <div class="rift-reward"><span>${art('quality')}${r.shards} осколков</span><span>${art('coins')}${r.coins}</span>${r.items.map((s) => `<span>${s}</span>`).join('')}</div>
+      <ul class="rogue-sum">${sum.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${boons.length ? `<p class="muted small">Дары забега: ${boons.join(', ')}</p>` : ''}${place ? `<p class="muted small">Место в таблице этого компьютера: ${place}</p>` : ''}
       <p class="muted small">Осколки тратятся на постоянные улучшения в окне «Подземелья».</p><div class="acts"><button type="button" class="btn gold" data-a="ok">Закрыть</button></div>`;
     result.style.display = 'block';
@@ -720,12 +689,14 @@ export function initRogue(W) {
   }
 
   // ----- каждый кадр -----
-  const hit = (e, mult) => { if (e.state !== 'dead' && e.actor && e.hp > 0) W.damageEnemy(e, mult, { skill: true, from: e.pos, forge: true }); };
+  const hit = (e, mult, src) => { if (e.state === 'dead' || !e.actor || e.hp <= 0) return; const h0 = e.hp; W.damageEnemy(e, mult, { skill: true, from: e.pos, forge: true }); if (src && run) run.stats.dmg[src] = (run.stats.dmg[src] || 0) + Math.max(0, h0 - Math.max(0, e.hp)); };
+  const hurtBy = (what) => { if (run) { run.stats.hurt = what; run.stats.hurtAt = performance.now(); } };
   function update(dt = 0.016) {
     if (!G.dng || !run) return;
     const F = FLOORS[run.floor];
     if (Math.abs(P.pos.x - F.ox) > 150 || Math.abs(P.pos.z - F.oz) > 150) { exit(true); return; }      // героя унесло: возрождение у костра после гибели
     if (P.dead) {
+      if (!run.died) { const near = run.mobs.filter((e) => e.state !== 'dead').sort((a, b) => Math.hypot(a.pos.x - P.pos.x, a.pos.z - P.pos.z) - Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z))[0]; run.stats.cause = performance.now() - run.stats.hurtAt < 1500 && run.stats.hurt ? run.stats.hurt : near?.tpl.name ?? 'враги'; }
       run.died = true;
       if (run.revives > 0 && P.respawnT < 2.6) {
         run.died = false;
@@ -769,36 +740,39 @@ export function initRogue(W) {
     }
     if ((run.hudT = (run.hudT || 0) + 1) % 12 === 0) showHud();
     if (run.type === 'boss') bossMoves(dt); else roomHazards(dt);
+    rolesTick(dt, alive); barrelsTick();
     autoFight(dt, alive);
     skillHooks(dt); zonesTick(dt);
     // особые дары; «Растопка»: горящие получают больше
-    const hot = (e, m) => hit(e, m * (e.burnT > 0 ? 1 + 0.2 * (run.boons.kindle || 0) : 1));
+    const hot = (e, m, src) => hit(e, m * (e.burnT > 0 ? 1 + 0.2 * (run.boons.kindle || 0) : 1), src);
     if (run.boons.storm && alive.length && (run.stormT -= dt) <= 0) {
       run.stormT = 4.5 - run.boons.storm; const e = alive[(Math.random() * alive.length) | 0];
-      vfx.pillar(e.pos.clone(), 0.8, 14, 0x9ad0ff, 0.35); vfx.flashAt?.(e.pos, 0x9ad0ff, 30); sfx.play('thunder'); hot(e, 1.5);
+      vfx.pillar(e.pos.clone(), 0.8, 14, 0x9ad0ff, 0.35); vfx.flashAt?.(e.pos, 0x9ad0ff, 30); sfx.play('thunder'); hot(e, 1.5, 'Гроза');
     }
     if (run.boons.nova && alive.length && (run.novaT -= dt) <= 0) {
       run.novaT = 3; const n = run.boons.nova, R = 5 + n;
       vfx.ring(P.pos, 0xff8a3c, 1, R, 0.45);
-      for (const e of alive) if (Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) <= R + e.tpl.radius) { hot(e, 0.5 + 0.2 * n); if (run.boons.kindle) e.burnT = 3; }
+      for (const e of alive) if (Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) <= R + e.tpl.radius) { hot(e, 0.5 + 0.2 * n, 'Кольцо огня'); if (run.boons.kindle) e.burnT = 3; }
     }
     if (run.mode !== 'survive' && !run.mobs.some((e) => e.state !== 'dead') && run.wavesLeft <= 0) roomCleared();
   }
   function onKill(e) {
     if (!run) return;
+    run.stats.kills++;
     // добыча на полу: души всегда, изредка осколок и лечение. Гаснет, если не подобрать
     for (let i = 0; i < (e.souls ?? 1); i++) drop('soul', e.pos.x, e.pos.z);
     if (Math.random() < 0.1) drop('shard', e.pos.x, e.pos.z);
     if (Math.random() < 0.07) drop('heal', e.pos.x, e.pos.z);
     if (run.boons.corpse && !e.boss) {
       const n = run.boons.corpse, p = e.pos.clone(), r0 = run, k = e.burnT > 0 ? 1 + 0.2 * (run.boons.kindle || 0) : 1;
-      setTimeout(() => { if (run !== r0) return; vfx.ring(p, 0xe8e0c0, 0.5, 5, 0.35); for (const m of run.mobs) if (m !== e && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) <= 5 + m.tpl.radius) hit(m, (0.5 + 0.3 * n) * k); }, 140);
+      setTimeout(() => { if (run !== r0) return; vfx.ring(p, 0xe8e0c0, 0.5, 5, 0.35); for (const m of run.mobs) if (m !== e && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) <= 5 + m.tpl.radius) hit(m, (0.5 + 0.3 * n) * k, 'Взрыв костей'); }, 140);
     }
     showHud();
   }
   const target = () => {
     if (!run) return null;
     if (run.phase === 'doors') { const A = arena(), k = run.doors.findIndex((d) => d); return k >= 0 && (run.type === 'fight' || run.type === 'elite' || run.type === 'boss' || run.spotUsed) ? { x: A.doorObj[k].x, z: A.doorObj[k].z } : (run.spotUsed ? null : { x: A.spot.x, z: A.spot.z }); }
+    if (run.safeAt) return run.safeAt;
     let best = null, bd = 1e9; for (const e of run.mobs) { if (e.state === 'dead') continue; const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e.pos; } } return best;
   };
   // общий вход подземелий: W.dungeon.enter('normal', 'rogue') делает Бездну активным подземельем
@@ -842,11 +816,24 @@ export function initRogue(W) {
     return false;
   }
 
+  // ----- задания Бездны у Прохора: по одному, по порядку (js/rogue-data.js) -----
+  const QLIST = ['abyss1', 'abyss2', 'abyss3'];
+  (W.npcRoles ??= {}).dungeon_more = (n, ctx) => {
+    const { row, section, say } = ctx, id = QLIST.find((q) => P.quests[q]?.s !== 'done');
+    section('Бездна');
+    if (!id) { say('Ты видел дно Бездны и вернулся. Больше мне нечему тебя учить. Спускайся, когда захочешь: окно «Подземелья».'); return; }
+    const q = QUESTS[id], s = P.quests[id], rw = `Награда: ${q.reward.coins} монет · ${q.reward.xp} опыта · ${q.reward.sp} SP`;
+    if (!s) { say(q.say); row(`<b>${q.name}</b> <span class="${P.level < q.level ? 'bad' : 'muted'}">с ур. ${q.level}</span><br><span class="small">${q.where}<br>${rw}</span>`, P.level < q.level ? `С ${q.level} уровня` : 'Принять', () => { W.actions.questAccept(id); ctx.rerender(); }, P.level < q.level); }
+    else if (s.s === 'active') row(`<b>${q.name}</b><br><span class="small">${q.where}</span>`, `${s.n}/${q.goal.n}`, null, true);
+    else row(`<b>${q.name}</b><br><span class="small good">Выполнено. ${rw}</span>`, 'Получить награду', () => { W.actions.questClaim(id); ctx.rerender(); });
+    row('<b>Бездна</b><br><span class="small">Три этажа комнат, дары на забег, автобой. Вход и улучшения — в окне «Подземелья».</span>', 'Открыть', () => W.castle?.openWindow(true));
+  };
+
   W.rogue = {
     card, act, enter: (mode) => { nextMode = mode ?? null; return W.dungeon.enter('normal', 'rogue'); }, get run() { return run; }, boons: BOONS, weekId,
     debug: {
       clear() { if (!run) return; run.wavesLeft = 0; if (run.mode === 'survive') run.left = 0; if (run.paused) take(0); for (const e of run.mobs) if (e.state !== 'dead') { e.hp = 0; e.state = 'dead'; e.deadT = 99; if (e.actor) e.actor.root.visible = false; } },
-      pick: (i = 0) => take(i), souls: (n = 10) => gainSoul(n), state: () => ({ drops: drops.map((d) => ({ kind: d.kind, x: d.sp.position.x, z: d.sp.position.z })), hazards: G.telegraphs.filter((t) => t.owner === HAZ && !t.cancel).length, zones: run?.zones.length ?? 0 }), door: (k) => door(k ?? run?.doors?.findIndex((d) => d)), spot: useSpot, give(id) { run.offer = { list: [boonById[id]], bonus: 0, keepDoors: true }; take(0); },
+      pick: (i = 0) => take(i), souls: (n = 10) => gainSoul(n), state: () => ({ drops: drops.map((d) => ({ kind: d.kind, x: d.sp.position.x, z: d.sp.position.z })), hazards: G.telegraphs.filter((t) => t.owner === HAZ && !t.cancel).length, zones: run?.zones.length ?? 0, barrels: run ? arena().barrels.filter((b) => b.live).map((b) => ({ x: b.x, z: b.z })) : [], roles: run ? run.mobs.filter((e) => e.role && e.state !== 'dead').map((e) => e.role) : [] }), door: (k) => door(k ?? run?.doors?.findIndex((d) => d)), spot: useSpot, give(id) { run.offer = { list: [boonById[id]], bonus: 0, keepDoors: true }; take(0); },
     },
   };
   return W.rogue;
