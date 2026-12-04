@@ -128,6 +128,9 @@ export const projectModels = [
   ['catalog/monster_minewisp', 'Рудничный огонёк', 'monster', 'новая модель процедурные враги старые выработки', true],
   ['catalog/monster_icewisp', 'Ледяной огонёк', 'monster', 'новая модель процедурные враги ледник', true],
   ['catalog/monster_forge_spark', 'Искра горна', 'monster', 'новая модель процедурные враги владыка горна', true],
+  ['catalog/golem_dune_guard', 'Страж дюн', 'monster', 'песчаные големы песчаник кулак песок', true],
+  ['catalog/golem_sand_whirl', 'Песчаный вихрь', 'monster', 'песчаные големы песок полёт пыль смерч', true],
+  ['catalog/golem_salt_colossus', 'Соляной колосс', 'monster', 'песчаные големы солёные дюны ударная волна', true],
 ].map(([key, name, kind, terms, embeddedClips = false]) => {
   const filename = key.split('/').at(-1) + '.glb', path = 'models/' + key + '.glb';
   return { filename, path, url: './' + path, name, kind, terms, embeddedClips, pack: projectPack };
