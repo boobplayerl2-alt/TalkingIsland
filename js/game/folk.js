@@ -3,7 +3,7 @@
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
 import { MATS, NPCS, CITY_SPOTS, QUESTS, CAMP, CAMPSITES, STEADS, CIRCUS, STORY, CRAFTS, craftNeed, CRAFT_MAX, NODE_RESPAWN } from '../data.js';
-import { HARBOR } from '../mainland-data.js';
+import { HARBOR, OUTPOSTS } from '../mainland-data.js';
 import { Actor } from '../assets.js';
 
 export async function initFolk(W) {
@@ -41,14 +41,14 @@ for (const t of world.townLabels ?? []) {
   scene.add(sign);
 }
 for (const def of NPCS) {
-  const O = def.at === 'camp' ? CAMP : def.at === 'harbor' ? HARBOR : city, ox = O.x, oz = O.z;      // harbor: гавань Большой земли (js/mainland-data.js)
+  const O = def.at === 'camp' ? CAMP : def.at === 'harbor' ? HARBOR : OUTPOSTS.find((o) => o.id === def.at) ?? city, ox = O.x, oz = O.z;      // harbor: гавань Большой земли (js/mainland-data.js)
   const actor = new Actor(def.model), n = { kind: 'npc', def, actor, x: ox + def.x, z: oz + def.z, reach: 3.4 };
   actor.root.position.set(n.x, 0, n.z); actor.root.rotation.y = def.ry;
   scene.add(actor.root);
   world.obst.add(n.x, n.z, 0.9);
   clickable(n, n.x, n.z, 1.3, 3);
   npcs.push(n);
-  if (def.at === 'city' || def.at === 'harbor') cityNpcs.push(n);
+  if (def.at === 'city' || def.at === 'harbor' || O !== city && def.at !== 'camp') cityNpcs.push(n);      // и командиры застав Большой земли
 }
 // Прохожие: ходят по сети улиц (площадь, главные улицы, кольцевая), с ними нельзя говорить.
 // Узлы сети заданы от центра города; прохожий идёт от узла к соседнему, иногда останавливается.
@@ -117,6 +117,7 @@ function updateGuide(dt) {
     else if (q.goal.boss) tg = q.at ? storyNpc[q.at] : CIRCUS;
     else if (q.goal.reach) tg = { x: city.x, z: city.z + city.r };
     else if (q.goal.zone) { let bd = 1e9; for (const e of G.enemies) { if (e.boss || e.zone !== q.goal.zone || e.state === 'dead' || e.level > P.level + 2) continue; const d = dist2(e.spawn, P.pos); if (d < bd) { bd = d; tg = e.spawn; } } }
+    if (tg && tg.x < -4500 && P.pos.x > -4500 && storyNpc.captain) tg = storyNpc.captain;      // цель за морем: стрелка ведёт к капитану
     guide.target = G.dng ? W.dungeon.target() : G.castle ? W.castle.target() : G.chess ? null : tg;
   }
   const tg = guide.target, d = tg ? Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) : 0, show = !!tg && d > 5 && !P.dead;

@@ -5,7 +5,7 @@
 // ============================================================================
 import { SET_ITEMS } from './sets.js';
 import { PROF_SKILLS } from './prof-data.js';
-import { mainZoneAt, M_ZONES, M_ENEMIES, M_BOSSES, M_BOSS_MOVES, M_LAIRS, M_QUESTS, M_NPCS } from './mainland-data.js';
+import { mainZoneAt, M_ZONES, M_ENEMIES, M_BOSSES, M_BOSS_MOVES, M_LAIRS, M_QUESTS, M_NPCS, M_STORY } from './mainland-data.js';
 
 export const CONFIG = {
   heroSpeed: 8,
@@ -29,6 +29,9 @@ export const xpToNext = (level) => Math.round(70 * Math.pow(level, 1.7) * (level
 export const MAX_LEVEL = 40;
 export const ISLAND_CAP = 10;                                // острову хватает до 10 уровня; дальше — Большая земля (js/mainland.js)
 export const PROF_LEVELS = [10, 20, 40];                     // уровни смены профессии (js/professions.js)
+// Застава профессии: герой дошёл до уровня очередной профессии и не получил её — опыт не идёт, пока не получит (SP идут).
+// Возвращает уровень заставы или 0. На высшем уровне заставы нет: опыту там и так некуда расти.
+export const profGate = (P) => { const lv = PROF_LEVELS[P.prof?.rank ?? 0]; return lv !== undefined && lv < MAX_LEVEL && P.level >= lv ? lv : 0; };
 export const MONSTER = { hp: 2, xp: 1.3 };                   // монстры вдвое крепче, опыта за них больше
 
 // ---------------------------------------------------------------------------
@@ -609,7 +612,9 @@ export const STEADS = sitesAlongTrail([0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0
 export const CIRCUS = sitesAlongTrail([[0.2, 1, 62, 30], [0.24, -1, 62, 30], [0.3, 1, 66, 30], [0.14, -1, 62, 30], [0.36, -1, 70, 30]], [...HAMLETS, ...PONDS, ...CAMPSITES, ...STEADS], 6, 24)[0];
 LAIRS.circus = { x: CIRCUS.x, z: CIRCUS.z, r: 24, name: 'Арена бродячего цирка' };
 // Стартовая цепочка: from — у кого взять, to — кому сдать (ключи жителей), goal — что сделать, hint — подсказка в списке заданий
-export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8', 'city_courier', 'st9', 'st_forge', 'st10', 'st11', 'st12'];
+// st13–st16 ведут с острова в гавань Большой земли, их описания — M_STORY в js/mainland-data.js
+export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8', 'city_courier', 'st9', 'st_forge', 'st10', 'st11', 'st12', 'st13', 'st14', 'st15', 'st16'];
+Object.assign(QUESTS, M_STORY);
 Object.assign(QUESTS, {
   st1: { story: true, name: 'Первая кровь', from: 'sentinel', to: 'sentinel', goal: { zone: 's1', n: 5 }, where: 'Убейте 5 зверей рядом с лагерем и вернитесь к дозорному Харальду.', say: 'Покажи, что топор держишь не зря: прореди зверьё вокруг лагеря.', reward: { coins: 30, xp: 80, sp: 10 } },
   st2: { story: true, name: 'Вести для привала', from: 'sentinel', to: 'halt', goal: { talk: 'halt' }, where: 'Идите по тропе на север до привала воинов и поговорите с дозором у костра.', say: 'Дальше по тропе стоит наш привал. Передай, что лагерь держится.', reward: { coins: 20, xp: 60, sp: 10 } },

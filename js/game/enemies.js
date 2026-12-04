@@ -4,7 +4,7 @@
 import { forgeProc } from '../forge.js';
 import * as THREE from 'three';
 import { rollElite, eliteTick, eliteOnHit, eliteOnDealt, eliteOnDeath } from '../elites.js';
-import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, ITEMS, MATS, LAIRS, MAX_LEVEL, xpToNext, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
+import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, ITEMS, MATS, LAIRS, MAX_LEVEL, xpToNext, profGate, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
 import { Actor } from '../assets.js';
 
 export async function initEnemies(W) {
@@ -171,6 +171,13 @@ function killEnemy(e) {
 
 function gainXp(xp, sp) {
   if (sp) P.sp += sp;
+  if (profGate(P)) {                                         // застава профессии: опыт не идёт, пока герой не получит профессию своего уровня (js/data.js, profGate)
+    if (xp && !(W.gateNoteT > G.time)) {
+      W.gateNoteT = G.time + 45; floatAt(P.pos, 3.4, 'Опыт не идёт: нужна профессия', 'xp');
+      ui.log(`<span class="bad">Опыт не начисляется.</span> ${P.prof ? 'Нужна вторая профессия: магистр Ольгерд в гавани Предела.' : 'Нужна первая профессия: испытание у наставника Рагнара в Причале Ветров.'} Очки умений идут как обычно.`);
+    }
+    return;
+  }
   if (xp) floatAt(P.pos, 3.4, `+${xp} опыта`, 'xp');
   if (P.level >= MAX_LEVEL) { P.xp = Math.min(P.xp + xp, xpToNext(MAX_LEVEL)); return; }
   P.xp += xp;
@@ -185,6 +192,7 @@ function gainXp(xp, sp) {
     ui.banner(`Уровень ${P.level}`);
     ui.log(`<span class="good">Новый уровень: ${P.level}.</span>${W.prof?.levelUpNote(P.level) ?? ' Загляни к наставнику: возможно, есть новые умения.'}`);
     ui.refresh();
+    if (profGate(P)) { P.xp = 0; break; }                    // дошёл до уровня профессии: дальше опыт ждёт её получения
   }
 }
 
