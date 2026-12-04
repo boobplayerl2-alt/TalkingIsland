@@ -40,6 +40,7 @@ export function initPreload(W) {
 async function run(W, box) {
   const { renderer, scene, camera } = W;
   const t0 = performance.now();
+  const gpu = gpuName(renderer);                              // без видеокарты прогревочный кадр всего мира идёт десятки секунд: пропускаем
   // ----- полоска и подпись этапа (полоска из js/look.js; если её нет, своя) -----
   if (!box.querySelector('.load-bar')) box.insertAdjacentHTML('beforeend', '<div class="load-bar" aria-hidden="true"><i></i></div>');
   const bar = box.querySelector('.load-bar i'), title = box.querySelector('h2');
@@ -91,9 +92,9 @@ async function run(W, box) {
   // ----- 4. весь мир одним кадром: геометрия в видеокарту, шейдеры теней -----
   show('Прогреваем мир и тени…', 0.88); await frame();
   const culled = [];
-  scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  if (!gpu.soft) scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   const far = camera.far;
-  try {
+  if (!gpu.soft) try {
     camera.far = Math.max(far, 4000); camera.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
     if (W.composer && W.quality > 0) W.composer.render(); else renderer.render(scene, camera);
@@ -105,7 +106,38 @@ async function run(W, box) {
   await frame();
   mark('кадр мира');
   show('Готово', 1);
-  W.preloadInfo = { ms: Math.round(performance.now() - t0), files: L.finished + fetched, textures: textures.size, objects: culled.length, times };
+  if (gpu.soft) softwareNotice(W, gpu.name);
+  W.preloadInfo = { ms: Math.round(performance.now() - t0), files: L.finished + fetched, textures: textures.size, objects: culled.length, times, gpu: gpu.name };
   console.info('Прогрев перед игрой:', W.preloadInfo);
   await new Promise((r) => setTimeout(r, 250));
+}
+
+// ----- браузер рисует без видеокарты -----
+// Если в браузере выключено аппаратное ускорение (или нет драйвера), WebGL рисует процессором: 1–3 кадра в секунду
+// на любом компьютере. Узнаём это по имени устройства отрисовки и честно говорим игроку, что включить.
+function gpuName(renderer) {
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    return { name, soft: /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i.test(name) };
+  } catch { return { name: 'неизвестно', soft: false }; }
+}
+function softwareNotice(W, name) {
+  try { W.applyQuality?.(0); } catch { /* качество поменяет игрок */ }
+  try { W.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 0.75)); W.resize?.(); } catch { /* размер останется прежним */ }
+  const chrome = /Chrome|Edg|OPR|YaBrowser/.test(navigator.userAgent), ff = /Firefox/.test(navigator.userAgent);
+  const how = chrome
+    ? 'Настройки браузера → Система → включите «Использовать графическое ускорение» и перезапустите браузер. Проверить: адрес <b>chrome://gpu</b>, строка WebGL должна быть «Hardware accelerated».'
+    : ff ? 'Настройки → Общие → Производительность: снимите «Использовать рекомендуемые настройки» и включите «По возможности использовать аппаратное ускорение», затем перезапустите браузер.'
+      : 'Включите в настройках браузера аппаратное (графическое) ускорение и перезапустите браузер.';
+  const box = document.createElement('div');
+  box.className = 'skin-panel riveted'; box.setAttribute('role', 'alert');
+  box.style.cssText = 'position:fixed;left:50%;top:5em;transform:translateX(-50%);z-index:200;max-width:34em;padding:1em 1.3em;color:#eee2c4;line-height:1.45;font:15px/1.45 system-ui,sans-serif;background:linear-gradient(#3a281a,#24170e);border:2px solid #b08a4a;border-radius:.4em;box-shadow:0 .4em 1.6em rgba(0,0,0,.7)';
+  box.innerHTML = `<b style="color:#ffcf7a;font-size:1.1em">Браузер рисует игру без видеокарты</b>`
+    + `<p style="margin:.5em 0">Поэтому кадров очень мало (1–3 в секунду) на любом компьютере. ${how}</p>`
+    + `<p style="margin:.5em 0;opacity:.75;font-size:.9em">Если не помогло — обновите драйвер видеокарты. Устройство отрисовки сейчас: ${name.replace(/[<>&]/g, '')}. Пока графика переключена на «низкое».</p>`
+    + '<button type="button" class="btn">Понятно</button>';
+  box.querySelector('button').addEventListener('click', () => box.remove());
+  (document.getElementById('game') ?? document.body).appendChild(box);
+  console.warn('WebGL работает без видеокарты:', name);
 }

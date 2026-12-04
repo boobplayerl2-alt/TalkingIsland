@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { groundH, heroU, windU } from '../terrain.js';
 import { CONFIG, ZONES, TRAIL, CAMP, SPAWN, LAIRS, zoneAt } from '../data.js';
 import { createDungeon } from '../dungeon.js';
+import { actorShadows } from '../assets.js';
 import { createHeroNameplate } from '../hero-nameplate.js';
 
 export async function initLoop(W) {
@@ -213,10 +214,23 @@ function step(dt) {
     if (forest && Math.random() < 0.5) vfx.emit(mx, rand(6, 11), mz, rand(0.4, 1.4), rand(-1.8, -0.9), rand(-0.5, 0.5), rand(3.5, 6), rand(0.22, 0.34), ...(zid === 'n1' ? [1.9, 1.5, 0.4] : [0.9, 1.1, 0.5]), 0.25);      // падающие листья и хвоя
   }
   const flick = 1 + Math.sin(G.time * 9) * 0.15 + Math.sin(G.time * 23) * 0.08;
-  for (const l of world.lights) l.intensity = 26 * flick * (0.55 + lampPower * 0.24);
+  // Свет костров, жаровен и горнов: пять источников переезжают к ближайшим к герою огням (как у фонарей ниже). Раньше горели все
+  // огни острова разом, и видеокарта считала три десятка источников на каждую точку экрана.
+  if (!W.fireLights) { for (const l of world.lights) l.visible = false; W.fireLights = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff8a3c, 0, 20, 1.8); scene.add(l); return l; }); W.fireT = 0; }
+  W.fireT -= dt;
+  if (W.fireT <= 0) {
+    W.fireT = 0.5;
+    const near = world.lights.map((s) => [Math.hypot(s.position.x - focus.x, s.position.z - focus.z), s]).filter((q) => q[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, W.fireLights.length);
+    const taken = new Set(near.map((q) => q[1])), free = W.fireLights.filter((l) => !taken.has(l.userData.src));
+    for (const l of W.fireLights) if (taken.has(l.userData.src)) taken.delete(l.userData.src);
+    for (const s of taken) { const l = free.pop(); if (!l) break; l.userData.src = s; l.position.copy(s.position); l.color.copy(s.color); l.distance = s.distance; l.decay = s.decay; }
+    for (const l of free) l.userData.src = null;
+    actorShadows(focus.x, focus.z, 22);                      // тени только у ближних персонажей (js/assets.js)
+  }
+  for (const l of W.fireLights) l.intensity = l.userData.src ? 26 * flick * (0.55 + lampPower * 0.24) : 0;
   // Свет фонарей: десять источников переезжают к ближайшим к герою фонарям. Число источников постоянно, поэтому скорость не падает,
   // сколько бы фонарей ни стояло на острове; дальние фонари светят ореолом. Пересадка идёт, когда источник погашен расстоянием.
-  if (!W.lampLights) { W.lampLights = Array.from({ length: 10 }, () => { const l = new THREE.PointLight(0xffb060, 0, 17, 1.7); l.userData.k = 0; scene.add(l); return l; }); W.lampT = 0; }
+  if (!W.lampLights) { W.lampLights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight(0xffb060, 0, 17, 1.7); l.userData.k = 0; scene.add(l); return l; }); W.lampT = 0; }
   W.lampT -= dt;
   if (W.lampT <= 0 && world.lamps?.length) {
     W.lampT = 0.4;
@@ -310,7 +324,8 @@ function tick() {
   pf?.add('отражения', performance.now() - t1);
   if (W.aoPass) W.aoPass.enabled = W.quality > 1 && !G.dng && !W.aoOff;         // тени в углах только на высоком качестве (js/post.js)
   const t2 = performance.now();
-  if (W.composer && W.quality > 0) W.composer.render(); else renderer.render(scene, camera);
+  if (W.holdLoading) { /* под экраном загрузки мир не рисуем: процессор занят моделями и прогревом (js/preload.js) */ }
+  else if (W.composer && W.quality > 0) W.composer.render(); else renderer.render(scene, camera);
   pf?.add('отрисовка', performance.now() - t2); pf?.frameEnd();
   requestAnimationFrame(tick);
 }
@@ -321,7 +336,7 @@ const dungeon = createDungeon({ scene, world, P, G, ui, vfx, sfx, makeEnemy, rec
 window.__game = { dungeon, P, G, actions, world, npcs, save, data: { TRAIL, CAMP, SPAWN, LAIRS, city }, startMove, makeEnemy, activate, recalc, makeItem, damagePlayer, damageEnemy, spawnProjectile, ui,
   walk(points) { P.path = points.map(([x, z]) => ({ x, z })); P.attackTarget = null; P.interact = null; } };
 applyQuality(W.quality);
-W.finishLoading = () => document.getElementById('loading')?.classList.add('hidden');      // экран загрузки снимает прогрев (js/preload.js)
+W.finishLoading = () => { W.loadedAt = performance.now(); document.getElementById('loading')?.classList.add('hidden'); };      // экран загрузки снимает прогрев (js/preload.js)
 if (!W.holdLoading) W.finishLoading();
 requestAnimationFrame(tick);
 }

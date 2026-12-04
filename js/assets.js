@@ -369,9 +369,22 @@ function regripAxe(node, gripFromEnd) {
   }
 }
 
+// Тени отбрасывают только персонажи рядом с героем: в городе это вдвое меньше команд рисования. Вызывается из js/game/loop.js дважды в секунду.
+const ACTORS = [];
+export function actorShadows(x, z, dist) {
+  for (let i = ACTORS.length - 1; i >= 0; i--) {
+    const a = ACTORS[i], p = a.root.position;
+    if (!a.root.parent) continue;                             // не в сцене (окно персонажа, зал героев)
+    const on = Math.abs(p.x - x) < dist && Math.abs(p.z - z) < dist;
+    if (a.shadowOn === on && a.shadowN === a.root.children.length + a.body.children.length) continue;
+    a.shadowOn = on; a.shadowN = a.root.children.length + a.body.children.length;
+    a.root.traverse((o) => { if (o.isMesh && !o.userData.ghost && !o.userData.noShadow) o.castShadow = on; });
+  }
+}
 export class Actor {
   constructor(key) {
     this.def = MANIFEST[key];
+    ACTORS.push(this);
     this.root = new THREE.Group();
     this.body = new THREE.Group();
     this.root.add(this.body);

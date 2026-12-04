@@ -156,7 +156,7 @@ function start(W) {
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const cloudGeo = new THREE.PlaneGeometry(SIZE, SIZE, 90, 90); cloudGeo.rotateX(-Math.PI / 2);
   const clouds = new THREE.Mesh(cloudGeo, cloudMat);
-  clouds.frustumCulled = false; clouds.renderOrder = 2; clouds.position.y = 0.05;
+  clouds.frustumCulled = false; clouds.renderOrder = 2; clouds.position.y = 0.14;      // выше всех плит мостовой (верх плиты до 0,115): на высоте 0,05 тень ложилась только на плиты пониже, и площадь шла тёмными квадратами
   cloudTex.repeat.set(SIZE / CLOUD, SIZE / CLOUD);
   scene.add(clouds);
   let drift = 0;

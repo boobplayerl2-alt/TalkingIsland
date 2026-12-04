@@ -57,7 +57,9 @@ export const CITY_LEVELS = { on: LOCAL_BUILD, step: 2.5, outer: [66, 71], inner:
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export function cityH(x, z) {
   if (!CITY_LEVELS.on) return 0;
-  const r = Math.hypot(x - CONFIG.city.x, z - CONFIG.city.z), L = CITY_LEVELS;
+  const dx = Math.abs(x - CONFIG.city.x), dz = Math.abs(z - CONFIG.city.z), L = CITY_LEVELS;
+  // на главных улицах скат прямой, как лестница поперёк него: иначе круглый откос подрезал края ступеней
+  const k = clamp01((9.5 - Math.min(dx, dz)) / 2), r = Math.hypot(dx, dz) * (1 - k) + Math.max(dx, dz) * k;
   return r >= L.outer[1] ? 0 : L.step * (clamp01((L.outer[1] - r) / (L.outer[1] - L.outer[0])) + clamp01((L.inner[1] - r) / (L.inner[1] - L.inner[0])));
 }
 export function groundH(x, z) { return ponds(x, z, brook(x, z, hills(x, z))) + cityH(x, z); }
@@ -105,7 +107,8 @@ float terrainH(vec2 p) {
     h *= smoothstep(r + 2.0, r + 34.0, d);
     h -= ${f(POND_DEPTH)} * (1.0 - smoothstep(r * 0.55, r + 1.5, d));
   }` : ''}
-  ${CITY_LEVELS.on ? `{ float r = distance(p, vec2(${f(CONFIG.city.x)}, ${f(CONFIG.city.z)}));
+  ${CITY_LEVELS.on ? `{ vec2 q = abs(p - vec2(${f(CONFIG.city.x)}, ${f(CONFIG.city.z)}));
+    float r = mix(length(q), max(q.x, q.y), clamp((9.5 - min(q.x, q.y)) / 2.0, 0.0, 1.0));
     h += ${f(CITY_LEVELS.step)} * (clamp((${f(CITY_LEVELS.outer[1])} - r) / ${f(CITY_LEVELS.outer[1] - CITY_LEVELS.outer[0])}, 0.0, 1.0) + clamp((${f(CITY_LEVELS.inner[1])} - r) / ${f(CITY_LEVELS.inner[1] - CITY_LEVELS.inner[0])}, 0.0, 1.0)); }` : ''}
   return h;
 }

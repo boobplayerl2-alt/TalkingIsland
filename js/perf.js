@@ -26,16 +26,28 @@ export function initPerf(W) {
 
   // счёт кадров и самоподстройка
   let frames = 0, acc = 0, fps = 60, low = 0, last = performance.now(), calls = 0, tris = 0, q0 = W.quality;
+  // Разрешение отрисовки на высоком качестве подстраивается, чтобы держать не меньше TARGET кадров: сначала мельче картинка, и только потом выключаются эффекты
+  const TARGET = 42, STEPS = [1, 0.85, 0.72, 0.6]; let step = 0, slow = 0; W.resScale = 1;
+  const setScale = () => { W.resScale = STEPS[step]; renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * W.resScale); W.resize?.(); };
   W.reflectOff = false; W.aoOff = false;
+  // Собранные шейдеры не выбрасываются. three.js удаляет шейдер, когда исчез последний материал с ним (добыча подобрана, стая ушла
+  // из виду, эффект погас), и собирает заново при следующем появлении: каждый раз рывок на 0,1–0,5 с. Лишняя ссылка держит шейдер до конца игры.
+  const kept = new WeakSet();
+  let keptN = 0;                                             // потолок на случай, если где-то шейдеры плодятся без конца
+  const keepPrograms = () => { for (const p of renderer.info.programs) if (!kept.has(p) && keptN < 400) { kept.add(p); keptN++; p.usedTimes++; } };
   function frameEnd() {
+    keepPrograms();
     const now = performance.now(), dt = (now - last) / 1000; last = now;
     frames++; acc += dt;
     calls = renderer.info.render.calls; tris = renderer.info.render.triangles; renderer.info.reset();
-    if (W.quality !== q0) { q0 = W.quality; W.reflectOff = false; W.aoOff = false; low = 0; }      // игрок сменил качество: всё заново
+    if (W.quality !== q0) { q0 = W.quality; W.reflectOff = false; W.aoOff = false; low = 0; step = 0; slow = 0; W.resScale = 1; }      // игрок сменил качество: всё заново
     if (acc < 0.5) return;
     fps = frames / acc; frames = 0;
-    if (W.quality > 1 && !document.hidden) {
-      low = fps < LOW ? low + acc : 0;
+    if (W.holdLoading || performance.now() < (W.loadedAt ?? 0) + 8000) low = 0;      // прогрев и первые секунды после него не в счёт (js/preload.js)
+    else if (W.quality > 1 && !document.hidden) {
+      slow = fps < TARGET ? slow + acc : 0;
+      if (slow >= 2.5 && step < STEPS.length - 1) { slow = 0; low = 0; step++; setScale(); }
+      low = fps < LOW && step >= STEPS.length - 1 ? low + acc : 0;
       if (low >= HOLD) {
         low = 0;
         if (!W.reflectOff && W.reflect) { W.reflectOff = true; ui.log('Чтобы игра шла плавнее, отражения в воде выключены. Вернуть: смена качества графики в меню.'); }
