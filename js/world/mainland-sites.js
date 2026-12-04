@@ -9,13 +9,13 @@
 //   Трон лича           — круг колонн и обломков стен внутри кольца сумрачных скал, лестница к трону, жаровни.
 // Середина каждого логова свободна: там бой с боссом. Вход в логово — с запада, куда подходит дорога.
 import * as THREE from 'three';
-import { OUTPOSTS, M_LAIRS } from '../mainland-data.js';
+import { MAIN, OUTPOSTS, M_LAIRS } from '../mainland-data.js';
 import { BOSSES } from '../data.js';
 import { FILES } from '../assets.js';
 import { placeJobs } from './mainland-harbor.js';
 import { PI } from './paint.js';
 
-export function buildMainSites(W, flora, distToRoads) {
+export function buildMainSites(W, flora, distToRoads, mainRoad) {
   const { scene, obst, folk, lights, sign, barrel, crate } = W;
   const jobs = [], djobs = [];                                // djobs — предметы, которые берутся из набора подземелий
   const { cliff, boulder, tree, put: plant, R } = flora;
@@ -47,6 +47,7 @@ export function buildMainSites(W, flora, distToRoads) {
     crate(o.x - 6.5, o.z + 9, 0.3); barrel(o.x + 6.5, o.z + 9.5);
     sign(o.x + 9, o.z + o.r + 5, 0, o.name);
     man(o, -3, 2.6, 2.3, 'soldier_sit', { sit: true }); man(o, -12, 6, 0, 'npc_knight2', { wander: 6 }); man(o, 9, -11, 0, 'npc_knight', { wander: 5 });
+    man(o, 3.2, -2.4, -0.9, 'camp_eater', { sit: true, kind: 'peasant' }); man(o, 11, 13.5, -2.4, 'camp_porter', { kind: 'peasant' });      // обозник у костра и дровосек у штабеля
     for (const [dx, dz] of [[-21, -16], [22, -14], [-23, 15], [21, 18]]) tree('pine', 'snow', o.x + dx * 1.35, o.z + dz * 1.35, 1.6, 2.2);
   }
 
@@ -66,6 +67,7 @@ export function buildMainSites(W, flora, distToRoads) {
     put('box_stacked', -15.5, 13, 0.3, 0.55, 1.3); put('barrel_small_stack', 15.5, 13.5, 0.2, 1, 1.2); put('crates_stacked', 6.5, 16.5, 1, 1, 1.4); put('bucket_arrows', -6, 14.5, 0, 7, 0.4);
     for (const a of [0.9, 2.4, 3.9, 5.6]) put('stool', Math.cos(a) * 3.4, Math.sin(a) * 3.4, a, 1.2, 0.6);
     sign(o.x + 9, o.z + o.r + 5, 0, o.name);
+    man(o, -3, -2.4, 0.9, 'soldier_sit', { sit: true }); man(o, -14, 10.5, 1.2, 'camp_porter', { kind: 'peasant' });
     man(o, 2.8, 2.6, -2.3, 'soldier_sit', { sit: true }); man(o, -6, -17, PI, 'npc_knight', {}); man(o, 6.5, -17, PI, 'npc_knight2', {}); man(o, 10, 10, 0, 'npc_knight', { wander: 5 });
   }
 
@@ -131,6 +133,21 @@ export function buildMainSites(W, flora, distToRoads) {
     put('rubble_large', -12, -(l.r - 6), 0.4, 1.2, 3.2, 0, true); put('table_long_broken', -6, l.r - 7, 1.9, 1.3, 2); put('sword_shield_broken', 4, -(l.r - 5), 0.4, 1.6, 0, 1.2); put('candle_triple', l.r - 16, -15, 0, 1.6); put('candle_triple', l.r - 16, 15, 0, 1.6);
     for (const side of [-1, 1]) { tree('bare', 'char', l.x - l.r - 8, l.z + side * 12, 1.6, 2.2); plant('boulder', 'dusk', l.x - l.r - 4, l.z + side * 9, 1.5); }
     lairSign(l, 'lich_king');
+  }
+
+  // ================= Придорожные стоянки на главной дороге =================
+  // Обоз в дюнах, привал охотников в мари и брошенная телега в Пепельном лесу. Стоят у обочины, с дороги их видно издалека.
+  {
+    const roadX = (dz) => { for (let i = 1; i < mainRoad.length; i++) { const [ax, az] = mainRoad[i - 1], [bx, bz] = mainRoad[i]; if ((az - MAIN.z - dz) * (bz - MAIN.z - dz) <= 0) return ax + (bx - ax) * ((MAIN.z + dz - az) / (bz - az)); } return MAIN.x; };
+    const camp = (dz, side) => ({ x: roadX(dz) + side * 9, z: MAIN.z + dz });
+    { const c = camp(335, 1), put = at(c);                   // обоз: телега с сеном, груз, двое у привала
+      put('wagon_hay', 0, 0, 0.15, 1, 2.3); put('crates_stacked', 3.2, -4.5, 0.6, 1, 1.4); put('barrel_large', 3.6, 3.8, 0, 1, 1.1); put('haybale', -0.5, 5.2, 0.8, 1, 1); put('stool', 5.5, 0.8, 0, 1.2, 0.6);
+      man(c, 5.5, 0.8, -1.5, 'camp_sitter', { sit: true, kind: 'peasant' }); man(c, 2, -7, 0, 'walker_c', { wander: 4, kind: 'peasant' }); }
+    { const c = camp(95, -1), put = at(c);                   // привал охотников: шатёр, поленница, мишень
+      put('building_tent_blue', -3, 0, Math.PI / 2, 5.5, 3, 0, true); put('Wood_Log_Stack', 1.5, -5.5, 0.4, 1.3, 1.2); put('target', 2.5, 5.5, -1.2, 8, 0.8); put('stool', 2.2, 0.5, 0, 1.2, 0.6); put('torch_lit', 3.4, -2.2, 0, 1.5, 0.5); glow(c, 3.4, -2.2);
+      man(c, 2.2, 0.5, 1.5, 'camp_eater', { sit: true, kind: 'peasant' }); }
+    { const c = camp(-345, 1), put = at(c, djobs);           // брошенная телега: дальше обозы не ходят
+      put('rubble_half', 0.5, 4, 0.7, 1.1, 1.6); put('table_long_broken', 0, 0, 0.3, 1.2, 1.8); put('trunk_large_A', 3, -2.5, 1.9, 1.1, 0.8); put('sword_shield_broken', -2.5, -3, 0.5, 1.4, 0, 0.9); tree('bare', 'char', c.x + 5.5, c.z + 1, 1.5, 2); }
   }
 
   placeJobs(scene, jobs, [FILES.m_harbor, FILES.m_town, FILES.m_camp, FILES.m_kaykit]);

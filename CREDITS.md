@@ -86,6 +86,10 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 
 - `models/catalog/monster_*.glb`: оригинальные геометрия, атласы и клипы «Говорящего Острова», собранные в Blender. Баран, секачи, пауки и огоньки используют округлые формы и палитры проекта.
 
+## Вождь Гхарр
+
+- `models/m_orc_warlord.glb`: тело и скелет из KayKit Orc Brute, основные движения из KayKit Character Animations (Kay Lousberg, CC0). Расцветка, рогатый шлем, наплечник, плащ, топор, рёв и эффекты удара собраны для «Говорящего Острова» в Blender.
+
 ## Песчаные големы
 
 - `models/catalog/golem_*.glb`: Страж дюн, Песчаный вихрь и Соляной колосс. Модели, материалы, движения и анимированные частицы песка созданы для «Говорящего Острова» в Blender.
@@ -93,10 +97,6 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 ## Песчаные люди
 
 - `models/catalog/monster_dune_blade.glb`, `monster_dune_sentinel.glb` и `monster_dune_caster.glb`: оригинальные фигуры, вооружение, материалы, анимации и эффекты «Говорящего Острова», собранные в Blender.
-
-## Вождь Гхарр
-
-- `models/m_orc_warlord.glb`: тело и скелет из KayKit Orc Brute, основные движения из KayKit Character Animations (Kay Lousberg, CC0). Расцветка, рогатый шлем, наплечник, плащ, топор, рёв и эффекты удара собраны для «Говорящего Острова» в Blender.
 
 ## Гавань Предела
 

@@ -5,11 +5,13 @@ import { MAIN, HARBOR, PIER, OUTPOSTS, M_LAIRS, inMainland, onMainland, mainZone
 import { M_ROADS } from './world/mainland.js';
 import { mainH, M_LAKES, M_RIVER } from './terrain-mainland.js';
 import { paintIcon } from './icons.js';
+import { initMainAir } from './mainland-air.js';             // погода по поясам: снег, пепел, песок
 
 export const MAIN_LEVEL = 10;
 
 export function initMainland(W) {
   const { P, ui, sfx, vfx, city } = W;
+  try { initMainAir(W); } catch (err) { console.warn('Погода Большой земли не подключилась:', err); }
   const at = (p) => inMainland(p.x, p.z);
   const islandDock = { x: city.x - 3, z: city.z - 24 };
 

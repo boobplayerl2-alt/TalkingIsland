@@ -5,8 +5,8 @@
 // высоту добавляет шейдер рельефа, а восемь материалов смешиваются по весам вершин. Материалы здесь свои:
 //   0 песок · 1 сухая степь · 2 утоптанная земля · 3 хвойная подстилка · 4 снег · 5 лёд · 6 пепел · 7 камень
 import * as THREE from 'three';
-import { MAIN, HARBOR, OUTPOSTS, M_LAIRS, SIGNAL_FIRES, coastR, shoreDist, onMainland, mainZoneAt, rowZ1, rowZ2 } from '../mainland-data.js';
-import { mainH, M_LAKES, distToMRiver } from '../terrain-mainland.js';
+import { MAIN, HARBOR, OUTPOSTS, M_LAIRS, SIGNAL_FIRES, PIER_WALK, coastR, shoreDist, onMainland, mainZoneAt, rowZ1, rowZ2 } from '../mainland-data.js';
+import { mainH, M_LAKES, M_BRIDGE, distToMRiver } from '../terrain-mainland.js';
 import { noise } from '../ground.js';
 import { canvasTex, paintDirtRoad, PI } from './paint.js';
 
@@ -95,15 +95,20 @@ function makeMainGroundMaterial() {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSplat = { value: tex };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splatA;\nattribute vec4 splatB;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splatA;\nattribute vec4 splatB;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;\nvarying float vGy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSA = splatA; vSB = splatB; vGuv = ( position.xz - vec2( ' + MAIN.x.toFixed(1) + ', ' + MAIN.z.toFixed(1) + ' ) ) * 0.085;');      // от центра материка: у больших координат мельчит точность
-    sh.fragmentShader = ('precision highp sampler2DArray;\nuniform sampler2DArray uSplat;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;\n' + sh.fragmentShader).replace('#include <map_fragment>', `
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'vGy = terrainH( position.xz );\n#include <project_vertex>');      // высота рельефа в вершине: нужна вырезу у причала
+    sh.fragmentShader = ('precision highp sampler2DArray;\nuniform sampler2DArray uSplat;\nvarying vec4 vSA;\nvarying vec4 vSB;\nvarying vec2 vGuv;\nvarying float vGy;\n' + sh.fragmentShader).replace('#include <map_fragment>', `
       {
         vec2 g2 = vGuv * 0.31 + vec2(0.37, 0.11);             // вторая, крупная выборка: глаз не ловит повтор рисунка
         vec4 gs = vec4(0.0);
         #define GL(i, w) if (w > 0.004) gs += mix(texture(uSplat, vec3(vGuv, i)), texture(uSplat, vec3(g2, i)), 0.35) * w;
         GL(0.0, vSA.x) GL(1.0, vSA.y) GL(2.0, vSA.z) GL(3.0, vSA.w) GL(4.0, vSB.x) GL(5.0, vSB.y) GL(6.0, vSB.z) GL(7.0, vSB.w)
         diffuseColor.rgb *= gs.rgb;
+        vec2 gw = vGuv / 0.085;                                // под мостом земля не рисуется: горб рельефа держит героя на настиле, а видно должно быть воду
+        if (abs(gw.x - ${(M_BRIDGE.x - MAIN.x).toFixed(2)}) < 5.0 && abs(gw.y - ${(M_BRIDGE.z - MAIN.z).toFixed(2)}) < ${(M_BRIDGE.hw + 0.4).toFixed(2)}) discard;
+        // у причала в море поднятая полоса земли тоже не рисуется: сетка земли крупнее настила, и полоса торчала бы из-под досок
+        if (vGy > 0.02 && abs(gw.x - ${(PIER_WALK.x - MAIN.x).toFixed(2)}) < 7.0 && gw.y > ${(PIER_WALK.z0 + 16 - MAIN.z).toFixed(2)} && gw.y < ${(PIER_WALK.z1 + 6 - MAIN.z).toFixed(2)}) discard;
       }`);
   };
   mat.customProgramCacheKey = () => 'mainGround';
@@ -180,7 +185,11 @@ export function buildMainGround(W, roads, distToRoads) {
     foam.position.y = 0.09; foam.renderOrder = 6; scene.add(foam);
   }
   // берег — невидимая стена: за край суши не выйти
-  for (const [wx, wz] of ring(-8)) obst.add(wx, wz, 6, true);
+  for (const [wx, wz] of ring(-8)) { if (Math.abs(wx - PIER_WALK.x) < 9 && wz > PIER_WALK.z0 - 20) continue; obst.add(wx, wz, 6, true); }      // у причала в стене проход
+  { const P = PIER_WALK;                                    // перила причала и его торец: с настила в воду не сойти
+    for (let z = P.z0 - 10; z <= P.z1; z += 2.4) { if (shoreDist(P.x, z) > 9) continue; for (const side of [-1, 1]) obst.add(P.x + side * (P.hw + 1.5), z, 1.3); }
+    for (const dx of [-1.6, 0, 1.6]) obst.add(P.x + dx, P.z1 + 0.6, 1.3);
+    for (const side of [-1, 1]) for (let x = P.hw + 3.5; x < 12; x += 2.6) { let z = P.z0 - 20; while (shoreDist(P.x + side * x, z) > 5) z += 1; obst.add(P.x + side * x, z + 3, 2.2); } }      // кромка берега по бокам от причала
 
   // ----- дороги: ленты вдоль ломаных, на снегу и пепле темнее и холоднее -----
   const roadMat = std({ map: canvasTex(256, 512, paintDirtRoad, [1, 1]), transparent: true, depthWrite: false, roughness: 1, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });

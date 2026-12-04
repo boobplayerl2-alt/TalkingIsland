@@ -101,6 +101,8 @@ export function buildMainHarbor(W, distToRoads) {
   // --- горожане: стража, грузчики у причала, гуляющие ---
   man(4.5, 45, PI, 'npc_knight', { kind: 'soldier' });
   man(11.5, 43.6, -1.9, 'camp_porter'); man(-12.6, -8.8, 0.9, 'camp_eater', { sit: true }); man(3.2, 3.4, -2.4, 'camp_sitter', { sit: true });
+  man(10.2, -36, 1.2, 'camp_eater', { sit: true }); man(14.8, -38, -1.9, 'camp_sitter', { sit: true });      // за столом у таверны
+  man(25, -3.5, -1.5, 'camp_porter'); man(-24, 44, 2.2, 'walker_b', { wander: 5, scale: 0.95 }); man(30, 28, 0, 'walker_a', { wander: 8 });      // подмастерье у кузницы, рыбак у лодок, прохожий
   man(-6, 24, 0, 'walker_a', { wander: 9 }); man(8, -26, 0, 'walker_b', { wander: 8, scale: 0.95 }); man(22, 4, 0, 'walker_c', { wander: 7 }); man(-22, -24, 0, 'npc_knight2', { kind: 'soldier', wander: 10 });
 
   placeJobs(scene, jobs, [FILES.m_harbor, FILES.m_town, FILES.m_camp, FILES.m_kaykit]);

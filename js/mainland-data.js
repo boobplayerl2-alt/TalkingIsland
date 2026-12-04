@@ -24,6 +24,11 @@ export function coastR(angle) {
 // сколько шагов от точки до берега вглубь суши (в море — отрицательное)
 export const shoreDist = (x, z) => coastR(Math.atan2(z - MAIN.z, x - MAIN.x)) - Math.hypot(x - MAIN.x, z - MAIN.z);
 export const onMainland = (x, z, pad = 0) => shoreDist(x, z) > pad;
+// Причал гавани: настил от берега в бухту. z0–z1 — где лежит настил, hw — полуширина прохода, top — высота настила над водой.
+// По нему ходят: герой может стоять либо на суше (в 6 шагах от кромки), либо на причале. Рельеф под настилом поднят (js/terrain-mainland.js).
+export const PIER_WALK = { x: HARBOR.x, z0: HARBOR.z + 50, z1: HARBOR.z + 104, hw: 1.6, top: 0.42 };
+export const onPier = (x, z, pad = 0) => Math.abs(x - PIER_WALK.x) < PIER_WALK.hw + pad && z > PIER_WALK.z0 - 12 && z < PIER_WALK.z1 - 1.5 + pad;
+export const mainWalkable = (x, z) => shoreDist(x, z) > 6 || onPier(x, z);
 export const inHarbor = (p) => Math.hypot(p.x - HARBOR.x, p.z - HARBOR.z) < HARBOR.r || OUTPOSTS.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r);
 
 // Пояса с юга на север, районы: центр, запад, восток. Границы — волнистые линии, а не сетка:

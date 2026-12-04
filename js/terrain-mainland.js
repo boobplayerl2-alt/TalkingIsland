@@ -13,7 +13,7 @@
 //  Вода: река Студёная течёт из Марева озера в мари на юг, прорезает вал ущельем и впадает в море западнее гавани;
 //  четыре озера (одно замёрзшее: у него чаши нет, по льду ходят). Под мостом земля поднимается горбом по форме настила.
 // ============================================================================
-import { MAIN, HARBOR, OUTPOSTS, M_LAIRS, SIGNAL_FIRES, M_COAST, coastR, rowZ1, rowZ2, colXW, colXE } from './mainland-data.js';
+import { MAIN, HARBOR, OUTPOSTS, M_LAIRS, SIGNAL_FIRES, M_COAST, PIER_WALK, coastR, rowZ1, rowZ2, colXW, colXE } from './mainland-data.js';
 
 // Ровные площадки: [x, z, радиус ровного места, радиус, где рельеф уже в полную силу]
 export const M_FLATS = [
@@ -54,7 +54,19 @@ const LAKE_DEPTH = 1.5, BED = 1.0, BANK = 6.5, VALLEY = 40;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
+// настил причала: узкая полоса земли под досками, чтобы герой шёл по причалу, а не по дну
+const PW = PIER_WALK;
+function pierH(x, z) {
+  const ax = Math.abs(x - PW.x);
+  if (ax > PW.hw + 0.5 || z < PW.z0 || z > PW.z1) return -1e9;      // вне причала горба нет
+  return PW.top * (1 - smooth(PW.hw - 0.1, PW.hw + 0.5, ax)) * smooth(PW.z0, PW.z0 + 6, z) * (1 - smooth(PW.z1 - 1.5, PW.z1, z));
+}
 export function mainH(x, z) {
+  let h = mainWet(x, z);
+  const ph = pierH(x, z);
+  return ph > h ? ph : h;
+}
+function mainWet(x, z) {
   let h = mainBase(x, z);
   for (const l of M_LAKES) {
     const d = Math.hypot(x - l.x, z - l.z);
@@ -121,7 +133,13 @@ float mainCoastR(float angle) {
 const vec4 MAIN_LAKES[${M_LAKES.length}] = vec4[${M_LAKES.length}](${M_LAKES.map((l) => `vec4(${f(l.x)}, ${f(l.z)}, ${f(l.r)}, ${l.frozen ? '0.0' : f(LAKE_DEPTH)})`).join(', ')});
 const vec2 MAIN_RIVER[${M_RIVER.length}] = vec2[${M_RIVER.length}](${M_RIVER.map((q) => `vec2(${q[0].toFixed(2)}, ${q[1].toFixed(2)})`).join(', ')});
 float mainBase(vec2 p);
+float mainWet(vec2 p);
 float mainH(vec2 p) {
+  float h = mainWet(p), ax = abs(p.x - ${f(PW.x)});
+  if (ax > ${f(PW.hw + 0.5)} || p.y < ${f(PW.z0)} || p.y > ${f(PW.z1)}) return h;
+  return max(h, ${f(PW.top)} * (1.0 - smoothstep(${f(PW.hw - 0.1)}, ${f(PW.hw + 0.5)}, ax)) * smoothstep(${f(PW.z0)}, ${f(PW.z0 + 6)}, p.y) * (1.0 - smoothstep(${f(PW.z1 - 1.5)}, ${f(PW.z1)}, p.y)));
+}
+float mainWet(vec2 p) {
   float h = mainBase(p);
   for (int i = 0; i < ${M_LAKES.length}; i++) {
     float r = MAIN_LAKES[i].z, d = distance(p, MAIN_LAKES[i].xy);

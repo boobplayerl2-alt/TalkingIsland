@@ -17,9 +17,10 @@ import { FILES } from '../assets.js';
 // Дороги материка: главная с юга на север и по одной поперечной в каждом поясе
 export const M_ROADS = [
   [[MAIN.x, PIER.z - 8], [MAIN.x + 6, MAIN.z + 470], [MAIN.x - 10, MAIN.z + 320], [MAIN.x + 12, MAIN.z + 205], [MAIN.x - 14, MAIN.z + 60], [MAIN.x + 8, MAIN.z - 100], [MAIN.x - 10, MAIN.z - 250], [MAIN.x + 10, MAIN.z - 420], [MAIN.x - 6, MAIN.z - 620]],
-  [[MAIN.x - 470, MAIN.z + 420], [MAIN.x - 250, MAIN.z + 410], [MAIN.x + 6, MAIN.z + 420], [MAIN.x + 250, MAIN.z + 440], [M_LAIRS.orc_camp.x - 20, M_LAIRS.orc_camp.z + 6]],
-  [[MAIN.x - 480, MAIN.z - 10], [MAIN.x - 230, MAIN.z + 10], [MAIN.x - 4, MAIN.z - 20], [MAIN.x + 230, MAIN.z - 10], [M_LAIRS.glacier.x - 20, M_LAIRS.glacier.z]],
-  [[MAIN.x - 430, MAIN.z - 470], [MAIN.x - 220, MAIN.z - 480], [MAIN.x + 2, MAIN.z - 470], [MAIN.x + 220, MAIN.z - 500], [M_LAIRS.citadel.x - 22, M_LAIRS.citadel.z]],
+  // поперечные дороги идут в обход холмов, а не по линейке; дорога Пограничья переходит реку по мосту (js/terrain-mainland.js, M_BRIDGE)
+  [[MAIN.x - 470, MAIN.z + 420], [MAIN.x - 360, MAIN.z + 434], [MAIN.x - 250, MAIN.z + 410], [MAIN.x - 157, MAIN.z + 414], [MAIN.x - 80, MAIN.z + 406], [MAIN.x + 6, MAIN.z + 420], [MAIN.x + 120, MAIN.z + 452], [MAIN.x + 250, MAIN.z + 440], [MAIN.x + 330, MAIN.z + 412], [M_LAIRS.orc_camp.x - 20, M_LAIRS.orc_camp.z + 6]],
+  [[MAIN.x - 480, MAIN.z - 10], [MAIN.x - 360, MAIN.z - 36], [MAIN.x - 230, MAIN.z + 10], [MAIN.x - 120, MAIN.z - 12], [MAIN.x - 4, MAIN.z - 20], [MAIN.x + 110, MAIN.z + 8], [MAIN.x + 230, MAIN.z - 10], [MAIN.x + 320, MAIN.z - 38], [M_LAIRS.glacier.x - 20, M_LAIRS.glacier.z]],
+  [[MAIN.x - 430, MAIN.z - 470], [MAIN.x - 320, MAIN.z - 446], [MAIN.x - 220, MAIN.z - 480], [MAIN.x - 110, MAIN.z - 454], [MAIN.x + 2, MAIN.z - 470], [MAIN.x + 110, MAIN.z - 494], [MAIN.x + 220, MAIN.z - 500], [MAIN.x + 300, MAIN.z - 542], [M_LAIRS.citadel.x - 22, M_LAIRS.citadel.z]],
 ];
 export function distToMRoads(x, z) {
   let best = 1e9;
@@ -86,7 +87,7 @@ export function buildMainland(W) {
 
   // ----- заставы и логова -----
   for (const o of OUTPOSTS) campfire(o.x, o.z, o.id, o.name);
-  if (KK && FILES.m_harbor) buildMainSites(W, flora, distToMRoads);      // остроги и логова из KayKit: js/world/mainland-sites.js
+  if (KK && FILES.m_harbor) buildMainSites(W, flora, distToMRoads, M_ROADS[0]);      // остроги и логова из KayKit: js/world/mainland-sites.js
   else {                                                     // страница claude.ai: прежние палатки и камни
     for (const o of OUTPOSTS) {
       tent(o.x - 9, o.z - 6, 0.8); tent(o.x + 9, o.z - 5, -0.8);
