@@ -312,7 +312,7 @@ export const ENEMY_TYPES = {
   archer: { name: 'Разбойник-лучник', model: 'archer', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 16, range: 14, attackInterval: 2.1, windup: 0.55, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
   // Нежить: модели из набора KayKit Skeletons
   skel_golem: { name: 'Костяной голем', model: 'skel_golem', speed: 4.8, radius: 1.2, height: 3.6, hp: 3.2, atk: 1.5, xp: 2.6, trophy: 'amulet', ...melee, aggro: 15, range: 3.4, attackInterval: 2.1, windup: 0.6 },
-  forge_spark: { name: 'Искра горна', model: 'minewisp', speed: 5.4, radius: 0.6, height: 2.0, hp: 0.4, atk: 0.75, xp: 0.2, aggro: 40, range: 11, attackInterval: 2.2, windup: 0.5, ranged: true, projectile: 'orb', projectileSpeed: 13, noRespawn: true, dngSummon: true },
+  forge_spark: { name: 'Искра горна', model: 'forge_spark', speed: 5.4, radius: 0.6, height: 2.0, hp: 0.4, atk: 0.75, xp: 0.2, aggro: 40, range: 11, attackInterval: 2.2, windup: 0.5, ranged: true, projectile: 'orb', projectileSpeed: 13, noRespawn: true, dngSummon: true },
   bone_servant: { name: 'Костяной слуга', model: 'skel_minion', speed: 6.6, radius: 0.7, height: 2.1, hp: 0.45, atk: 0.8, xp: 0.2, ...melee, aggro: 40, noRespawn: true, dngSummon: true },
   skel_minion: { name: 'Костяной прислужник', model: 'skel_minion', speed: 6.4, radius: 0.7, height: 2.1, hp: 0.7, trophy: 'amulet', ...melee, aggro: 12 },
   skel_warrior: { name: 'Скелет-воин', model: 'skel_warrior', speed: 5.8, radius: 0.8, height: 2.4, hp: 1.15, trophy: 'amulet', ...melee, aggro: 13, range: 2.4 },
