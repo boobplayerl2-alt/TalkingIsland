@@ -184,7 +184,8 @@ function start(W) {
     catch (err) { console.warn('Модуль отклика остановлен:', err); stopped = true; }
   }
   requestAnimationFrame(frame);
-  const api = { hit, kill, stop, clouds, ghostMat, ghosts, rims, state: () => ({ stopped, ghostT, frames, hidden: document.hidden }) };
+  const prep = (actor) => { for (const m of actorMats(actor)) rimPatch(m); };      // обводка заранее: зовёт прогрев на экране загрузки (js/preload.js)
+  const api = { hit, kill, stop, clouds, ghostMat, ghosts, rims, prep, state: () => ({ stopped, ghostT, frames, hidden: document.hidden }) };
   W.juice = api; window.__juice = api; api.W = W;            // W для проверок из консоли
   return api;
 }
