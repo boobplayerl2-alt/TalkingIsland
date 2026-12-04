@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { CONFIG, CLASSES, SKILLS, ITEMS, CAMP, SPAWN, EQUIP_SLOTS, QUALITY } from '../data.js';
 import { Actor } from '../assets.js';
 import { agathionBonuses, validAgathionSave } from '../agathion-data.js';
+import { talentMods } from '../talents.js';
+import { rollAffixes, itemMods } from '../affixes.js';
+import { profMods } from '../prof-data.js';
+import { inHarbor } from '../mainland-data.js';
 
 export async function initState(W) {
   const { SAVE_KEY, HERO, dist2, city, scene, world } = W;
@@ -25,7 +29,10 @@ const hitboxes = [], clickables = []; W.hitboxes = hitboxes; W.clickables = clic
 let itemSeq = 1;
 function makeItem(id, q = 0) {                              // q: качество 0–3, умножает свойства вещи
   const b = ITEMS[id], k = QUALITY[q][2], r = (v) => Math.round((v || 0) * k);
-  return { uid: itemSeq++, base: id, slot: b.slot, cls: b.cls, name: b.name, level: b.level, q, atk: r(b.atk), def: r(b.def), hp: r(b.hp), mp: r(b.mp), crit: +((b.crit || 0) * k).toFixed(3), up: 0 };
+  const it = { uid: itemSeq++, base: id, slot: b.slot, cls: b.cls, name: b.name, level: b.level, q, atk: r(b.atk), def: r(b.def), hp: r(b.hp), mp: r(b.mp), crit: +((b.crit || 0) * k).toFixed(3), up: 0 };
+  const aff = b.price > 0 ? rollAffixes(b, b.level, q) : null;      // случайные свойства выпавшей вещи: js/affixes.js
+  if (aff) { it.mods = aff.mods; it.name = aff.name; if (aff.epic) it.baseName = b.name; }
+  return it;
 }
 const upMult = (it) => 1 + CONFIG.upgrade.bonus * (it.up || 0);
 
@@ -58,20 +65,50 @@ scene.add(P.actor.root);
   P.actor.root.add(mark); P.heroMark = mark;
 }
 
-function recalc() {
-  const b = cls.base, pl = cls.perLevel, L = P.level - 1, s = P.stats, has = (id) => P.skills.includes(id);
+// Показатели героя с заданным снаряжением. recalc() берёт их для надетого, сравнение вещей — для «если надеть».
+function statsFor(equip) {
+  const b = cls.base, pl = cls.perLevel, L = P.level - 1, s = {}, has = (id) => P.skills.includes(id);
   const eq = { atk: 0, def: 0, hp: 0, mp: 0, crit: 0 };
-  for (const slot of EQUIP_SLOTS) { const it = P.equip[slot]; if (!it) continue; const k = upMult(it); for (const key in eq) eq[key] += (it[key] || 0) * (key === 'crit' ? 1 : k); }
-  applySetBonuses(P.equip, eq);
+  for (const slot of EQUIP_SLOTS) { const it = equip[slot]; if (!it) continue; const k = upMult(it); for (const key in eq) eq[key] += (it[key] || 0) * (key === 'crit' ? 1 : k); }
+  applySetBonuses(equip, eq);
   const fairy = agathionBonuses(P.agathions);
   for (const key of ['hp', 'mp', 'def']) eq[key] += fairy[key] || 0;
   const buff = P.rageT > 0 ? SKILLS[P.buffSkill ?? cls.slots[4]] : null;
-  s.atk = (b.atk + pl.atk * L + eq.atk) * (has('mastery') ? 1 + SKILLS.mastery.atk : 1) * (buff ? 1 + buff.atk : 1);
-  s.def = b.def + pl.def * L + eq.def;
-  s.maxHp = (b.hp + pl.hp * L + eq.hp) * (has('toughness') ? 1 + SKILLS.toughness.hp : 1);
-  s.maxMp = b.mp + pl.mp * L + eq.mp;
-  s.speed = CONFIG.heroSpeed; s.crit = b.crit + eq.crit + forgeCrit(P.equip.weapon) + (has('bloodlust') ? SKILLS.bloodlust.crit : 0); s.range = b.range;
-  s.attackInterval = b.attackInterval * (buff ? 1 - buff.haste : 1); s.hitDelay = b.hitDelay;
+  const T = talentMods(P), IM = itemMods(equip), PM = profMods(P);
+  for (const k in PM) T[k] = Math.round(((T[k] || 0) + PM[k]) * 10000) / 10000;      // профессия: js/prof-data.js           // древо талантов (js/talents.js) и свойства надетых вещей (js/affixes.js)
+  for (const k in IM) T[k] = Math.round(((T[k] || 0) + IM[k]) * 10000) / 10000;
+  s.T = T;
+  s.atk = (b.atk + pl.atk * L + eq.atk + (T.atk || 0)) * (has('mastery') ? 1 + SKILLS.mastery.atk : 1) * (buff ? 1 + buff.atk : 1) * Math.max(0.2, 1 + (T.atkPct || 0));
+  s.def = (b.def + pl.def * L + eq.def + (T.def || 0)) * Math.max(0, 1 + (T.defPct || 0));
+  s.maxHp = (b.hp + pl.hp * L + eq.hp + (T.hp || 0)) * (has('toughness') ? 1 + SKILLS.toughness.hp : 1) * Math.max(0.3, 1 + (T.hpPct || 0));
+  s.maxMp = (b.mp + pl.mp * L + eq.mp + (T.mp || 0)) * (1 + (T.mpPct || 0));
+  s.runSpeed = CONFIG.heroSpeed * Math.max(0.5, 1 + (T.move || 0)); s.speed = s.runSpeed;
+  s.crit = T.noCrit ? 0 : b.crit + eq.crit + forgeCrit(equip.weapon) + (has('bloodlust') ? SKILLS.bloodlust.crit : 0) + (T.crit || 0); s.range = b.range;
+  s.critMult = 2 + (T.critMult || 0);
+  s.attackInterval = b.attackInterval * (buff ? 1 - buff.haste : 1) / Math.max(0.4, 1 + (T.aspd || 0)); s.hitDelay = b.hitDelay;
+  return s;
+}
+// Сводные оценки для сравнения: урон в секунду обычной атакой и живучесть (здоровье с учётом защиты)
+const dpsOf = (s) => s.atk * (1 + Math.min(1, s.crit) * (s.critMult - 1)) / s.attackInterval;
+const ehpOf = (s) => s.maxHp * (1 + s.def / 100) / (1 - Math.min(0.6, s.T?.dmgRed || 0));
+// Что изменится, если надеть вещь it в слот slot (или в то место, куда она встанет)
+function previewEquip(it, slot) {
+  const at = slot ?? (it.slot === 'ring' ? ringSlotFor(it) : it.slot);
+  const now = statsFor(P.equip), next = statsFor({ ...P.equip, [at]: it });
+  return { slot: at, now, next, dps: [dpsOf(now), dpsOf(next)], ehp: [ehpOf(now), ehpOf(next)] };
+}
+// Кольцо встаёт в пустую ячейку, а если обе заняты — вместо того, без которого герой теряет меньше
+function ringSlotFor(it) {
+  if (!P.equip.ring1) return 'ring1';
+  if (!P.equip.ring2) return 'ring2';
+  const score = (slot) => { const s = statsFor({ ...P.equip, [slot]: it }); return dpsOf(s) / dpsOf(statsFor(P.equip)) + 0.8 * ehpOf(s) / ehpOf(statsFor(P.equip)); };
+  return score('ring2') > score('ring1') ? 'ring2' : 'ring1';
+}
+W.statsFor = statsFor; W.previewEquip = previewEquip; W.ringSlotFor = ringSlotFor; W.dpsOf = dpsOf; W.ehpOf = ehpOf;
+function recalc() {
+  const s = P.stats;
+  for (const k of Object.keys(s)) delete s[k];
+  Object.assign(s, statsFor(P.equip));
   P.hp = Math.min(P.hp, s.maxHp); P.mp = Math.min(P.mp, s.maxMp);
   syncWeapon();
 }
@@ -90,7 +127,7 @@ function syncWeapon() {
   W.pv?.actor?.setWeapon(spec);
 }
 
-const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse', 'agathions'];
+const SAVED = ['level', 'xp', 'sp', 'coins', 'hpPotions', 'mpPotions', 'bag', 'mats', 'equip', 'skills', 'quests', 'bossKills', 'bossWeapons', 'fire', 'bar', 'untracked', 'clsId', 'name', 'crafts', 'portals', 'daily', 'trials', 'horse', 'talents', 'rift', 'prof', 'agathions'];
 function save() {
   try {
     const d = { bossNext: G.bossNext };
@@ -116,6 +153,7 @@ function load() {
 const loaded = load(); W.loaded = loaded;
 recalc();
 P.hp = P.stats.maxHp; P.mp = P.stats.maxMp;
+W.nextUid = () => itemSeq++;                                   // новый номер вещи: хранилище (js/stash.js) выдаёт вещи с номерами этого героя
 const fireById = (id) => world.fires.find((f) => f.id === id) ?? world.fires[0]; W.fireById = fireById;
 function placeAtFire() {
   if (!loaded && P.fire === 'camp') P.pos.set(SPAWN.x, 0, SPAWN.z);
@@ -125,5 +163,5 @@ placeAtFire();
 
 const inCity = (p) => Math.hypot(p.x - city.x, p.z - city.z) < city.r; W.inCity = inCity;
 const inCamp = (p) => dist2(p, CAMP) < CONFIG.campRadius; W.inCamp = inCamp;
-const inSafe = (p) => inCity(p) || inCamp(p); W.inSafe = inSafe;
+const inSafe = (p) => inCity(p) || inCamp(p) || inHarbor(p); W.inSafe = inSafe;      // гавань и заставы Большой земли тоже мирные
 }

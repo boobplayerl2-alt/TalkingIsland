@@ -62,7 +62,7 @@ export function initBreakables(W) {
       });
     }
     vfx.burst(p, { n: 16, y: 0.4, color: [r * 1.1, g * 1.1, b * 1.1], speed: 3, up: 1.6, life: 0.9, size: 0.7, grav: -0.2, radius: 0.6 });
-    vfx.kick(0.12); sfx.play('hit');
+    vfx.kick(0.12); sfx.play('smash');
     // добыча
     const roll = Math.random();
     if (roll < 0.35) W.spawnDrop('coins', p, Math.round(rand(4, 12) * (1 + P.level * 0.3)));

@@ -2,6 +2,8 @@
 import { CLASSES, ITEMS, EQUIP_SLOTS, SKILLS, QUESTS, MAX_LEVEL, QUALITY } from './data.js';
 import { MAX_HEROES } from './lobby.js';
 import { validAgathionSave } from './agathion-data.js';
+import { STAT_TEXT } from './talents.js';
+import { PROFS } from './prof-data.js';
 
 const FORMAT = 'talking-island-hero';
 const ROSTER = 'talking-island-roster-v1';
@@ -29,16 +31,19 @@ export function readHeroFile(text, dailyIds) {
     verify(!slot || ((slot.startsWith('ring') ? 'ring' : slot) === b.slot && (!b.cls || b.cls === d.clsId)));
     verify(stats.every(key => typeof it[key] === 'number' && Number.isFinite(it[key]) && it[key] >= 0));
     uids.add(it.uid);
-    return { uid: it.uid, base: it.base, slot: b.slot, name: b.name, cls: b.cls, level: b.level, q: it.q, up: it.up,
-      ...Object.fromEntries(stats.map(key => [key, it[key]])) };
+    const mods = Array.isArray(it.mods) ? it.mods.slice(0, 4).filter(m => record(m) && Object.hasOwn(STAT_TEXT, m.k) && Number.isFinite(m.v) && Math.abs(m.v) <= 1000).map(m => ({ k: m.k, v: m.v })) : null;
+    const name = typeof it.name === 'string' && it.name.length <= 60 && !/[\u0000-\u001f<>&]/.test(it.name) ? it.name : b.name;   // имя со свойствами (js/affixes.js)
+    return { uid: it.uid, base: it.base, slot: b.slot, name: mods?.length ? name : b.name, cls: b.cls, level: b.level, q: it.q, up: it.up,
+      ...Object.fromEntries(stats.map(key => [key, it[key]])), ...(mods?.length ? { mods } : {}), ...(mods?.length && it.baseName ? { baseName: b.name } : {}) };
   }
   verify(Array.isArray(d.skills) && d.skills.every(k => Object.hasOwn(SKILLS, k)));
   verify(Array.isArray(d.bar) && d.bar.length <= 12 && d.bar.every(k => k === null || Object.hasOwn(SKILLS, k)));
   verify(record(d.quests) && Object.entries(d.quests).every(([k, v]) => Object.hasOwn(QUESTS, k) && record(v) && ['active', 'ready', 'done'].includes(v.s) && int(v.n)));
-  for (const key of ['mats', 'bossKills', 'bossWeapons', 'portals', 'bossNext', 'trials', 'crafts', 'daily']) {
+  for (const key of ['mats', 'bossKills', 'bossWeapons', 'portals', 'bossNext', 'trials', 'crafts', 'daily', 'rift', 'prof']) {
     verify(d[key] === undefined || record(d[key]));
   }
   if (d.crafts) verify(['wood','fish','herb','mine'].every(k => record(d.crafts[k]) && int(d.crafts[k].lv,1) && int(d.crafts[k].xp)));
+  if (d.prof) verify(record(d.prof) && Object.hasOwn(PROFS[d.clsId] ?? {}, d.prof.branch) && int(d.prof.rank, 1, 3));      // профессия: js/prof-data.js
   if (d.daily?.tasks) verify(Array.isArray(d.daily.tasks) && d.daily.tasks.every(t => record(t) && typeof t.id === 'string' && (!dailyIds || dailyIds.has(t.id)) && int(t.n)));
   if (d.daily?.achievements) verify(record(d.daily.achievements.progress) && record(d.daily.achievements.claimed));
   if (d.agathions !== undefined) verify(validAgathionSave(d.agathions));

@@ -141,6 +141,7 @@ function step(dt) {
     if (!p.solid) vfx.emit(p.obj.position.x, 1.5, p.obj.position.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), 0.35, 0.6, p.color[0], p.color[1], p.color[2]);
     const hit = !P.dead && dist2(p.obj.position, P.pos) < 0.95 && !world.obst.blocksAttack(p.obj.position, P.pos);
     const fizzle = cover < 1 || inCity(p.obj.position);     // снаряды гаснут у преграды и на границе мирной зоны
+    if (!hit && !fizzle && G.castle && W.coop?.mateHit?.(p.obj.position)) { W.coop.hurt({ isMate: true }, p.dmg); G.projectiles.splice(i, 1); disposeObj(p.obj); continue; }      // снаряд попал в напарника
     if (hit && !fizzle) { damagePlayer(p.dmg); if (p.poison) P.poisonT = 3; vfx.burst(p.obj.position, { n: p.solid ? 5 : 14, y: 1.4, color: p.color, speed: 5, up: 2, life: 0.4, size: 0.4 }); }
     if (fizzle) vfx.burst(p.obj.position, { n: 8, y: 1.4, color: [1.6, 1.6, 1.6], speed: 2, up: 2, life: 0.4, size: 0.3 });
     if (hit || fizzle || p.life <= 0) { G.projectiles.splice(i, 1); disposeObj(p.obj); }
@@ -151,7 +152,7 @@ function step(dt) {
     const p = G.pools[i];
     p.life -= dt;
     p.obj.userData.mat.opacity = 0.4 * Math.min(1, p.life);
-    if (Math.random() < 0.2) vfx.emit(p.x + rand(-p.r, p.r) * 0.7, 0.2, p.z + rand(-p.r, p.r) * 0.7, 0, 1.2, 0, 0.8, 0.4, 0.5, 2, 0.3);
+    if (Math.random() < 0.2) { const c = p.fx ?? [0.5, 2, 0.3]; vfx.emit(p.x + rand(-p.r, p.r) * 0.7, 0.2, p.z + rand(-p.r, p.r) * 0.7, 0, 1.2, 0, 0.8, 0.4, c[0], c[1], c[2]); }
     if (!P.dead && dist2(P.pos, p) < p.r && frame % 20 === 0 && !world.obst.blocksAttack(p, P.pos)) damagePlayer(p.dps * (20 / 60), true);
     if (p.life <= 0) { G.pools.splice(i, 1); disposeObj(p.obj); }
   }
@@ -232,11 +233,13 @@ function step(dt) {
   updateWalkers(dt);
   updateSky(dt, G.dng ? 'thicket' : inCamp(P.pos) ? 'field' : ZONES[zoneAt(P.pos.x, P.pos.z)].amb, G.dng || inCamp(P.pos) ? 'base' : zoneAt(P.pos.x, P.pos.z));
   dungeon.update(dt);
+  W.events?.update(dt);                                     // мировые события: js/events.js
+  if (W.ticks) for (const f of W.ticks) f(dt);              // дополнения: сундук, питомец, разломы, подписи добычи
   W.portalsUpdate?.(dt);
   W.castleUpdate?.(dt);
 
   // район, мирная зона, поручение «дойти до площади»
-  const zid = G.dng ? 'dng' : G.castle ? 'castle' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
+  const zid = G.dng ? (G.dngZone ?? 'dng') : G.castle ? 'castle' : G.chess ? 'chess' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
   G.zoneId = zid;
   G.zone = inCamp(P.pos) ? 'Лагерь дозора' : ZONES[zid].name;
   const zoneKey = inCamp(P.pos) ? 'camp' : zid;
@@ -279,6 +282,7 @@ function tick() {
   const fh = groundH(focus.x, focus.z);                      // камера и солнце поднимаются вместе с землёй под героем
   camera.position.set(focus.x + rand(-sh, sh), fh + 27 * W.zoom + rand(-sh, sh), focus.z + 20 * W.zoom + rand(-sh, sh));
   camera.lookAt(focus.x, fh + 1, focus.z);
+  W.camOverride?.(camera, raw);                              // своя камера испытания: облёт и вид на доску «Короля шахмат» (js/chess.js)
   camera.updateMatrixWorld();
   sun.position.set(focus.x + Math.sin(sunAz) * 30, fh + 34, focus.z + Math.cos(sunAz) * 22);
   sun.target.position.set(focus.x, fh, focus.z);
@@ -286,7 +290,7 @@ function tick() {
   ui.update();
   nameplateBounds.length = 0;
   const cityView = !G.dng && !G.castle && inCity(P.pos);
-  updateHeroNameplate({ body: P.actor.body, figure: P.actor.model, nickname: P.name, profession: P.cls.name,
+  updateHeroNameplate({ body: P.actor.body, figure: P.actor.model, nickname: P.name, profession: W.prof?.title() ?? P.cls.name,
     level: P.level, headroom: P.clsId === 'druid' ? .74 : .52, hidden: P.dead, occupied: cityView ? nameplateBounds : null });
   for (const { def, actor, x, z } of world.cityNpcs) {
     const hidden = !cityView || Math.hypot(x - focus.x, z - focus.z) > 46;

@@ -170,6 +170,7 @@
 
 /* панель Костяных чертогов */
 #game .dng-hud { position: absolute; left: 50%; top: 5em; transform: translateX(-50%); width: min(22em, 90vw); padding: 0.45em 0.75em; align-items: center; gap: 0.6em; pointer-events: none; z-index: 6; }
+#game .dng-hud.boss { top: 7.6em; }      /* под полосой здоровья босса */
 #game .dng-hud .sh-tier { width: 1.9em; height: 2.1em; }
 #game .dng-hud > div { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0.1em 0.6em; }
 #game .dng-hud b { font: 1.15em/1.1 var(--display); color: #f4dfaa; }
@@ -236,3 +237,27 @@
   #game .sh-pips li.now, #game .sh-wall.low .sh-bar > i, #game .cal li.now, #game #btn-daily.ready .dot { animation: none; }
   #game .siege-result, #game .sr-grade span { animation: none; }
 }
+
+/* Совместная осада и общий рейтинг (js/castle.js, js/coop.js) */
+#game .coop-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; margin: 0.6em 0 0.2em; padding: 0.55em 0.7em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.25); border: 1px dashed rgba(201, 164, 92, 0.45); }
+#game .coop-box.on { border-style: solid; border-color: rgba(143, 224, 122, 0.55); }
+#game .coop-box b { color: #f3dca0; font: 1em/1.1 var(--display); }
+#game .coop-box b em { font-style: normal; color: #ffd77a; letter-spacing: 0.18em; font-size: 1.2em; }
+#game .coop-box span { flex: 1 1 14em; color: #cdbb98; font-size: 0.9em; }
+#game .coop-box input { width: 5.5em; padding: 0.35em 0.5em; text-transform: uppercase; letter-spacing: 0.15em; background: rgba(0, 0, 0, 0.5); border: 1px solid #6f4f1f; color: #f3e6c6; border-radius: 0.3em; font: inherit; }
+#game .coop-note { margin: 0.5em 0 0.2em; color: #9c8b6e; font-size: 0.88em; }
+#game .board-src { margin-bottom: 0.3em; }
+
+/* Разломы (js/rifts.js): итог уровня и карточка в окне «Подземелья» */
+#game .rift-result { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); width: min(26em, 92vw); padding: 1em 1.3em 1.1em; z-index: 40; text-align: center; color: #e9dcc0; }
+#game .rift-result h3 { margin: 0 0 0.2em; font: 1.5em/1.1 var(--display, serif); color: #c9a8ff; text-shadow: 0 0 0.6em rgba(160, 110, 255, 0.5); }
+#game .rift-result p { margin: 0.2em 0; }
+#game .rift-result .rift-reward { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em 0.9em; margin: 0.6em 0; }
+#game .rift-result .rift-reward span { display: inline-flex; align-items: center; gap: 0.3em; }
+#game .rift-result .rift-reward .game-icon { width: 1.2em; }
+#game .rift-result .acts { justify-content: center; margin-top: 0.8em; }
+#game .rift-card .rift-best { color: #c9a8ff; }
+#game .rift-board td:nth-child(4) { color: #c9a8ff; }
+#game .rift-board tr.me td { background: rgba(160, 110, 255, 0.12); }
+#game .dng-hud em { font-style: normal; font-variant-numeric: tabular-nums; }
+#game .dng-hud em.bad { color: #ff7a6a; }

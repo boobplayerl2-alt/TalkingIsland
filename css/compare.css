@@ -1,0 +1,96 @@
+/* Сравнение вещей с надетым: подсказка из двух карточек и итог «если надеть» (js/ui.js: itemTip, cmpSummary, cmpMark) */
+#tip:has(.cmp-wrap) { width: 30em; }
+#tip .cmp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; }
+#tip .cmp-card { min-width: 0; }
+#tip .cmp-card.worn { padding-left: 0.6em; border-left: 1px solid rgba(201, 164, 92, 0.35); opacity: 0.9; }
+#tip .cmp-card.worn b { font-size: 1.12em; }
+#tip .cmp-card.empty p { margin: 0.4em 0 0; }
+#tip .cmp-tag { display: block; color: #c9a45c; font-size: 0.82em; letter-spacing: 0.04em; margin-bottom: 0.1em; }
+#tip .cmp-lines { margin: 0.15em 0 0.3em; line-height: 1.45; }
+#tip .cmp-lines em, .cmp-sum em { font-style: normal; font-weight: 700; margin-left: 0.4em; white-space: nowrap; }
+#tip em.up, .cmp-sum em.up { color: #8fe07a; }
+#tip em.down, .cmp-sum em.down { color: #ff8a70; }
+#tip .cmp-why { margin: 0.4em 0 0; }
+
+.cmp-sum { margin-top: 0.55em; padding-top: 0.45em; border-top: 1px solid rgba(201, 164, 92, 0.35); }
+.cmp-sum .cmp-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; color: #e3c27a; font-weight: 600; margin-bottom: 0.25em; }
+.cmp-sum > div:not(.cmp-head) { display: grid; grid-template-columns: 1fr auto auto auto; align-items: baseline; gap: 0.35em; padding: 0.06em 0; }
+.cmp-sum > div:not(.cmp-head) > span:first-child { color: #d9c9a6; }
+.cmp-sum b { font-weight: 700; color: #f3e6c6; }
+.cmp-sum p { margin: 0.2em 0 0; }
+.verdict { font-size: 0.85em; padding: 0.12em 0.55em; border-radius: 1em; white-space: nowrap; border: 1px solid currentColor; }
+.verdict.up { color: #9fe88a; background: rgba(80, 160, 60, 0.18); }
+.verdict.down { color: #ff9a80; background: rgba(170, 60, 40, 0.18); }
+.verdict.mix { color: #ffd27a; background: rgba(170, 130, 40, 0.16); }
+.verdict.eq { color: #c8bca2; background: rgba(120, 110, 90, 0.16); }
+
+/* значок на ячейке рюкзака и в лавке */
+.cell .cmp-mark { position: absolute; left: 0.18em; top: 0.1em; font-size: 0.78em; font-weight: 800; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.cmp-mark.up { color: #8fe07a; }
+.cmp-mark.down { color: #ff7a5c; }
+.cmp-mark.lock { color: #a09078; }
+.row2 .cmp-mark, .loot-row .cmp-mark { margin-left: 0.4em; font-weight: 800; }
+#inv-detail .cmp-sum { font-size: 0.92em; }
+
+/* Мировое событие: плашка под трекером заданий (js/events.js) */
+#game .world-event {
+  position: absolute; right: 1.2em; top: 19em; z-index: 6; width: 17.5em; display: flex; gap: 0.6em; align-items: center;
+  padding: 0.5em 0.7em; pointer-events: none; border-right: 0.25em solid var(--ec, #ffd27a);
+}
+#game .world-event .game-icon { width: 2.1em; height: 2.1em; flex: none; filter: drop-shadow(0 0 6px var(--ec, #ffd27a)); }
+#game .world-event b { display: block; font: 1.05em/1.1 var(--display); color: var(--ec, #ffd27a); }
+#game .world-event span { display: block; color: #e9dcc0; font-size: 0.86em; }
+#game .world-event small { display: block; color: #a8977a; font-size: 0.8em; }
+@media (max-width: 760px) { #game .world-event { top: auto; bottom: 9em; left: 0.5em; width: 15em; } }
+
+/* Свойства вещей (js/affixes.js): синим, как магические свойства */
+#tip .mod, #inv-detail .mod, #char-detail .mod { color: #8fb8ff; }
+#tip .cmp-mods { margin: 0 0 0.3em; line-height: 1.4; }
+
+/* Общий сундук (js/stash.js): слева, напротив рюкзака */
+#stashwin { left: 1.1em; top: 0.8em; bottom: 4.6em; width: 22.4em; }
+#stash-fill { font-size: 0.82em; color: var(--muted); font-variant-numeric: tabular-nums; }
+#stash-tabs button { font-size: 0.86em; }
+#stash-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.3em; padding: 0.5em; border-radius: 0.35em; background: rgba(0, 0, 0, 0.28); }
+#stash-foot { flex: none; padding: 0.6em 0.9em 0.8em; border-top: 1px solid var(--edge2); background: rgba(0, 0, 0, 0.25); }
+#stash-foot p { margin: 0 0 0.3em; line-height: 1.35; }
+
+/* Подписи добычи на земле (js/lootlabels.js) */
+#loot-labels { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+#loot-labels .ll {
+  position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; white-space: nowrap;
+  padding: 0.12em 0.5em; border: 1px solid rgba(0, 0, 0, 0.9); border-radius: 0.2em;
+  background: rgba(10, 8, 6, 0.78); font: 600 0.8em/1.2 inherit; text-shadow: 0 1px 1px #000;
+}
+#loot-labels .ll.good { border-color: currentColor; box-shadow: 0 0 0.6em -0.1em currentColor; }
+#loot-labels .ll:hover { background: rgba(40, 32, 20, 0.92); }
+#loot-filter {
+  position: absolute; left: 50%; top: 4.2em; transform: translateX(-50%); z-index: 7; cursor: pointer;
+  padding: 0.35em 0.9em; border: 1px solid var(--edge, #6b5530); border-radius: 0.25em; background: rgba(12, 10, 8, 0.86); color: #e9dcc0; font: inherit; font-size: 0.86em;
+}
+#loot-filter b { color: #ffd27a; }
+#loot-filter small { margin-left: 0.4em; padding: 0 0.3em; border: 1px solid #6b5530; border-radius: 0.2em; color: #c9b48a; }
+#loot-filter.hidden { display: none; }
+
+/* Профессии (js/professions.js): карточки ветвей у наставника и магистра */
+#dialog .row2.prof-row { display: block; }
+#dialog .prof-row > .btn { display: block; width: 100%; margin-top: 0.5em; }
+#dialog .prof-card { border-left: 0.22em solid var(--pc); padding-left: 0.6em; }
+#dialog .prof-card > b { color: var(--pc); font-size: 1.08em; }
+#dialog .prof-card ol { margin: 0.3em 0 0; padding-left: 1.1em; }
+#dialog .prof-card li { margin: 0.2em 0; color: #cfc3a8; }
+#dialog .prof-card li.got b { color: var(--pc); }
+#dialog .prof-card li.got::marker { content: '✓ '; color: var(--pc); }
+
+/* Плавание на Большую землю (js/mainland.js) */
+#game .sail-veil { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(#10283a, #04090e); opacity: 0; pointer-events: none; transition: opacity 0.9s ease; }
+#game .sail-veil.on { opacity: 1; pointer-events: auto; }
+#game .sail-veil div { display: grid; gap: 0.4em; text-align: center; color: #f5e1b5; }
+#game .sail-veil b { font: 2em/1.1 var(--display, Georgia, serif); }
+#game .sail-veil span { color: #9fb8c8; }
+
+/* Подпись питомца над головой (js/pet.js) */
+#game .pet-tag { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; display: none; text-align: center; line-height: 1.05; white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#game .pet-tag b { display: block; font-size: 0.9em; color: #9fe0c8; }
+#game .pet-tag small { display: block; font-size: 0.72em; color: #d8cfb8; }

@@ -75,7 +75,7 @@ export function initDaily(W) {
     if (r.hp) { P.hpPotions += r.hp; got.push(`зелья здоровья ×${r.hp}`); }
     if (r.mp) { P.mpPotions += r.mp; got.push(`зелья маны ×${r.mp}`); }
     if (r.gear != null) {
-      const g = rollGear(Math.min(P.level + 1, 10), P.clsId);
+      const g = rollGear(Math.min(P.level + 1, 40), P.clsId);
       if (g) {
         const it = W.makeItem(g.id, Math.max(r.gear, g.q));
         if (P.bag.length < CONFIG.bagSize) { P.bag.push(it); got.push(`<span style="color:${QUALITY[it.q][1]}">${it.name}</span>`); }

@@ -10,7 +10,7 @@
 export const online = !!document.querySelector('meta[name="talking-island-online"]');
 
 const TOKEN_KEY = 'talking-island-token', NAME_KEY = 'talking-island-login', ACCOUNT_KEY = 'talking-island-account', SENT_KEY = 'talking-island-sent';
-const KEY_OK = /^talking-island-(roster-v1|save-v1(:[a-z0-9]{1,16})?)$/;      // те же ключи, что принимает сервер
+const KEY_OK = /^talking-island-(roster-v1|stash-v1|save-v1(:[a-z0-9]{1,16})?)$/;      // те же ключи, что принимает сервер
 let token = null, account = null, sent = '';
 try { token = sessionStorage.getItem(TOKEN_KEY); account = sessionStorage.getItem(NAME_KEY); } catch { /* хранилище недоступно */ }
 const mark = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return `${text.length}:${h}`; };      // короткий отпечаток набора сохранений
@@ -87,3 +87,23 @@ export function startSync() {
 }
 export const accountName = () => account;
 export const sessionToken = () => token;                    // нужен общему миру (js/net-world.js)
+
+// Общий рейтинг осады на сервере (server/server.mjs, /api/board). Без сервера — пустой список.
+export async function boardGet() {
+  if (!online || !token) return null;
+  try { const r = await call('GET', '/api/board'); return r.ok ? r.data.board : null; } catch { return null; }
+}
+export async function boardPost(rec) {
+  if (!online || !token) return null;
+  try { const r = await call('POST', '/api/board', rec); return r.ok ? r.data : null; } catch { return null; }
+}
+
+// Рейтинг разломов (js/rifts.js): самый глубокий уровень среди игроков сервера
+export async function riftGet() {
+  if (!online || !token) return null;
+  try { const r = await call('GET', '/api/rifts'); return r.ok ? r.data.board : null; } catch { return null; }
+}
+export async function riftPost(rec) {
+  if (!online || !token) return null;
+  try { const r = await call('POST', '/api/rifts', rec); return r.ok ? r.data : null; } catch { return null; }
+}

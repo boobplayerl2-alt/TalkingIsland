@@ -3,6 +3,10 @@ import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Сначала защита: конфликтные метки или синтаксическая ошибка не должны попасть на сайт (tools/guard.mjs)
+const { runGuard } = await import('./guard.mjs');
+const problems = await runGuard();
+if (problems.length) { console.error('Сборка остановлена: исправьте ошибки выше.'); process.exit(1); }
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const out = path.join(root, 'dist');
 const modules = new Set();
@@ -47,7 +51,7 @@ for (const file of files) {
   await mkdir(path.dirname(destination), { recursive: true });
   await cp(path.join(root, file), destination);
 }
-for (const dir of ['vendor/three', 'art/icons']) await cp(path.join(root, dir), path.join(out, dir), { recursive: true });
+for (const dir of ['vendor/three', 'art/icons', 'art/mount-demo']) await cp(path.join(root, dir), path.join(out, dir), { recursive: true });
 await writeFile(path.join(out, 'index.html'), html.replace('<head>', '<head>\n<meta name="talking-island-static-build" content="pages">'));
 await writeFile(path.join(out, '.nojekyll'), '');
 console.log(`dist/: ${modules.size} игровых модулей, ${keys.size} моделей. SoundPack и локальная коллекция исключены.`);

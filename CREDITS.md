@@ -68,6 +68,10 @@ three.js 0.160.0, лицензия MIT (https://threejs.org).
 
 - `models/catalog/mine_warden.glb`, `ore_crawler.glb` и `corrupted_miner.glb` используют исходные FrostGolem из Mystery Monthly 5, PlantWarrior из Mystery Monthly 6 и Engineer из Adventurers 2.0. Кирка и фонарь из RPG Tools Bits 1.0, движения из Character Animations 1.1. Автор оригиналов — Kay Lousberg, CC0. Для «Говорящего Острова» подготовлены оттенки материалов и крепления инструментов.
 
+## Король шахмат
+
+- `models/b_chess.glb`: шахматные фигуры, доска, флаги, песочные часы и монета из набора KayKit Board Game Bits 1.0. Автор — Kay Lousberg, CC0. Сборка в один файл: `tools/pack-chess.mjs`. Тёмный король — Skeleton Warrior из KayKit Skeletons в тёмном оттенке.
+
 ## Пробные агатионы
 
 - `models/catalog/agathion_*.glb`: Искра, Камень и Роса. Геометрия, материалы и полёт созданы для «Говорящего Острова» в Blender.

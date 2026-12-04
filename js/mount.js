@@ -154,7 +154,7 @@ function start(W) {
       ui.log('Конюх: «Доставь донесение Харальду на Южную заставу. Если спешишься, позови коня клавишей H».');
       W.save(); ui.refresh();
     }
-    puff(); sfx.play('pick'); ui.banner('Верхом · скорость ×1,5');
+    puff(); sfx.play('neigh'); ui.banner('Верхом · скорость ×1,5');
     return true;
   }
   function dismount(why) {
@@ -204,10 +204,12 @@ function start(W) {
     if (fight) return dismount('Вы спешились, чтобы сражаться.');
     if (P.resting || P.gather) return dismount('');
     // скорость и поза
-    P.stats.speed = CONFIG.heroSpeed * MOUNT.speed;
+    P.stats.speed = (P.stats.runSpeed ?? CONFIG.heroSpeed) * MOUNT.speed;
     const speed = dt > 0 ? moved / dt : 0, target = Math.min(1, speed / (CONFIG.heroSpeed * MOUNT.speed * 0.8));
     st.amp += (target - st.amp) * Math.min(1, dt * 6);
+    const ph0 = st.phase;
     st.phase += dt * Math.PI * 2 * (0.6 + 1.32 * st.amp);
+    if (st.amp > 0.25 && Math.floor(st.phase / Math.PI) !== Math.floor(ph0 / Math.PI)) sfx.play('hoof');      // стук копыт на каждый полушаг
     st.ride.animate(st.phase, st.amp, st.t);
     const bob = Math.sin(st.phase - 0.5) * 0.15 * st.amp;
     st.ride.seat.position.y = 0.16 * st.amp + bob;

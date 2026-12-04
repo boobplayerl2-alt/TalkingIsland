@@ -1,0 +1,110 @@
+/* Древо талантов: окно на весь экран поверх игры (js/talents.js) */
+#talentwin {
+  position: fixed; inset: 0; z-index: 60; overflow: hidden;
+  background: #07060a; color: #e9dcc0;
+  font: 15px/1.35 "Sofia Sans Semi Condensed", system-ui, sans-serif;
+  user-select: none;
+}
+#talentwin.hidden { display: none; }
+#tal-canvas { position: absolute; inset: 0; display: block; cursor: grab; touch-action: none; }
+
+/* верхняя полоса */
+#talentwin .tal-top {
+  position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 1.4em;
+  padding: 0.7em 1.2em 0.9em;
+  background: linear-gradient(180deg, rgba(10, 7, 4, 0.96), rgba(10, 7, 4, 0.7) 70%, rgba(10, 7, 4, 0));
+  pointer-events: none;
+}
+#talentwin .tal-top > * { pointer-events: auto; }
+#talentwin .tal-title { display: flex; flex-direction: column; }
+#talentwin .tal-title b { font: 1.9em/1 Forum, serif; color: #f3dca0; letter-spacing: 0.04em; text-shadow: 0 2px 0 #000, 0 0 18px rgba(240, 190, 90, 0.35); }
+#talentwin .tal-title span { color: #a8977a; font-size: 0.9em; margin-top: 0.25em; }
+#talentwin .tal-points {
+  display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.5em; align-items: center;
+  padding: 0.25em 0.9em 0.35em 0.6em; border-radius: 0.5em;
+  background: linear-gradient(#17100a, #120b06) padding-box, linear-gradient(155deg, #f6e2a4, #c9a45c 22%, #6f4f1f 48%, #e2c178 70%, #8a6427 88%, #f6e2a4) border-box;
+  border: 2px solid transparent;
+}
+#talentwin .tal-points em { grid-row: span 2; font: normal 2.3em/1 Forum, serif; color: #ffd77a; text-shadow: 0 0 14px rgba(255, 200, 90, 0.6); min-width: 1.2em; text-align: center; }
+#talentwin .tal-points span { color: #f0dfb4; font-weight: 600; }
+#talentwin .tal-points small { color: #9c8b6e; font-size: 0.78em; }
+#talentwin .tal-search { flex: 1; max-width: 22em; margin-left: auto; }
+#talentwin .tal-search input {
+  width: 100%; box-sizing: border-box; padding: 0.5em 0.8em; border-radius: 0.4em;
+  background: rgba(0, 0, 0, 0.55); border: 1px solid #6f4f1f; color: #f3e6c6; font: inherit;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+#talentwin .tal-search input:focus { outline: none; border-color: #e3c27a; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(227, 194, 122, 0.25); }
+#talentwin .tal-btns { display: flex; gap: 0.5em; align-items: center; }
+#talentwin .tal-btns button {
+  font: 600 0.95em/1 "Sofia Sans Semi Condensed", sans-serif; color: #2a1a08; cursor: pointer;
+  padding: 0.55em 0.9em; border-radius: 0.35em; border: 1px solid #5a3c12;
+  background: linear-gradient(#f3dc9a, #c99d4c 55%, #a77a2e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 0 #3a2508;
+}
+#talentwin .tal-btns button:hover:not(:disabled) { filter: brightness(1.08); }
+#talentwin .tal-btns button:disabled { opacity: 0.45; cursor: default; }
+#talentwin .tal-btns button:focus-visible { outline: 2px solid #fff3d0; outline-offset: 2px; }
+#talentwin .tal-btns #tal-reset { background: linear-gradient(#5a2a1e, #3a160e); color: #f1c9a8; border-color: #8a3a22; box-shadow: inset 0 1px 0 rgba(255, 200, 170, 0.2), 0 2px 0 #1a0804; }
+#talentwin .tal-btns #tal-reset[data-armed] { background: linear-gradient(#9a3a22, #5a1a0e); color: #fff; }
+#talentwin .tal-x { width: 2.4em; height: 2.4em; padding: 0 !important; display: grid; place-items: center; }
+#talentwin .tal-x .game-icon { width: 1.3em; height: 1.3em; }
+
+/* итог древа слева снизу */
+#talentwin .tal-sum {
+  position: absolute; left: 1em; bottom: 2.6em; width: 17em; max-height: 46vh; overflow: auto;
+  padding: 0.7em 0.9em; border-radius: 0.5em;
+  background: rgba(12, 9, 6, 0.86); border: 1px solid rgba(201, 164, 92, 0.45);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+#talentwin .tal-sum h5 { margin: 0 0 0.4em; font: 1.15em/1 Forum, serif; color: #e3c27a; letter-spacing: 0.04em; }
+#talentwin .tal-sum ul { margin: 0; padding: 0; list-style: none; }
+#talentwin .tal-sum li { padding: 0.12em 0; color: #d9c9a6; font-size: 0.9em; border-bottom: 1px dotted rgba(201, 164, 92, 0.15); }
+#talentwin .tal-sum p { margin: 0.3em 0 0; color: #9c8b6e; font-size: 0.88em; }
+#talentwin .tal-sum .tal-n { color: #c9a45c; }
+
+#talentwin .tal-help {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0.55em 1em; text-align: center;
+  color: #8d7c60; font-size: 0.85em; background: linear-gradient(0deg, rgba(8, 6, 3, 0.9), rgba(8, 6, 3, 0));
+  pointer-events: none;
+}
+
+/* подсказка узла */
+#talentwin .tal-tip {
+  position: absolute; z-index: 2; width: 19em; padding: 0.7em 0.9em 0.6em; pointer-events: none;
+  border-radius: 0.45em; border: 2px solid transparent;
+  background: linear-gradient(172deg, #2e2218, #19110b) padding-box, linear-gradient(155deg, #f6e2a4, #c9a45c 22%, #6f4f1f 48%, #e2c178 70%, #8a6427 88%, #f6e2a4) border-box;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.7);
+}
+#talentwin .tal-tip.hidden { display: none; }
+#talentwin .tal-tip h4 { margin: 0; font: 1.25em/1.1 Forum, serif; color: #f1dfb0; }
+#talentwin .tal-tip h4.k-notable { color: #ffd98a; }
+#talentwin .tal-tip h4.k-keystone { color: #ffb45a; text-shadow: 0 0 10px rgba(255, 160, 60, 0.5); }
+#talentwin .tal-tip h4.k-start { color: #cfe3ff; }
+#talentwin .tal-tip small { display: block; color: #9c8b6e; margin: 0.15em 0 0.45em; }
+#talentwin .tal-tip ul { margin: 0 0 0.4em; padding: 0; list-style: none; }
+#talentwin .tal-tip li { color: #a9c8ff; padding: 0.08em 0; }
+#talentwin .tal-tip .flavor { color: #b59a6a; font-style: italic; margin: 0.2em 0 0.4em; }
+#talentwin .tal-tip p { margin: 0.25em 0 0; font-size: 0.9em; color: #cdbb98; }
+#talentwin .tal-tip p.ok { color: #9fe08a; }
+#talentwin .tal-tip p.bad { color: #ff9a80; }
+
+/* кнопка у рюкзака и строка в меню: счётчик свободных очков */
+#btn-talents { position: relative; }
+#btn-talents .tal-count, #menu .tal-count {
+  position: absolute; top: -0.35em; right: -0.35em; min-width: 1.3em; height: 1.3em; padding: 0 0.25em; box-sizing: border-box;
+  border-radius: 0.7em; display: none; place-items: center;
+  font: 700 0.72em/1.3em "Sofia Sans Semi Condensed", sans-serif; color: #2a1606; font-style: normal;
+  background: radial-gradient(circle at 40% 35%, #fff1b8, #ffc24a 60%, #c8861c); box-shadow: 0 0 8px rgba(255, 200, 80, 0.8);
+}
+#btn-talents.has-points .tal-count { display: grid; }
+#btn-talents.has-points { animation: tal-call 2.4s ease-in-out infinite; }
+#menu button { position: relative; }
+#menu button.has-points .tal-count { display: inline-grid; position: static; margin-left: 0.4em; }
+@keyframes tal-call { 0%, 100% { box-shadow: 0 0 0 rgba(255, 200, 90, 0); } 50% { box-shadow: 0 0 14px rgba(255, 200, 90, 0.75); } }
+@media (prefers-reduced-motion: reduce) { #btn-talents.has-points { animation: none; } }
+@media (max-width: 760px) {
+  #talentwin .tal-top { flex-wrap: wrap; gap: 0.6em; }
+  #talentwin .tal-search { order: 5; max-width: none; flex-basis: 100%; }
+  #talentwin .tal-sum { display: none; }
+}

@@ -91,6 +91,7 @@ window.addEventListener('keydown', (ev) => {
     const reason = W.agathions.cast();
     if (reason) ui.log(reason);
   }
+  else if (c === 'KeyT') ui.toggleWin('talents');
   else if (c === 'KeyM') ui.toggleWin('map');
   else if (c === 'KeyJ' || c === 'KeyL') ui.toggleWin('quests');
   else if (c === 'Enter' || c === 'NumpadEnter') { ev.preventDefault(); ui.openChat(); }

@@ -4,6 +4,8 @@
 //  Координаты: город в центре (0, 0); +Z — юг, +X — восток.
 // ============================================================================
 import { SET_ITEMS } from './sets.js';
+import { PROF_SKILLS } from './prof-data.js';
+import { mainZoneAt, M_ZONES, M_ENEMIES, M_BOSSES, M_BOSS_MOVES, M_LAIRS, M_QUESTS, M_NPCS } from './mainland-data.js';
 
 export const CONFIG = {
   heroSpeed: 8,
@@ -22,8 +24,12 @@ export const CONFIG = {
   trailTarget: 950,                                // длина тропы лагерь — южные ворота (≈ 2 минуты ходьбы)
 };
 
-export const xpToNext = (level) => Math.round(70 * Math.pow(level, 1.7));
-export const MAX_LEVEL = 10;
+// Опыт до следующего уровня. С 6 уровня в 1,6 раза дольше, после 10 — ещё на 8% дольше за каждый уровень.
+export const xpToNext = (level) => Math.round(70 * Math.pow(level, 1.7) * (level >= 6 ? 1.6 : 1) * (level > 10 ? 1 + (level - 10) * 0.08 : 1));
+export const MAX_LEVEL = 40;
+export const ISLAND_CAP = 10;                                // острову хватает до 10 уровня; дальше — Большая земля (js/mainland.js)
+export const PROF_LEVELS = [10, 20, 40];                     // уровни смены профессии (js/professions.js)
+export const MONSTER = { hp: 2, xp: 1.3 };                   // монстры вдвое крепче, опыта за них больше
 
 // ---------------------------------------------------------------------------
 //  Форма острова: радиус берега по направлениям (угол от востока по часовой, если смотреть сверху)
@@ -80,6 +86,8 @@ export const ZONES = {
   w4: { name: 'Дальний карьер', lv: [9, 10], tint: '#8a8478', amb: 'mine', packs: 12,
     mobs: [{ t: 'guard', lv: [9, 9], w: 3 }, { t: 'hammerer', lv: [10, 10], w: 2 }],
     veg: { p: 0.25, mix: { bigrock: 4, rock: 4 } } },
+  mines: { name: 'Глубинные выработки', lv: [2, 10], tint: '#3a2a20', amb: 'mine', packs: 0, mobs: [], veg: { p: 0, mix: {} } },      // подземелье «Глубинные выработки» (js/dungeon.js)
+  chess: { name: 'Король шахмат', lv: [1, 10], tint: '#4a4552', amb: 'thicket', packs: 0, mobs: [], veg: { p: 0, mix: {} } },      // доска подземелья «Король шахмат» (js/chess.js)
 };
 const BANDS = {
   S: [[880, 's1'], [1050, 's2'], [1e9, 's3']],
@@ -88,6 +96,7 @@ const BANDS = {
   W: [[330, 'w1'], [580, 'w2'], [760, 'w3'], [1e9, 'w4']],
 };
 export function zoneAt(x, z) {
+  if (x < -4500) return mainZoneAt(x, z);                  // Большая земля: js/mainland-data.js
   const d = Math.hypot(x, z);
   if (d < CONFIG.city.r) return 'city';
   const dir = Math.abs(x) > Math.abs(z) ? (x > 0 ? 'E' : 'W') : (z > 0 ? 'S' : 'N');
@@ -272,6 +281,8 @@ export const SKILLS = {
   mastery: { name: 'Мастер секиры', icon: 'weapon', type: 'passive', atk: 0.12, desc: 'Навсегда: +12% к атаке.', learn: { level: 8, sp: 450 } },
 };
 
+Object.assign(SKILLS, PROF_SKILLS);                          // умения профессий: js/prof-data.js
+
 // ---------------------------------------------------------------------------
 //  Монстры. Характеристики считаются от уровня (enemyStats), у вида — множители.
 // ---------------------------------------------------------------------------
@@ -301,6 +312,7 @@ export const ENEMY_TYPES = {
   archer: { name: 'Разбойник-лучник', model: 'archer', speed: 5.8, radius: 0.75, height: 2.4, hp: 0.7, trophy: 'coinpurse', aggro: 16, range: 14, attackInterval: 2.1, windup: 0.55, ranged: true, projectile: 'arrow', projectileSpeed: 24 },
   // Нежить: модели из набора KayKit Skeletons
   skel_golem: { name: 'Костяной голем', model: 'skel_golem', speed: 4.8, radius: 1.2, height: 3.6, hp: 3.2, atk: 1.5, xp: 2.6, trophy: 'amulet', ...melee, aggro: 15, range: 3.4, attackInterval: 2.1, windup: 0.6 },
+  forge_spark: { name: 'Искра горна', model: 'minewisp', speed: 5.4, radius: 0.6, height: 2.0, hp: 0.4, atk: 0.75, xp: 0.2, aggro: 40, range: 11, attackInterval: 2.2, windup: 0.5, ranged: true, projectile: 'orb', projectileSpeed: 13, noRespawn: true, dngSummon: true },
   bone_servant: { name: 'Костяной слуга', model: 'skel_minion', speed: 6.6, radius: 0.7, height: 2.1, hp: 0.45, atk: 0.8, xp: 0.2, ...melee, aggro: 40, noRespawn: true, dngSummon: true },
   skel_minion: { name: 'Костяной прислужник', model: 'skel_minion', speed: 6.4, radius: 0.7, height: 2.1, hp: 0.7, trophy: 'amulet', ...melee, aggro: 12 },
   skel_warrior: { name: 'Скелет-воин', model: 'skel_warrior', speed: 5.8, radius: 0.8, height: 2.4, hp: 1.15, trophy: 'amulet', ...melee, aggro: 13, range: 2.4 },
@@ -315,12 +327,14 @@ export const ENEMY_TYPES = {
 };
 export function enemyStats(type, level) {
   const t = ENEMY_TYPES[type] ?? BOSSES[type];
-  if (t.fixed) return { ...t.fixed };
+  if (t.fixed) return { ...t.fixed, hp: Math.round(t.fixed.hp * MONSTER.hp), xp: Math.round((t.fixed.xp || 0) * MONSTER.xp) };
+  // до 10 уровня здоровье растёт по квадрату, дальше ровно, вслед за силой героя
+  const base = level <= 10 ? 60 + 34 * level + 6 * level * level : 1000 + 82 * (level - 10);
   return {
-    hp: Math.round((60 + 34 * level + 6 * level * level) * (t.hp ?? 1)),
-    atk: (7 + 4.5 * level) * (t.atk ?? 1),
+    hp: Math.round(base * (t.hp ?? 1) * MONSTER.hp),
+    atk: (7 + 4.5 * level) * (t.atk ?? 1) * (level > 10 ? 1 + 0.03 * (level - 10) : 1),      // после 10 ур. бьют сильнее, чтобы опасность не таяла с ростом героя
     def: 1 + 1.7 * level,
-    xp: Math.round(11 * Math.pow(level, 1.35) * (t.xp ?? 1)),
+    xp: Math.round(11 * Math.pow(level, 1.35) * (t.xp ?? 1) * MONSTER.xp),
     sp: Math.round(2 * level * (t.xp ?? 1)),
     coins: [Math.round(2 + 1.5 * level), Math.round(5 + 3 * level)],
   };
@@ -337,6 +351,14 @@ export const BOSSES = {
     fixed: { hp: 4000, atk: 30, def: 9, xp: 900, sp: 220, coins: [260, 400] },
     cycle: ['bone_call', 'grave_circles', 'bone_sweep', 'rest_short', 'bone_quake', 'grave_circles', 'bone_leap', 'rest_long'], gap: 1.5,
     respawn: 0, loot: { item: 'ring_2', mats: { shard: 20 } },
+  },
+  // Босс «Глубинных выработок»: появляется после девяностого врага (js/dungeon.js)
+  forgelord: {
+    name: 'Владыка горна', model: 'forge_lord', level: 9, boss: true, dungeon: true,
+    speed: 5.0, radius: 1.6, height: 4.5, aggro: 45, leash: 70, range: 4.0, attackInterval: 1.9, windup: 0.55,
+    fixed: { hp: 5000, atk: 36, def: 12, xp: 1100, sp: 260, coins: [320, 480] },
+    cycle: ['magma_circles', 'forge_sweep', 'rest_short', 'forge_slam', 'call_sparks', 'magma_circles', 'leap', 'rest_long'], gap: 1.5,
+    respawn: 0, loot: { item: 'ring_3', mats: { ore: 10, shard: 24 } },
   },
   ringmaster: {
     name: 'Хозяин цирка', model: 'ringmaster', level: 5, boss: true, lair: 'circus',
@@ -368,7 +390,7 @@ export const BOSSES = {
   },
 };
 export const BOSS_MOVES = {
-  bone_call: { kind: 'summon', type: 'bone_servant', count: 4, max: 8, cast: 1.0 },
+  bone_call: { kind: 'summon', type: 'bone_servant', count: 4, max: 8, cast: 1.0, text: 'Мёртвые встают из-под земли' },
   grave_circles: { kind: 'circles', radius: 4.2, time: 1.0, mult: 1.3, count: 5, gap: 0.35, cast: 0.9, pool: { life: 6, dps: 0.4 } },
   bone_sweep: { kind: 'cone', range: 11, angle: 2.8, time: 1.0, mult: 2.0, cast: 1.15 },
   bone_quake: { kind: 'quake', radius: 7, time: 1.2, mult: 2.2, wave: { speed: 14, reach: 30, mult: 1.4 }, cast: 1.4 },
@@ -380,6 +402,10 @@ export const BOSS_MOVES = {
   bite: { kind: 'cone', range: 8, angle: 1.5, time: 0.8, mult: 1.8, cast: 1.0 },
   sweep: { kind: 'cone', range: 9.5, angle: 2.6, time: 0.95, mult: 2.0, cast: 1.15 },
   quake: { kind: 'quake', radius: 5.5, time: 1.1, mult: 2.3, wave: { speed: 13, reach: 24, mult: 1.4 }, cast: 1.4 },
+  magma_circles: { kind: 'circles', radius: 3.8, time: 1.0, mult: 1.35, count: 4, gap: 0.4, cast: 0.9, tint: 0xff7a2a, fx: [2.6, 0.9, 0.2], pool: { life: 5, dps: 0.45, color: 0xff5a1a } },
+  forge_slam: { kind: 'quake', radius: 6.5, time: 1.2, mult: 2.3, wave: { speed: 15, reach: 28, mult: 1.4 }, cast: 1.4 },
+  forge_sweep: { kind: 'cone', range: 10.5, angle: 2.6, time: 1.0, mult: 2.1, cast: 1.15 },
+  call_sparks: { kind: 'summon', type: 'forge_spark', count: 3, max: 6, cast: 1.0 },
   rest_short: { kind: 'rest', time: 1.6, text: 'Открыт для удара' },
   rest_long: { kind: 'rest', time: 3.0, text: 'Выдохся: бей' },
 };
@@ -410,8 +436,12 @@ export const EQUIP_SLOTS = ['weapon', 'offhand', 'helmet', 'shoulders', 'armor',
 export const SLOT_NAMES = { weapon: 'Оружие', offhand: 'Левая рука', helmet: 'Шлем', shoulders: 'Наплечники', armor: 'Нагрудник', gloves: 'Перчатки', belt: 'Пояс', legs: 'Поножи',
   boots: 'Сапоги', cloak: 'Плащ', necklace: 'Ожерелье', earring: 'Серьга', ring1: 'Кольцо', ring2: 'Кольцо', bracelet: 'Браслет', ring: 'Кольцо' };
 export const QUALITY = [['Обычная', '#a9a69c', 1], ['Необычная', '#7fcf8a', 1.12], ['Редкая', '#5aa2ff', 1.26], ['Эпическая', '#ff9d42', 1.42]];
-const TIER_LV = [1, 3, 5, 7, 9], TIER_ATK = [10, 18, 28, 40, 54], TIER_PRICE = [120, 260, 620, 1300, 2400];
-const OWNERS = ['дозорного', 'следопыта', 'стражника', 'рыцаря', 'воеводы'], WEARERS = ['новичка', 'охотника', 'ветерана', 'мастера', 'героя'];
+// Ступени 1–5 — остров (до 10 ур.), 6–13 — Большая земля (11–40 ур.): каждые 4 уровня, уровни нечётные для лестницы перековки (js/forge.js)
+const TIER_LV = [1, 3, 5, 7, 9, 11, 15, 19, 23, 27, 31, 35, 39];
+const TIER_ATK = TIER_LV.map((L, i) => [10, 18, 28, 40, 54][i] ?? Math.round(54 + 6.2 * (L - 9)));
+const TIER_PRICE = TIER_LV.map((L, i) => [120, 260, 620, 1300, 2400][i] ?? Math.round(2400 * Math.pow(L / 9, 1.6) / 10) * 10);
+const OWNERS = ['дозорного', 'следопыта', 'стражника', 'рыцаря', 'воеводы', 'наёмника', 'храмовника', 'варяга', 'сотника', 'витязя', 'тысяцкого', 'чемпиона', 'короля Предела'];
+const WEARERS = ['новичка', 'охотника', 'ветерана', 'мастера', 'героя', 'странника', 'мудреца', 'чародея', 'провидца', 'звездочёта', 'повелителя', 'полубога', 'вечности'];
 const ARMOR_KINDS = { helmet: ['Шлем', 0.6], shoulders: ['Наплечники', 0.5], armor: ['Нагрудник', 1], gloves: ['Перчатки', 0.4], belt: ['Пояс', 0.3], legs: ['Поножи', 0.7], boots: ['Сапоги', 0.45], cloak: ['Плащ', 0.35] };
 const WEAPON_KINDS = { bow: ['Лук', 'archer'], staff: ['Посох', 'mage'], mace: ['Булава', 'paladin'], totem: ['Копьё-корень', 'druid'] };
 const OFFHANDS = { berserker: ['Наруч', { atk: 0.3, def: 0.3 }], archer: ['Колчан', { atk: 0.3, crit: 1 }], mage: ['Фолиант', { atk: 0.25, mp: 1.5 }], paladin: ['Щит', { def: 1.1, hp: 0.6 }], druid: ['Оберег', { atk: 0.2, hp: 0.5, mp: 1 }] };
@@ -437,9 +467,12 @@ const WEAPON_MODELS = {
   mace: ['w_hammer', 'w_hammer3', 'w_hammer2', 'w_hammer4', 'w_hammer_paladin'],
   totem: ['w_spear', 'w_spear', 'w_halberd', 'w_halberd', 'w_staff4'],
 };
-for (const [kind, list] of Object.entries(WEAPON_MODELS)) list.forEach((model, i) => Object.assign(ITEMS[`${kind}_${i + 1}`], { model, hands: kind === 'bow' ? 'left' : 'right' }));
+for (const [kind, list] of Object.entries(WEAPON_MODELS)) TIER_LV.forEach((L, i) => Object.assign(ITEMS[`${kind}_${i + 1}`], { model: list[i] ?? list[3 + (i % 2)], hands: kind === 'bow' ? 'left' : 'right' }));
+// Секиры берсерка для Большой земли (на острове у него свои, именные)
+const AXE_NAMES = ['Секира наёмника', 'Секира храмовника', 'Варяжская секира', 'Секира сотника', 'Секира витязя', 'Секира тысяцкого', 'Секира чемпиона', 'Секира короля Предела'];
+TIER_LV.slice(5).forEach((L, k) => { ITEMS[`axe_${k + 6}`] = { slot: 'weapon', cls: 'berserker', name: AXE_NAMES[k], level: L, atk: TIER_ATK[k + 5], price: TIER_PRICE[k + 5], model: k % 2 ? 'w_axe4' : 'w_axe2', hands: 'right' }; });
 for (const [id, model] of Object.entries({ watch_axe: 'w_axe', lumber_axe: 'w_axe3', battle_axe: 'w_axe2', gremlin_axe: 'w_axe4', bardiche: 'w_halberd', knight_axe: 'w_axe2', lord_axe: 'w_axe4' })) if (ITEMS[id]) Object.assign(ITEMS[id], { model, hands: 'right' });
-['w_shield', 'w_shield2', 'w_shield2', 'w_shield3', 'w_shield4'].forEach((model, i) => { ITEMS[`off_paladin_${i + 1}`].model = model; });
+TIER_LV.forEach((L, i) => { ITEMS[`off_paladin_${i + 1}`].model = ['w_shield', 'w_shield2', 'w_shield2', 'w_shield3', 'w_shield4'][i] ?? (i % 2 ? 'w_shield4' : 'w_shield3'); });
 
 // Именное оружие выпадает для класса героя, остальные награды босса общие.
 const BOSS_WEAPONS = {
@@ -464,10 +497,17 @@ for (const [bossId, [title, atk, rank, existing]] of Object.entries(BOSS_WEAPONS
 
 for (const [id, piece] of Object.entries(SET_ITEMS)) if (Object.hasOwn(CLASSES, piece.cls)) ITEMS[id] = piece;
 const ids = (test) => Object.keys(ITEMS).filter((id) => ITEMS[id].price > 0 && test(ITEMS[id])).sort((a, b) => ITEMS[a].level - ITEMS[b].level);
+// Лавки острова продают вещи до 10 уровня, лавки гавани Большой земли — с 11-го (SHOP_MAIN)
+const isle = (it) => it.level <= ISLAND_CAP, main = (it) => it.level > ISLAND_CAP;
 export const SHOP = {
-  alchemist: { hp: 25, mp: 30, items: ids((it) => ['necklace', 'earring', 'ring', 'bracelet'].includes(it.slot)) },
-  armorer: ids((it) => it.slot in ARMOR_KINDS || it.slot === 'offhand'),
-  smith: ids((it) => it.slot === 'weapon'),
+  alchemist: { hp: 25, mp: 30, items: ids((it) => isle(it) && ['necklace', 'earring', 'ring', 'bracelet'].includes(it.slot)) },
+  armorer: ids((it) => isle(it) && (it.slot in ARMOR_KINDS || it.slot === 'offhand')),
+  smith: ids((it) => isle(it) && it.slot === 'weapon'),
+};
+export const SHOP_MAIN = {
+  alchemist: { hp: 60, mp: 70, items: ids((it) => main(it) && ['necklace', 'earring', 'ring', 'bracelet'].includes(it.slot)) },
+  armorer: ids((it) => main(it) && (it.slot in ARMOR_KINDS || it.slot === 'offhand')),
+  smith: ids((it) => main(it) && it.slot === 'weapon'),
 };
 // Случайная вещь с монстра: подходит по уровню и классу, качество разыгрывается
 export function rollGear(level, clsId) {
@@ -534,6 +574,9 @@ export const QUESTS = {
   trial: { name: 'Испытание профессии', from: 'mentor', level: 10, goal: { minLevel: 9, n: 12 }, where: 'Срази 12 врагов 9-го уровня и выше: дальний карьер или южные утёсы.',
     reward: { coins: 500, xp: 0, sp: 0, skill: 'class' } },      // 'class': пятое умение своего класса
 };
+// Большая земля (js/mainland-data.js): районы, враги, боссы, логова, поручения, жители гавани
+Object.assign(ZONES, M_ZONES); Object.assign(ENEMY_TYPES, M_ENEMIES); Object.assign(BOSSES, M_BOSSES); Object.assign(BOSS_MOVES, M_BOSS_MOVES);
+Object.assign(LAIRS, M_LAIRS); Object.assign(QUESTS, M_QUESTS); NPCS.push(...M_NPCS);
 export const BOARD_QUESTS = Object.keys(QUESTS).filter((id) => id.startsWith('h_') || id.startsWith('b_'));
 
 // ---------------------------------------------------------------------------
@@ -566,7 +609,7 @@ export const STEADS = sitesAlongTrail([0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0
 export const CIRCUS = sitesAlongTrail([[0.2, 1, 62, 30], [0.24, -1, 62, 30], [0.3, 1, 66, 30], [0.14, -1, 62, 30], [0.36, -1, 70, 30]], [...HAMLETS, ...PONDS, ...CAMPSITES, ...STEADS], 6, 24)[0];
 LAIRS.circus = { x: CIRCUS.x, z: CIRCUS.z, r: 24, name: 'Арена бродячего цирка' };
 // Стартовая цепочка: from — у кого взять, to — кому сдать (ключи жителей), goal — что сделать, hint — подсказка в списке заданий
-export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8', 'city_courier', 'st9', 'st_forge'];
+export const STORY = ['st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'st8', 'city_courier', 'st9', 'st_forge', 'st10', 'st11', 'st12'];
 Object.assign(QUESTS, {
   st1: { story: true, name: 'Первая кровь', from: 'sentinel', to: 'sentinel', goal: { zone: 's1', n: 5 }, where: 'Убейте 5 зверей рядом с лагерем и вернитесь к дозорному Харальду.', say: 'Покажи, что топор держишь не зря: прореди зверьё вокруг лагеря.', reward: { coins: 30, xp: 80, sp: 10 } },
   st2: { story: true, name: 'Вести для привала', from: 'sentinel', to: 'halt', goal: { talk: 'halt' }, where: 'Идите по тропе на север до привала воинов и поговорите с дозором у костра.', say: 'Дальше по тропе стоит наш привал. Передай, что лагерь держится.', reward: { coins: 20, xp: 60, sp: 10 } },
@@ -579,6 +622,13 @@ Object.assign(QUESTS, {
   // at: к какому жителю ведут подсказки, пока цель не выполнена (вход в подземелье у смотрителя, логова на острове у босса нет)
   st9: { story: true, name: 'Костяные чертоги', from: 'prokhor', to: 'prokhor', at: 'prokhor', goal: { boss: 'bonelord', n: 1 }, where: 'Спуститесь в Костяные чертоги у смотрителя Прохора на площади, одолейте сто скелетов и Повелителя костей. Потом вернитесь к Прохору.', say: 'Раз уж ты дошёл до города, есть дело по плечу. Под площадью проснулся хозяин старых чертогов. Пройди их до конца и упокой его.', reward: { coins: 400, xp: 1200, sp: 150 } },
   city_courier: { story: true, name: 'Поручение городского дозора', to: 'sentinel', goal: { courier: 'sentinel', n: 1 }, where: 'Возьмите коня у коновязи на западе Причала Ветров и доставьте донесение дозорному Харальду на Южную заставу.', reward: { horse: true, coins: 100, xp: 160 } },
+  // После Костяных чертогов: гул из-под западных холмов ведёт в Глубинные выработки (js/dungeon.js, DUNGEONS.mines)
+  st10: { story: true, name: 'Гул под горой', from: 'prokhor', to: 'smith', goal: { talk: 'smith' }, where: 'Поговорите с кузнецом Бьорном: он слышит, как под западными холмами кто-то куёт.',
+    say: 'Чертоги затихли, а земля не успокаивается. По ночам из-под западных холмов идёт гул, будто кто-то бьёт в огромную наковальню. Бьорн разбирается в таких звуках, спроси его.', reward: { coins: 80, xp: 300, sp: 20 } },
+  st11: { story: true, name: 'Разведка выработок', from: 'smith', to: 'smith', goal: { zone: 'w3', n: 12 }, where: 'Победите 12 врагов в Старых выработках на западе острова и вернитесь к Бьорну.',
+    say: 'Это не обвал и не руда. Так звучит горн, раздутый до белого. Гномы выработок взбесились неспроста. Сходи на запад, прореди их и посмотри, откуда они лезут.', reward: { coins: 220, xp: 900, sp: 60 } },
+  st12: { story: true, name: 'Владыка горна', from: 'smith', to: 'smith', at: 'prokhor', goal: { boss: 'forgelord', n: 1 }, where: 'Спуститесь в Глубинные выработки (окно «Подземелья» у Прохора), пробейтесь через девяносто врагов и погасите горн Владыки. Потом вернитесь к Бьорну.',
+    say: 'Под выработками есть старая кузня. Говорят, её хозяин когда-то ковал для острова, а потом решил, что весь остров должен ковать для него. Прохор знает, как туда спуститься. Погаси его горн.', reward: { coins: 700, xp: 2200, sp: 260 } },
   st_forge: { story: true, name: 'Закалка перед походом', from: 'smith', to: 'smith', goal: { forge: 4, n: 4 }, where: 'Заточите оружие до +4 у кузнеца Бьорна и поговорите с ним.', say: 'Из чертогов возвращаются не все. Принеси оружие, покажу, как довести его до +4. На четыре попытки обломки дам я.', supplies: { shard: 24 }, reward: { coins: 200, xp: 350 } },
 });
 // ---------------------------------------------------------------------------

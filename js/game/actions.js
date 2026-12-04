@@ -4,7 +4,7 @@
 import { FORGE, forgeChance, nextRank, reforgeCost, marksOf } from '../forge.js';
 import * as THREE from 'three';
 import { groundH } from '../terrain.js';
-import { CONFIG, CLASSES, SKILLS, ITEMS, SHOP, MATS, QUESTS } from '../data.js';
+import { CONFIG, CLASSES, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOSSES } from '../data.js';
 import { Actor } from '../assets.js';
 import { UI } from '../ui.js';
 
@@ -21,6 +21,7 @@ function giveReward(r, title) {
   if (r.coins) P.coins += r.coins;
   if (r.sp) P.sp += r.sp;
   if (r.horse) P.horse = true;
+  if (r.prof) W.prof?.promote(r.prof);                       // ступень профессии: js/professions.js
   const sk = r.skill === 'class' ? cls.slots[4] : r.skill;
   if (sk && !P.skills.includes(sk)) { P.skills.push(sk); ui.banner(`Новый приём: ${SKILLS[sk].name}`); }
   ui.log(`<span class="good">${title}</span>: ${[r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`, r.horse && 'Лошадь теперь ваша. Призыв — H.'].filter(Boolean).join(', ')}`);
@@ -136,7 +137,7 @@ const actions = {
     const i = P.bag.indexOf(it);
     if (i < 0 || P.level < it.level) return;
     if (it.cls && it.cls !== cls.id) { ui.log(`<span class="bad">${it.name}:</span> эта вещь для другого класса (${CLASSES[it.cls].name}).`); return; }
-    const slot = it.slot === 'ring' ? (!P.equip.ring1 ? 'ring1' : !P.equip.ring2 ? 'ring2' : 'ring1') : it.slot;
+    const slot = it.slot === 'ring' ? W.ringSlotFor(it) : it.slot;      // кольцо — вместо более слабого (js/game/state.js)
     const old = P.equip[slot];
     if (old) P.bag[i] = old; else P.bag.splice(i, 1);
     P.equip[slot] = it;
@@ -165,7 +166,7 @@ const actions = {
     P.coins += actions.itemValue(it);
     sfx.play('coin'); save(); ui.refresh();
   },
-  itemValue: (it) => Math.max(8, Math.round((ITEMS[it.base].price || it.level * 60) * 0.35)),
+  itemValue: (it) => Math.max(8, Math.round((ITEMS[it.base].price || it.level * 60) * 0.35 * (1 + 0.3 * (it.mods?.length || 0)))),      // свойства (js/affixes.js) поднимают цену
   sellMats(id) {
     const n = P.mats[id] || 0;
     if (!n) return;
@@ -206,7 +207,7 @@ const actions = {
   learn(id) {
     const l = SKILLS[id].learn;
     if (SKILLS[id].cls && SKILLS[id].cls !== cls.id) return;
-    if (!l || l.trial || P.skills.includes(id) || P.level < l.level || P.sp < l.sp) return;
+    if (!l || l.trial || l.prof || P.skills.includes(id) || P.level < l.level || P.sp < l.sp) return;
     P.sp -= l.sp;
     P.skills.push(id);
     ui.banner(`Изучено: ${SKILLS[id].name}`);
@@ -216,6 +217,9 @@ const actions = {
     if (P.quests[id]) return;
     const q = QUESTS[id];
     P.quests[id] = { s: 'active', n: 0 };
+    // испытание профессии и глава Большой земли: победа над боссом, одержанная раньше, засчитывается сразу
+    if (q.goal.boss && q.goal.ever && (P.bossKills[q.goal.boss] || 0) > 0) { P.quests[id] = { s: 'ready', n: q.goal.n }; ui.log(`<span class="good">${BOSSES[q.goal.boss]?.name ?? 'Босс'} уже повержен вами</span> — испытание засчитано.`); }
+    q.onAccept?.(W);                                          // глава Большой земли: подготовить сцену (js/chapter.js)
     if (q.supplies) for (const [mat, amount] of Object.entries(q.supplies)) addMat(mat, amount);
     if (q.goal.forge) W.forgeQuestProgress?.(Math.max(0, ...[P.equip.weapon, ...P.bag].filter(it => it?.slot === 'weapon' && ITEMS[it.base]?.cls === P.clsId).map(it => it.up || 0)));
     ui.log(`Новое поручение: <b>${q.name}</b>. ${q.where}`);
@@ -263,5 +267,5 @@ function countFrame() {
   fpsLow = fps < 24 && document.visibilityState === 'visible' ? fpsLow + 1 : 0;
   if (fpsLow >= 6 && W.quality > 0 && !navigator.webdriver) { fpsLow = 0; applyQuality(W.quality - 1); ui.log(`Мало кадров: графика переключена на «${QUALITY_NAMES[W.quality]}». Вернуть можно в меню.`); }
 }
-const ui = new UI({ P, G, actions, world, inCity, inSafe, sfx, screenOf, nearInteract, preview, storyStep: () => W.storyStep(), storyTarget: () => W.guide.target, storyNpc: (k) => W.storyNpc[k] }); W.ui = ui;
+const ui = new UI({ previewEquip: (it, slot) => W.previewEquip(it, slot), dungeonDef: () => W.dungeon?.def, eventMarks: () => W.events?.marks() ?? [], stash: () => W.stash, npcRole: (r) => W.npcRoles?.[r], mainland: () => W.mainland, chapterMarks: () => W.chapter?.marks() ?? [], P, G, actions, world, inCity, inSafe, sfx, screenOf, nearInteract, preview, storyStep: () => W.storyStep(), storyTarget: () => W.guide.target, storyNpc: (k) => W.storyNpc[k] }); W.ui = ui;
 }

@@ -3,6 +3,8 @@
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import { CONFIG, ZONES, TRAIL, CAMP, BELFRY, FARM, LAIRS, zoneAt, onIsland, distToRoads, HAMLETS, PONDS, CAMPSITES, STEADS, CIRCUS } from '../data.js';
 import { MAP_VIEW } from '../world.js';
+import { MAIN } from '../mainland-data.js';
+import { mainFree, distToMRoads } from '../world/mainland.js';
 
 export async function initPacks(W) {
   const { dist2, city } = W;
@@ -27,8 +29,22 @@ function generatePacks(rng) {
       out.push({ zone: 's1', x: px, z: pz, type: ['pup', 'boarlet', 'wolf'][level - 1], level, count: 2 + ((rng() * 2) | 0) });
     }
   }
+  // Большая земля: стаи по районам материка (js/mainland-data.js)
   for (const [id, zone] of Object.entries(ZONES)) {
-    if (!zone.packs) continue;
+    if (!zone.main || !zone.packs) continue;
+    let made = 0;
+    for (let t = 0; t < 20000 && made < zone.packs * CONFIG.packDensity; t++) {
+      const x = MAIN.x + (rng() * 2 - 1) * MAIN.hw, z = MAIN.z + (rng() * 2 - 1) * MAIN.hh;
+      if (zoneAt(x, z) !== id || distToMRoads(x, z) < 14 || !mainFree(x, z, 10) || out.some((p) => Math.abs(p.x - x) < 18 && Math.abs(p.z - z) < 18)) continue;
+      let total = 0; for (const m of zone.mobs) total += m.w;
+      let r = rng() * total, mob = zone.mobs[0];
+      for (const m of zone.mobs) { r -= m.w; if (r <= 0) { mob = m; break; } }
+      out.push({ zone: id, x, z, type: mob.t, level: mob.lv[0] + ((rng() * (mob.lv[1] - mob.lv[0] + 1)) | 0), count: 3 + ((rng() * 3) | 0) });
+      made++;
+    }
+  }
+  for (const [id, zone] of Object.entries(ZONES)) {
+    if (!zone.packs || zone.main) continue;
     let made = 0;
     for (let t = 0; t < 30000 && made < zone.packs * CONFIG.packDensity; t++) {
       const x = MAP_VIEW.cx + (rng() * 2 - 1) * 1200, z = MAP_VIEW.cz + (rng() * 2 - 1) * 1200;

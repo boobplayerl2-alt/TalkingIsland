@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="545" viewBox="0 0 1040 545" role="img" aria-labelledby="title description">
+<title id="title">Регистрации по дням</title>
+<desc id="description">Условные дневные данные с 15 ноября по 4 декабря 2026 года. Регистрации пользователей — 482 за период. По дням: 10, 12, 4, 13, 15, 17, 6, 19, 17, 22, 8, 24, 20, 27, 11, 30, 25, 10, 32, 160. Регистрации мастер-аккаунтов — 712 за период. По дням: 17, 22, 7, 9, 29, 34, 11, 41, 16, 46, 13, 39, 33, 21, 19, 60, 19, 20, 78, 178.</desc>
+<rect width="1040" height="545" fill="#18181a"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="35" y="46" font-size="26" font-weight="600" fill="#f3f3f4">Регистрации по дням</text>
+<text x="36" y="73" font-size="15" fill="#b9b9be">15 ноября — 4 декабря 2026 · Условные данные</text>
+<text x="1000" y="46" text-anchor="end" font-size="19" font-weight="600"><tspan fill="#579cff">482 регистрации</tspan><tspan fill="#b9b9be"> · </tspan><tspan fill="#ffae25">712 мастер-аккаунтов</tspan></text>
+<path d="M0 94H1040" stroke="#333337"/>
+<path d="M67 435H998" stroke="#333337"/><text x="53" y="439" text-anchor="end" font-size="13" fill="#a5a5ac">0</text>
+<path d="M67 394.25H998" stroke="#333337"/><text x="53" y="398.25" text-anchor="end" font-size="13" fill="#a5a5ac">25</text>
+<path d="M67 353.5H998" stroke="#333337"/><text x="53" y="357.5" text-anchor="end" font-size="13" fill="#a5a5ac">50</text>
+<path d="M67 312.75H998" stroke="#333337"/><text x="53" y="316.75" text-anchor="end" font-size="13" fill="#a5a5ac">75</text>
+<path d="M67 272H998" stroke="#333337"/><text x="53" y="276" text-anchor="end" font-size="13" fill="#a5a5ac">100</text>
+<path d="M67 231.25H998" stroke="#333337"/><text x="53" y="235.25" text-anchor="end" font-size="13" fill="#a5a5ac">125</text>
+<path d="M67 190.50000000000003H998" stroke="#333337"/><text x="53" y="194.50000000000003" text-anchor="end" font-size="13" fill="#a5a5ac">150</text>
+<path d="M67 149.75H998" stroke="#333337"/><text x="53" y="153.75" text-anchor="end" font-size="13" fill="#a5a5ac">175</text>
+<path d="M67 109H998" stroke="#333337"/><text x="53" y="113" text-anchor="end" font-size="13" fill="#a5a5ac">200</text>
+<polygon points="67,435 67,407.29 116,399.14 165,423.59 214,420.33 263,387.73 312,379.58 361,417.07 410,368.17 459,408.92 508,360.02 557,413.81 606,371.43 655,381.21 704,400.77 753,404.03 802,337.2 851,404.03 900,402.4 949,307.86 998,144.86 998,435" fill="#ffae25" fill-opacity=".08"/>
+<polyline points="67,407.29 116,399.14 165,423.59 214,420.33 263,387.73 312,379.58 361,417.07 410,368.17 459,408.92 508,360.02 557,413.81 606,371.43 655,381.21 704,400.77 753,404.03 802,337.2 851,404.03 900,402.4 949,307.86 998,144.86" fill="none" stroke="#ffae25" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="67" cy="407.29" r="3.5" fill="#ffae25"><title>15.11 — 17</title></circle>
+<circle cx="116" cy="399.14" r="3.5" fill="#ffae25"><title>16.11 — 22</title></circle>
+<circle cx="165" cy="423.59" r="3.5" fill="#ffae25"><title>17.11 — 7</title></circle>
+<circle cx="214" cy="420.33" r="3.5" fill="#ffae25"><title>18.11 — 9</title></circle>
+<circle cx="263" cy="387.73" r="3.5" fill="#ffae25"><title>19.11 — 29</title></circle>
+<circle cx="312" cy="379.58" r="3.5" fill="#ffae25"><title>20.11 — 34</title></circle>
+<circle cx="361" cy="417.07" r="3.5" fill="#ffae25"><title>21.11 — 11</title></circle>
+<circle cx="410" cy="368.17" r="3.5" fill="#ffae25"><title>22.11 — 41</title></circle>
+<circle cx="459" cy="408.92" r="3.5" fill="#ffae25"><title>23.11 — 16</title></circle>
+<circle cx="508" cy="360.02" r="3.5" fill="#ffae25"><title>24.11 — 46</title></circle>
+<circle cx="557" cy="413.81" r="3.5" fill="#ffae25"><title>25.11 — 13</title></circle>
+<circle cx="606" cy="371.43" r="3.5" fill="#ffae25"><title>26.11 — 39</title></circle>
+<circle cx="655" cy="381.21" r="3.5" fill="#ffae25"><title>27.11 — 33</title></circle>
+<circle cx="704" cy="400.77" r="3.5" fill="#ffae25"><title>28.11 — 21</title></circle>
+<circle cx="753" cy="404.03" r="3.5" fill="#ffae25"><title>29.11 — 19</title></circle>
+<circle cx="802" cy="337.2" r="3.5" fill="#ffae25"><title>30.11 — 60</title></circle>
+<circle cx="851" cy="404.03" r="3.5" fill="#ffae25"><title>01.12 — 19</title></circle>
+<circle cx="900" cy="402.4" r="3.5" fill="#ffae25"><title>02.12 — 20</title></circle>
+<circle cx="949" cy="307.86" r="3.5" fill="#ffae25"><title>03.12 — 78</title></circle>
+<circle cx="998" cy="144.86" r="3.5" fill="#ffae25"><title>04.12 — 178</title></circle>
+<text x="988" y="137.86" text-anchor="end" font-size="15" font-weight="600" fill="#ffae25">178</text>
+<polygon points="67,435 67,418.7 116,415.44 165,428.48 214,413.81 263,410.55 312,407.29 361,425.22 410,404.03 459,407.29 508,399.14 557,421.96 606,395.88 655,402.4 704,390.99 753,417.07 802,386.1 851,394.25 900,418.7 949,382.84000000000003 998,174.20000000000005 998,435" fill="#579cff" fill-opacity=".08"/>
+<polyline points="67,418.7 116,415.44 165,428.48 214,413.81 263,410.55 312,407.29 361,425.22 410,404.03 459,407.29 508,399.14 557,421.96 606,395.88 655,402.4 704,390.99 753,417.07 802,386.1 851,394.25 900,418.7 949,382.84000000000003 998,174.20000000000005" fill="none" stroke="#579cff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="67" cy="418.7" r="3.5" fill="#579cff"><title>15.11 — 10</title></circle>
+<circle cx="116" cy="415.44" r="3.5" fill="#579cff"><title>16.11 — 12</title></circle>
+<circle cx="165" cy="428.48" r="3.5" fill="#579cff"><title>17.11 — 4</title></circle>
+<circle cx="214" cy="413.81" r="3.5" fill="#579cff"><title>18.11 — 13</title></circle>
+<circle cx="263" cy="410.55" r="3.5" fill="#579cff"><title>19.11 — 15</title></circle>
+<circle cx="312" cy="407.29" r="3.5" fill="#579cff"><title>20.11 — 17</title></circle>
+<circle cx="361" cy="425.22" r="3.5" fill="#579cff"><title>21.11 — 6</title></circle>
+<circle cx="410" cy="404.03" r="3.5" fill="#579cff"><title>22.11 — 19</title></circle>
+<circle cx="459" cy="407.29" r="3.5" fill="#579cff"><title>23.11 — 17</title></circle>
+<circle cx="508" cy="399.14" r="3.5" fill="#579cff"><title>24.11 — 22</title></circle>
+<circle cx="557" cy="421.96" r="3.5" fill="#579cff"><title>25.11 — 8</title></circle>
+<circle cx="606" cy="395.88" r="3.5" fill="#579cff"><title>26.11 — 24</title></circle>
+<circle cx="655" cy="402.4" r="3.5" fill="#579cff"><title>27.11 — 20</title></circle>
+<circle cx="704" cy="390.99" r="3.5" fill="#579cff"><title>28.11 — 27</title></circle>
+<circle cx="753" cy="417.07" r="3.5" fill="#579cff"><title>29.11 — 11</title></circle>
+<circle cx="802" cy="386.1" r="3.5" fill="#579cff"><title>30.11 — 30</title></circle>
+<circle cx="851" cy="394.25" r="3.5" fill="#579cff"><title>01.12 — 25</title></circle>
+<circle cx="900" cy="418.7" r="3.5" fill="#579cff"><title>02.12 — 10</title></circle>
+<circle cx="949" cy="382.84000000000003" r="3.5" fill="#579cff"><title>03.12 — 32</title></circle>
+<circle cx="998" cy="174.20000000000005" r="3.5" fill="#579cff"><title>04.12 — 160</title></circle>
+<text x="988" y="167.20000000000005" text-anchor="end" font-size="15" font-weight="600" fill="#579cff">160</text>
+<text x="67" y="454" transform="rotate(-45 67 454)" text-anchor="end" font-size="13" fill="#a5a5ac">15.11</text>
+<text x="116" y="454" transform="rotate(-45 116 454)" text-anchor="end" font-size="13" fill="#a5a5ac">16.11</text>
+<text x="165" y="454" transform="rotate(-45 165 454)" text-anchor="end" font-size="13" fill="#a5a5ac">17.11</text>
+<text x="214" y="454" transform="rotate(-45 214 454)" text-anchor="end" font-size="13" fill="#a5a5ac">18.11</text>
+<text x="263" y="454" transform="rotate(-45 263 454)" text-anchor="end" font-size="13" fill="#a5a5ac">19.11</text>
+<text x="312" y="454" transform="rotate(-45 312 454)" text-anchor="end" font-size="13" fill="#a5a5ac">20.11</text>
+<text x="361" y="454" transform="rotate(-45 361 454)" text-anchor="end" font-size="13" fill="#a5a5ac">21.11</text>
+<text x="410" y="454" transform="rotate(-45 410 454)" text-anchor="end" font-size="13" fill="#a5a5ac">22.11</text>
+<text x="459" y="454" transform="rotate(-45 459 454)" text-anchor="end" font-size="13" fill="#a5a5ac">23.11</text>
+<text x="508" y="454" transform="rotate(-45 508 454)" text-anchor="end" font-size="13" fill="#a5a5ac">24.11</text>
+<text x="557" y="454" transform="rotate(-45 557 454)" text-anchor="end" font-size="13" fill="#a5a5ac">25.11</text>
+<text x="606" y="454" transform="rotate(-45 606 454)" text-anchor="end" font-size="13" fill="#a5a5ac">26.11</text>
+<text x="655" y="454" transform="rotate(-45 655 454)" text-anchor="end" font-size="13" fill="#a5a5ac">27.11</text>
+<text x="704" y="454" transform="rotate(-45 704 454)" text-anchor="end" font-size="13" fill="#a5a5ac">28.11</text>
+<text x="753" y="454" transform="rotate(-45 753 454)" text-anchor="end" font-size="13" fill="#a5a5ac">29.11</text>
+<text x="802" y="454" transform="rotate(-45 802 454)" text-anchor="end" font-size="13" fill="#a5a5ac">30.11</text>
+<text x="851" y="454" transform="rotate(-45 851 454)" text-anchor="end" font-size="13" fill="#a5a5ac">01.12</text>
+<text x="900" y="454" transform="rotate(-45 900 454)" text-anchor="end" font-size="13" fill="#a5a5ac">02.12</text>
+<text x="949" y="454" transform="rotate(-45 949 454)" text-anchor="end" font-size="13" fill="#a5a5ac">03.12</text>
+<text x="998" y="454" transform="rotate(-45 998 454)" text-anchor="end" font-size="13" fill="#a5a5ac">04.12</text>
+<rect x="275" y="505" width="13" height="13" rx="2" fill="none" stroke="#579cff" stroke-width="2"/>
+<text x="298" y="516" font-size="14" fill="#c8c8cf">Регистрации пользователей</text>
+<rect x="541" y="505" width="13" height="13" rx="2" fill="none" stroke="#ffae25" stroke-width="2"/>
+<text x="564" y="516" font-size="14" fill="#c8c8cf">Регистрации мастер-аккаунтов</text>
+</g>
+</svg>

@@ -24,6 +24,7 @@ import { buildDetails } from './world/details.js';
 import { buildPortals } from './world/portals.js';
 import { buildLibrary } from './world/library.js';
 import { buildLairs } from './world/lairs.js';
+import { buildMainland } from './world/mainland.js';
 export { MAP_VIEW, paintWeb } from './world/paint.js';
 
 // ---------------------------------------------------------------------------
@@ -113,6 +114,7 @@ export function buildWorld(scene, rng, packs) {
   buildTrail(W);
   buildCircus(W);
   buildZones(W);
+  buildMainland(W);                                      // Большая земля за морем (уровни 11–40)
   buildNodes(W);
   if (FILES.m_camp) buildCamp(W);
   buildPortals(W);                                       // каменные арки порталов у дорог

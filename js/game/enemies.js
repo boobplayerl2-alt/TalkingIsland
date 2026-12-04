@@ -3,7 +3,7 @@
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import { forgeProc } from '../forge.js';
 import * as THREE from 'three';
-import { rollElite } from '../elites.js';
+import { rollElite, eliteTick, eliteOnHit, eliteOnDealt, eliteOnDeath } from '../elites.js';
 import { CONFIG, ENEMY_TYPES, BOSSES, BOSS_MOVES, VULNERABLE_MULT, ITEMS, MATS, LAIRS, MAX_LEVEL, xpToNext, enemyStats, zoneAt, rollGear, CIRCUS } from '../data.js';
 import { Actor } from '../assets.js';
 
@@ -77,12 +77,21 @@ function reviveEnemy(e) {
 function damageEnemy(e, mult, opts = {}) {
   if (e.state === 'dead' || !e.actor || inSafe(P.pos) || inCity(e.pos)) return;
   if (world.obst.blocksAttack(opts.from ?? P.pos, e.pos)) return;
-  const s = P.stats, crit = Math.random() < s.crit;
-  let dmg = s.atk * mult * rand(0.9, 1.1) * (crit ? 2 : 1) * 100 / (100 + e.st.def);
+  const s = P.stats, T = s.T ?? {}, crit = Math.random() < s.crit;
+  let k = 1;                                                // прибавки из древа талантов (js/talents.js)
+  if (opts.basic) k += T.basicDmg || 0; else if (opts.skill) k += T.skillDmg || 0;
+  if (e.boss || e.elite) k += T.bossDmg || 0;
+  if (e.stun > 0 || e.vulnerable) k += T.stunDmg || 0;
+  if (e.hp < e.st.hp * 0.35) k += T.execute || 0;
+  if (T.wrath) k += Math.min(0.45, Math.max(0, 1 - P.hp / s.maxHp) / 2);
+  let dmg = opts.raw ?? s.atk * mult * k * rand(0.9, 1.1) * (crit && !opts.raw ? s.critMult ?? 2 : 1) * 100 / (100 + e.st.def);      // raw: готовый урон от напарника (js/coop.js)
   if (opts.raw == null) dmg *= W.agathions?.damageMultiplier() ?? 1;
   if (e.vulnerable) dmg *= VULNERABLE_MULT;
   dmg = Math.max(1, Math.round(dmg));
+  if (e.affixes) dmg = eliteOnHit(W, e, dmg);              // каменная кожа и шипы элиты
   e.hp -= dmg;
+  if (e.puppet) { e.hp = Math.max(1, e.hp); W.coop?.hit(e, dmg, opts.stun); }      // кукла совместной осады: урон считает хозяин
+  if (T.leech && P.hp > 0 && !opts.mate) P.hp = Math.min(s.maxHp, P.hp + dmg * T.leech);
   e.actor.flash();
   vfx.sparks(e.pos, e.tpl.height * 0.55, crit);
   vfx.ring(e.pos, crit ? 0xffe08a : 0xffffff, 0.3, crit ? 3.4 : 1.9, 0.2);
@@ -90,7 +99,7 @@ function damageEnemy(e, mult, opts = {}) {
   sfx.play(crit ? 'crit' : 'hit');
   floatAt(e.pos, e.tpl.height + 0.4, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : dmg >= e.st.hp * 0.25 ? 'dmg big' : 'dmg');
   W.juice?.hit(e, dmg, crit);                                // задержка кадра на сильном ударе: js/juice.js
-  if (opts.stun && !e.boss) e.stun = Math.max(e.stun, opts.stun);
+  if (opts.stun && !e.boss) e.stun = Math.max(e.stun, opts.stun * (1 + (T.stunDur || 0)));
   if (!opts.forge) {                                        // заточенное оружие: удар стихией по цели и, на +10, по врагам рядом
     const pr = forgeProc(P.equip.weapon);
     if (pr) {
@@ -101,15 +110,15 @@ function damageEnemy(e, mult, opts = {}) {
       if (e.state === 'dead') return;                         // добит ударом стихии
     }
   }
-  if (e.state === 'idle' || e.state === 'return') e.state = 'chase';
-  P.combatT = 5; P.resting = null;
-  if (!P.target || P.target.state === 'dead') P.target = e;
+  if (e.state === 'idle' || e.state === 'return') { e.state = 'chase'; alertPack(e); }
+  if (!opts.mate) { P.combatT = 5; P.resting = null; if (!P.target || P.target.state === 'dead') P.target = e; }
   if (e.hp <= 0) killEnemy(e);
 }
 
 function killEnemy(e) {
   W.juice?.kill(e);                                         // душа, кости, пыль: js/juice.js
   if (e.elite) ui.log(`Повержен элитный враг: <span style="color:${e.elite.color}">${e.tpl.name}</span>`);
+  if (e.affixes) eliteOnDeath(W, e);
   W.daily?.track('kill', 1);
   W.agathions?.kill(e);
   if (e.boss && !e.dng) W.daily?.track('boss', 1);
@@ -125,14 +134,17 @@ function killEnemy(e) {
   if (P.attackTarget === e) P.attackTarget = null;
   // добыча
   const T = e.tier;                                           // ступень сложности испытания (js/trials.js): больше монет, чаще и лучше вещи
-  W.spawnDrop('coins', e.pos, Math.round(rand(st.coins[0], st.coins[1]) * (T?.coins ?? 1)));
+  const TM = P.stats.T ?? {};                                 // древо талантов: монеты, вещи, опыт, лечение за убийство
+  if (TM.killHp) P.hp = Math.min(P.stats.maxHp, P.hp + P.stats.maxHp * TM.killHp);
+  if (TM.killMp) P.mp = Math.min(P.stats.maxMp, P.mp + P.stats.maxMp * TM.killMp);
+  W.spawnDrop('coins', e.pos, Math.round(rand(st.coins[0], st.coins[1]) * (T?.coins ?? 1) * (1 + (TM.gold || 0))));
   if (e.tpl.trophy && Math.random() < MATS[e.tpl.trophy].chance) W.spawnDrop('mat', e.pos, { id: e.tpl.trophy, n: 1 });
   if (!e.tpl.noRespawn && Math.random() < MATS.shard.chance) W.spawnDrop('mat', e.pos, { id: 'shard', n: 1 });
   if (!e.boss && !e.tpl.noRespawn && Math.random() < 0.1) W.spawnDrop('potion', e.pos, Math.random() < 0.7 ? 'hp' : 'mp');
-  if (!e.boss && !e.tpl.noRespawn && Math.random() < CONFIG.gearDrop * (T?.gear ?? 1)) { const g = rollGear(Math.min(e.level, 10), cls.id); if (g) W.spawnDrop('item', e.pos, makeItem(g.id, Math.min(3, g.q + (T?.q ?? 0)))); }
+  if (!e.boss && !e.tpl.noRespawn && Math.random() < CONFIG.gearDrop * (T?.gear ?? 1) * (1 + (TM.find || 0))) { const g = rollGear(Math.min(e.level, 40), cls.id); if (g) W.spawnDrop('item', e.pos, makeItem(g.id, Math.min(3, g.q + (T?.q ?? 0)))); }
   vfx.ring(e.pos, 0xfff2c8, 0.4, e.tpl.radius * 3.4 + 1.5, 0.35); vfx.pillar(e.pos, e.tpl.radius * 0.8, 5, 0xfff2c8, 0.3); vfx.flashAt(e.pos, 0xffe6a8, 18);      // смерть: вспышка и кольцо
   const low = e.level <= P.level - 4;
-  gainXp(Math.round(st.xp * (low ? CONFIG.lowLevelXp : 1)), Math.round(st.sp * (low ? CONFIG.lowLevelXp : 1)));
+  gainXp(Math.round(st.xp * (low ? CONFIG.lowLevelXp : 1) * (1 + (TM.xp || 0))), Math.round(st.sp * (low ? CONFIG.lowLevelXp : 1)));
   if (e.boss) {
     const b = e.tpl;
     vfx.pillar(e.pos, 3, 22, 0xff5a3a, 1.4); vfx.ring(e.pos, 0xff6a3a, 2, 18, 0.9); vfx.kick(0.9);
@@ -147,9 +159,11 @@ function killEnemy(e) {
     G.bossNext[e.type] = Date.now() + b.respawn * 1000;                                  // личный таймер, переживает выход из игры
     clearBossMess(e);
     ui.banner(`${b.name} повержен`);
-    ui.log(`<b>${b.name} повержен.</b> Вернётся через ${Math.round(b.respawn / 60)} мин.`);
+    ui.log(`<b>${b.name} повержен.</b>${b.respawn ? ` Вернётся через ${Math.round(b.respawn / 60)} мин.` : ''}`);
     questProgress((g) => g.boss === e.type);
-  } else if (!e.tpl.noRespawn) {
+  } else if (e.tpl.questKill) questProgress((g) => g.kill === e.type);      // особые враги глав (js/chapter.js)
+  else if (!e.tpl.noRespawn) {
+    questProgress((g) => g.kill === e.type);
     questProgress((g) => (g.zone && g.zone === e.zone) || (g.minLevel && e.level >= g.minLevel));
   }
   save();
@@ -169,12 +183,29 @@ function gainXp(xp, sp) {
     vfx.burst(P.pos, { n: 40, y: 0.2, color: [2.4, 1.8, 0.7], speed: 5, up: 8, life: 1.1, size: 0.35, grav: 3, radius: 1.2 });
     sfx.play('level');
     ui.banner(`Уровень ${P.level}`);
-    ui.log(`<span class="good">Новый уровень: ${P.level}.</span>${P.level === MAX_LEVEL ? ' Наставник готов дать испытание профессии.' : ' Загляни к наставнику: возможно, есть новые умения.'}`);
+    ui.log(`<span class="good">Новый уровень: ${P.level}.</span>${W.prof?.levelUpNote(P.level) ?? ' Загляни к наставнику: возможно, есть новые умения.'}`);
     ui.refresh();
   }
 }
 
 function faceE(e, dx, dz) { e.ry = Math.atan2(dx, dz); e.actor.root.rotation.y = e.ry; }
+// ----- поведение умнее (с 4 декабря): стая зовёт своих, стрелки держат дистанцию, бойцы обходят с боков -----
+const AI = { call: 13, kiteNear: 0.42, kiteTime: 0.9, kiteRest: 1.6, flank: 3.2 };
+function alertPack(e) {
+  if (e.boss || e.puppet || e.castle || e.dng) return;
+  for (const m of G.enemies) {
+    if (m === e || m.boss || m.state !== 'idle' || !m.actor || m.zone !== e.zone) continue;
+    if (Math.abs(m.pos.x - e.pos.x) > AI.call || Math.abs(m.pos.z - e.pos.z) > AI.call) continue;
+    m.state = 'chase'; m.cd = Math.max(m.cd, rand(0.2, 0.8));
+  }
+}
+// куда бежать к цели: издали заходим с бока (у каждого свой угол), вблизи — прямо
+const flankPoint = (e, F, d) => {
+  e.flank ??= rand(-1, 1);
+  if (d < 7 || e.boss) return F.pos;
+  const nx = (e.pos.x - F.pos.x) / d, nz = (e.pos.z - F.pos.z) / d, k = e.flank * Math.min(1, (d - 7) / 8) * AI.flank;
+  return { x: F.pos.x + nx * 1.5 - nz * k, z: F.pos.z + nz * 1.5 + nx * k };
+};
 function moveToward(e, target, speed, dt) {
   const dx = target.x - e.pos.x, dz = target.z - e.pos.z, d = Math.hypot(dx, dz);
   if (d < 0.05) return false;
@@ -244,14 +275,14 @@ function startMove(e, id) {
       if (e.state === 'dead' || P.dead) return;
       const at = { x: P.pos.x + rand(-1.5, 1.5), z: P.pos.z + rand(-1.5, 1.5) };
       if (world.obst.blocksAttack(e.pos, at)) return;
-      telegraph(shape, at, null, mv.time, mv.pool ? 0x8cff4a : 0xff4a36, (t) => {
-        blast(shape, t.pos, null, 0.35, mv.pool ? [0.8, 2.6, 0.4] : undefined);
+      telegraph(shape, at, null, mv.time, mv.tint ?? (mv.pool ? 0x8cff4a : 0xff4a36), (t) => {
+        blast(shape, t.pos, null, 0.35, mv.fx ?? (mv.pool ? [0.8, 2.6, 0.4] : undefined));
         hurt(shape, t.pos, null, mv.mult);
         if (mv.pool) {
-          const g = shapeGroup(shape, 0x6ad82a, 0.4);
+          const g = shapeGroup(shape, mv.pool.color ?? 0x6ad82a, 0.4);
           placeShape(g, t.pos, null, 0.08);
           scene.add(g);
-          G.pools.push({ owner: e, x: t.pos.x, z: t.pos.z, r: mv.radius, life: mv.pool.life, dps: e.st.atk * mv.pool.dps, obj: g });
+          G.pools.push({ owner: e, x: t.pos.x, z: t.pos.z, r: mv.radius, life: mv.pool.life, dps: e.st.atk * mv.pool.dps, obj: g, fx: mv.fx });
         }
       }, e);
     } });
@@ -272,9 +303,9 @@ function startMove(e, id) {
   } else if (mv.kind === 'summon') {
     e.actor.attack(mv.cast);
     const alive = G.enemies.filter((m) => m.owner === e && m.state !== 'dead').length;
-    ui.banner('Гремлин созывает подмогу');
+    ui.banner(mv.text ?? 'Гремлин созывает подмогу');
     for (let i = 0; i < mv.count && alive + i < mv.max; i++) {
-      const a = rand(0, 6), m = makeEnemy(mv.type, 4, e.pos.x + Math.cos(a) * 6, e.pos.z + Math.sin(a) * 6, e.zone, { owner: e, state: 'chase' });
+      const a = rand(0, 6), m = makeEnemy(mv.type, e.level > 10 ? e.level - 4 : 4, e.pos.x + Math.cos(a) * 6, e.pos.z + Math.sin(a) * 6, e.zone, { owner: e, state: 'chase' });
       activate(m);
       vfx.burst(m.pos, { n: 14, y: 0.3, color: [1.2, 2, 0.5], speed: 3, up: 4, life: 0.5, size: 0.4 });
     }
@@ -306,11 +337,12 @@ function updateEnemy(e, dt) {
     if (e.actor) { if (e.deadT > 2.4) e.actor.root.visible = false; else e.actor.update(dt); }
     if (e.dng || e.castle) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
     else if (e.boss) { if ((G.bossNext[e.type] || 0) <= Date.now() && e.deadT > 3) reviveEnemy(e); }
-    else if (tpl.noRespawn) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
+    else if (tpl.noRespawn || e.owner) { if (e.deadT > 3) { if (e.actor) deactivate(e); G.enemies.splice(G.enemies.indexOf(e), 1); } }
     else if (e.deadT > 30 + e.level * 2) reviveEnemy(e);
     return;
   }
   if (!e.actor) return;
+  if (e.puppet) { W.coop?.puppetStep(e, dt); e.bar.visible = P.target === e; return; }      // враг хозяина совместной осады
   e.bar.visible = !e.boss && P.target === e;
   if (e.bar.visible) {
     const r = Math.max(e.hp / e.st.hp, 0.001);
@@ -320,9 +352,11 @@ function updateEnemy(e, dt) {
   const sync = () => { if (!e.leap && e.state !== 'idle') world.obst.push(e.pos, e.tpl.radius * 0.7); e.actor.root.position.x = e.pos.x; e.actor.root.position.z = e.pos.z; e.actor.update(dt); };
   if (e.stun > 0) { e.stun -= dt; e.actor.setState('idle'); sync(); return; }
   e.cd -= dt;
-  const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz);
-  const playerSafe = P.dead || inSafe(P.pos);
+  const F = e.castle && W.coop?.foe ? W.coop.foe(e) : P;      // совместная осада: враг идёт на ближайшего героя
+  const dx = F.pos.x - e.pos.x, dz = F.pos.z - e.pos.z, d = Math.hypot(dx, dz);
+  const playerSafe = F === P ? P.dead || inSafe(P.pos) : F.dead;
   const leash = tpl.leash ?? 34;
+  if (e.affixes && !playerSafe && (e.state === 'chase' || e.state === 'windup')) eliteTick(W, e, dt, d);      // умения элиты: js/elites.js
 
   switch (e.state) {
     case 'idle':
@@ -330,7 +364,7 @@ function updateEnemy(e, dt) {
       if (e.wanderT <= 0 && !e.boss) { e.wanderT = rand(3, 8); e.wander = { x: e.spawn.x + rand(-5, 5), z: e.spawn.z + rand(-5, 5) }; }
       if (!e.wander || !moveToward(e, e.wander, tpl.speed * 0.3, dt)) { e.wander = null; e.actor.setState('idle'); }
       if (!playerSafe && d < tpl.aggro && e.level > P.level - 6) {
-        e.state = 'chase';
+        e.state = 'chase'; alertPack(e);
         if (e.boss) { P.target = e; if (!W.feel?.bossIntro(e)) { ui.banner(tpl.name); sfx.play('roar'); } }      // появление босса: js/feel.js
       }
       break;
@@ -349,7 +383,10 @@ function updateEnemy(e, dt) {
         e.skillT -= dt;
         if (e.skillT <= 0) { startMove(e, tpl.cycle[e.cycleI++ % tpl.cycle.length]); break; }
       }
-      if (d > tpl.range + (tpl.ranged ? 0 : P_RADIUS) || world.obst.blocksAttack(e.pos, P.pos)) moveToward(e, P.pos, tpl.speed, dt);
+      // стрелок, к которому подошли вплотную, отбегает и снова стреляет
+      if (tpl.ranged && !e.boss && !e.castle && (e.kiteT = (e.kiteT ?? 0) - dt) > -AI.kiteRest && e.kiteT > 0 && d > 0.1) { moveToward(e, { x: e.pos.x - dx / d * 4, z: e.pos.z - dz / d * 4 }, tpl.speed * 0.9, dt); break; }
+      if (tpl.ranged && !e.boss && !e.castle && d < tpl.range * AI.kiteNear && e.kiteT <= -AI.kiteRest) e.kiteT = AI.kiteTime;
+      if (d > tpl.range + (tpl.ranged ? 0 : P_RADIUS) || world.obst.blocksAttack(e.pos, F.pos)) moveToward(e, tpl.ranged ? F.pos : flankPoint(e, F, d), tpl.speed, dt);
       else {
         faceE(e, dx, dz);
         e.actor.setState('idle');
@@ -361,7 +398,7 @@ function updateEnemy(e, dt) {
       if (e.windT <= 0) {
         e.state = 'chase'; e.cd = tpl.attackInterval;
         if (tpl.ranged) spawnProjectile(e, dx / (d || 1), dz / (d || 1));
-        else if (d <= tpl.range + P_RADIUS + 1.3 && !world.obst.blocksAttack(e.pos, P.pos)) W.damagePlayer(e.st.atk);
+        else if (d <= tpl.range + P_RADIUS + 1.3 && !world.obst.blocksAttack(e.pos, F.pos)) { if (F !== P) W.coop.hurt(F, e.st.atk); else { const dealt = W.damagePlayer(e.st.atk); if (e.affixes) eliteOnDealt(W, e, dealt); } }
       }
       break;
     case 'cast':

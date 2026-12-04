@@ -5,16 +5,18 @@
 // ============================================================================
 import { FORGE, forgeChance, forgeLines, rankOf, ladderOf, nextRank, reforgeCost, elementOf } from './forge.js';
 import { STABLE } from './mount.js';
-import { CONFIG, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
+import { CONFIG, ENEMY_TYPES, SKILLS, ITEMS, SHOP, MATS, QUESTS, BOARD_QUESTS, ZONES, ROADS, LAIRS, CAMP, BOSSES, SLOT_NAMES, MAX_LEVEL, PROF_LEVELS, SHOP_MAIN, CITY_SPOTS, EQUIP_SLOTS, QUALITY, CLASSES, BROOK, PONDS, HAMLETS, STORY, CRAFTS, craftNeed,
   xpToNext, zoneAt, onIsland, STEADS, CAMPSITES, CIRCUS } from './data.js';
 import { MAP_VIEW } from './world.js';
 import { groundH } from './terrain.js';
-import { DNG } from './dungeon.js';
+import { DNG as DNG0 } from './dungeon.js';
 import { castleMini, castleBannerAction } from './castle.js';
 import { art, itemArt, skillArt, paintIcon } from './icons.js';
 import { makeIslandMap } from './island-map.js';
 import { setHint } from './sets.js';
 import { drawCityNpcMarkers } from './city-npc-map.js';
+import { skillCost, paysHp } from './talents.js';
+import { modLines } from './affixes.js';
 
 const $ = (id) => document.getElementById(id);
 const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
@@ -22,14 +24,15 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rewardText = (r) => [r.coins && `${r.coins} монет`, r.xp && `${r.xp} опыта`, r.sp && `${r.sp} SP`, r.horse && 'лошадь', r.skill && (r.skill === 'class' ? 'пятое умение класса' : `приём «${SKILLS[r.skill].name}»`)].filter(Boolean).join(' · ');
 
+const P_item = (ui, it) => ui.g.P.bag.find((x) => x.uid === it.uid) ?? it;      // подобранная вещь уже лежит в рюкзаке
 const rarity = (it) => (ITEMS[it.base].price === 0 && it.level > 1 ? QUALITY[3] : QUALITY[it.q || 0]).slice(0, 2);       // именные вещи боссов всегда эпические
 const wornSlot = (P, it) => (it.slot === 'ring' ? (P.equip.ring1 && !P.equip.ring2 ? 'ring2' : 'ring1') : it.slot);
 const BAR_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
-const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', quests: 'questlog', help: 'help', agathions: 'agathionwin' };
-const CENTER = ['char', 'skills', 'map', 'quests', 'help', 'agathions'];       // окна по центру экрана: открыто только одно
+const WINS = { inv: 'inv', char: 'char', skills: 'skillwin', map: 'bigmap', quests: 'questlog', help: 'help', talents: 'talentwin', stash: 'stashwin', agathions: 'agathionwin' };
+const CENTER = ['char', 'skills', 'map', 'quests', 'help', 'talents', 'agathions'];       // окна по центру экрана: открыто только одно
 const INV_TABS = [['all', 'Все'], ['gear', 'Снаряжение'], ['use', 'Расходники'], ['mat', 'Материалы']];
 const MENU_ICONS = { inv: 'bag', skills: 'skills', map: 'map', quests: 'journal', help: 'help' };
-const SERVICE_ICONS = { alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor: 'skills', cartographer: 'cartographer', dungeon: 'boss-bonelord', castle_npc: 'gate' };
+const SERVICE_ICONS = { commander: 'quest', alchemist: 'hp', armorer: 'gear', smith: 'smith', mentor: 'skills', cartographer: 'cartographer', dungeon: 'boss-bonelord', castle_npc: 'gate', captain: 'teleport', master: 'quality' };
 const MAP_PLACES = [['board', CITY_SPOTS.board.x, CITY_SPOTS.board.z], ['camp', STABLE.x, STABLE.z]];
 const legend = [['hero', 'Герой'], ['gate', 'Ворота'], ['fire', 'Костёр'], ['teleport', 'Портал'], ['home', 'Хутор'], ['lake', 'Озеро'],
   ['camp', 'Конюшня'], ['quest', 'Цель'], ['ready', 'Сдача задания'], ['bossquest', 'Логово босса']];
@@ -43,6 +46,8 @@ const INTERACTIONS = {
   castle_exit: { height: 3.2, name: () => 'Выход в город', action: () => 'Покинуть замок', icon: () => 'teleport' },
   castle_banner: { height: 9.5, name: () => 'Замок гарнизона', action: castleBannerAction, icon: () => 'quest' },
   breakable: { height: 1.6, name: (o) => o.label, action: () => 'Разбить', icon: () => 'attack' },
+  chapter: { height: 3.2, name: (o) => o.label, action: (o) => o.action, icon: () => 'fire' },
+  stash: { height: 1.9, name: () => 'Общий сундук', action: () => 'Открыть', icon: () => 'bag' },
   stable: { height: 2.8, name: () => 'Конюшня', action: (o) => (o.mounted ? 'Спешиться' : o.owned ? 'Сесть верхом' : 'Взять коня для поручения'), icon: () => 'camp' },
   tport: { height: 4.6, name: (o) => o.portal.name, action: (o) => o.portal.open ? 'Телепорт' : `Открыть за ${o.portal.price} монет`, icon: () => 'teleport' },
 };
@@ -197,7 +202,7 @@ export class UI {
     if (s.type === 'passive') return `<b>${s.name}</b><i>Пассивное умение</i>${s.desc}`;
     const cd = P.cds[id] || 0;
     const why = !P.skills.includes(id) ? 'Не изучено. Наставник в городе обучает за SP.'
-      : P.mp < s.mp ? `Не хватает маны: нужно ${s.mp}, есть ${Math.floor(P.mp)}.`
+      : !paysHp(P) && P.mp < skillCost(P, s) ? `Не хватает маны: нужно ${skillCost(P, s)}, есть ${Math.floor(P.mp)}.`
       : inCity(P.pos) ? 'В мирной зоне умения не действуют.'
       : cd > 0 ? `Перезарядка: ещё ${cd.toFixed(1)} с.` : '';
     return `<b>${s.name}</b><i>Мана ${s.mp} · перезарядка ${s.cd} с</i>${s.desc}${why ? `<u>${why}</u>` : ''}`;
@@ -213,17 +218,17 @@ export class UI {
     $('pf-level').textContent = P.level;
     const need = xpToNext(P.level), cap = P.level >= MAX_LEVEL;
     $('xp-fill').style.width = cap ? '100%' : pct(P.xp, need);
-    $('xp-text').textContent = cap ? `Уровень ${MAX_LEVEL}: предел острова · SP ${P.sp}` : `Опыт ${P.xp} / ${need} · SP ${P.sp}`;
+    $('xp-text').textContent = cap ? `Уровень ${MAX_LEVEL}: предел · SP ${P.sp}` : `Опыт ${P.xp} / ${need} · SP ${P.sp}`;
     $('coins').textContent = P.coins;
 
     for (const sl of this.slots) {
       let left = 0, total = sl.total || 1, dim = false, locked = false;
       if (sl.kind === 'hp') { left = P.potionCd; dim = P.hpPotions === 0; sl.cnt.textContent = P.hpPotions; }
       else if (sl.kind === 'mp') { left = P.mpPotionCd; dim = P.mpPotions === 0; sl.cnt.textContent = P.mpPotions; }
-      else if (sl.kind === 'dash') left = P.dashCd;
+      else if (sl.kind === 'dash') { left = P.dashCd; if (P.dashCdMax) total = P.dashCdMax; }
       else if (sl.kind === 'skill') {
         const id = P.bar[sl.i];
-        if (id) { const sk = SKILLS[id]; left = P.cds[id] || 0; total = sk.cd; locked = !P.skills.includes(id); dim = !locked && P.mp < sk.mp; }
+        if (id) { const sk = SKILLS[id], cost = skillCost(P, sk); left = P.cds[id] || 0; total = P.cdMax?.[id] || sk.cd; locked = !P.skills.includes(id); dim = !locked && (paysHp(P) ? P.hp <= cost + 1 : P.mp < cost); }
         sl.el.classList.toggle('active', !!id && SKILLS[id].type === 'buff' && P.rageT > 0);
       }
       if (sl.wasLeft === 0 && left > 0) { sl.el.classList.remove('pulse'); void sl.el.offsetWidth; sl.el.classList.add('pulse'); }
@@ -404,6 +409,7 @@ export class UI {
     const mx = (v) => (v - P.pos.x) * u + cx, mz = (v) => (v - P.pos.z) * u + cy;
     x.lineCap = x.lineJoin = 'round';
     if (G.dng) {                                              // подземелье: план комнат и коридоров вместо острова
+      const DNG = this.g.dungeonDef?.() ?? DNG0;
       x.fillStyle = '#0b0b12'; x.fillRect(0, 0, W, H);
       for (const [name, [x0, z0, w, h]] of Object.entries(DNG.rects)) {
         x.fillStyle = name === 'boss' ? '#5a2f3a' : name === 'start' ? '#3f5a4a' : name[0] === 'c' ? '#3a3a48' : '#4a4a5c';
@@ -412,6 +418,8 @@ export class UI {
       }
     } else if (G.castle) {                                   // испытание «Защита замка»: план двора и направления атаки
       castleMini(x, mx, mz, u);
+    } else if (this.g.mainland?.()?.at(P.pos)) {             // Большая земля: свой план (js/mainland.js)
+      this.g.mainland().mini(x, P, W, H, u);
     } else {
       const mb = this.miniBase(), span = (W / u) * mb.k;
       x.fillStyle = '#1c4664'; x.fillRect(0, 0, W, H);
@@ -458,10 +466,12 @@ export class UI {
     const { P } = this.g, out = [];
     for (const id of this.tracked()) {
       const q = QUESTS[id], st = P.quests[id];
-      if (st.s === 'ready') out.push({ ...(id === 'trial' ? { x: 0, z: 0 } : CITY_SPOTS.board), icon: 'ready', name: q.name });
+      if (q.chapter) continue;                                // глава Большой земли ставит свои метки (js/chapter.js)
+      if (st.s === 'ready') out.push({ ...(id === 'trial' ? { x: 0, z: 0 } : q.from === 'master' || q.main ? (this.g.mainland?.()?.board ?? CITY_SPOTS.board) : CITY_SPOTS.board), icon: 'ready', name: q.name });
       else if (q.goal.reach) out.push({ x: 0, z: Math.hypot(P.pos.x, P.pos.z) > CONFIG.city.r + 10 ? CONFIG.city.r : 0, icon: 'quest', name: q.name });
       else if (q.goal.boss) { const l = LAIRS[BOSSES[q.goal.boss].lair] ?? this.g.storyNpc(q.at); if (l) out.push({ x: l.x, z: l.z, icon: 'bossquest', name: q.name }); }      // у босса подземелья логова нет: метка стоит у смотрителя
     }
+    out.push(...(this.g.eventMarks?.() ?? []), ...(this.g.chapterMarks?.() ?? []));                 // мировое событие (js/events.js)
     return out;
   }
 
@@ -484,6 +494,7 @@ export class UI {
     if (n === 'dialog') { this.dialog = null; $('dialog').classList.add('hidden'); }
     else $(WINS[n]).classList.add('hidden');
     if (n === 'map') this.clearMapTip();
+    if (n === 'talents') this.g.talents?.onClose();
     if (n === 'agathions') this.g.agathions?.()?.onClose();
     this.hideTip();
     return true;
@@ -499,6 +510,8 @@ export class UI {
   renderWin(n) {
     if (n === 'inv') this.renderInv(); else if (n === 'char') this.renderChar(); else if (n === 'skills') this.renderSkills();
     else if (n === 'map') this.drawMap(); else if (n === 'quests') this.renderQuests(); else if (n === 'dialog') this.renderDialog();
+    else if (n === 'talents') this.g.talents?.render();
+    else if (n === 'stash') this.g.stash?.()?.render();
     else if (n === 'agathions') this.g.agathions?.()?.render();
   }
   refresh() { for (const n of this.stack) this.renderWin(n); this.renderBar(); this.renderTracker(); if (this.tipEl) this.showTip(); }
@@ -537,6 +550,7 @@ export class UI {
   }
   drawMap() {
     const { P, world } = this.g, c = $('mapcanvas'), x = c.getContext('2d'), { width, height } = c;
+    if (this.g.mainland?.()?.at(P.pos)) { this.mapPoints = this.g.mainland().bigMap(x, width, height); return; }      // карта Большой земли
     const base = this.miniBase();
     if (!this.islandMapQueued) {
       this.islandMapQueued = true;
@@ -582,7 +596,7 @@ export class UI {
       pin(z.name, `Уровни ${z.lv[0]}–${z.lv[1]}`, sx, sy, 11);
     }
     for (const [id, b] of Object.entries(BOSSES)) {
-      if (!b.lair) continue;                               // босс подземелья на карте острова не отмечается
+      if (!b.lair || LAIRS[b.lair].x < -4500) continue;    // босс подземелья и боссы Большой земли на карте острова не отмечаются
       const l = LAIRS[b.lair];
       iconAt('boss-' + id, l.x, l.z, 22, b.name, `Логово босса · уровень ${b.level}`);
     }
@@ -634,7 +648,7 @@ export class UI {
     const feed = $('loot-feed'), row = el('div', 'loot-row', item ? itemArt(item) : art(icon));
     const title = el('b');
     title.textContent = name;
-    if (item) title.style.color = rarity(item)[1];
+    if (item) { title.style.color = rarity(item)[1]; const m = this.cmpMark(P_item(this, item)); if (m) row.insertAdjacentHTML('beforeend', m); }
     const count = el('em');
     count.textContent = `+${amount}`;
     row.append(title, count);
@@ -656,7 +670,10 @@ export class UI {
     if (q.goal.forge) return `Заточите оружие у Бьорна: +${st.n} → +${q.goal.forge}`;
     const n = `${Math.min(st.n, q.goal.n)}/${q.goal.n}`;
     if (q.goal.boss) return `Победите: ${BOSSES[q.goal.boss].name} ${n}`;
-    return `Истребите монстров: ${ZONES[q.goal.zone].name} ${n}`;
+    if (q.goal.kill) return `Победите: ${(ENEMY_TYPES[q.goal.kill]?.name ?? 'враги').toLowerCase()} ${n}`;
+    if (q.goal.signal) return `Подожгите сигнальные костры и отбейте стражу ${n}`;
+    if (q.goal.minLevel) return `Победите врагов ${q.goal.minLevel}-го уровня и выше ${n}`;
+    return `Истребите монстров: ${ZONES[q.goal.zone]?.name ?? ''} ${n}`;
   }
   tracked() { const { P } = this.g; return Object.keys(P.quests).filter((id) => P.quests[id].s !== 'done' && !P.untracked.includes(id)); }
   renderTracker() {
@@ -705,8 +722,10 @@ export class UI {
       for (const id of fit) {
         const b = ITEMS[id];
         const stats = this.itemStats({ ...b, up: 0 }).filter((t) => !t.startsWith('Только')).join(' · ');
-        row(`${art(id, 'dialog-art')}<b>${b.name}</b> <span class="${P.level < b.level ? 'bad' : 'muted'}">ур. ${b.level}</span><br><span class="small">${SLOT_NAMES[b.slot]} · ${stats}</span>`,
+        const temp = { uid: -1, base: id, slot: b.slot, cls: b.cls, name: b.name, level: b.level, q: 0, atk: b.atk || 0, def: b.def || 0, hp: b.hp || 0, mp: b.mp || 0, crit: b.crit || 0, up: 0 };
+        const r = row(`${art(id, 'dialog-art')}<b>${b.name}</b> <span class="${P.level < b.level ? 'bad' : 'muted'}">ур. ${b.level}</span>${this.cmpMark(temp)}<br><span class="small">${SLOT_NAMES[b.slot]} · ${stats}</span>`,
           `${b.price} монет`, () => actions.buyItem(id), P.coins < b.price);
+        this.tip(r.firstChild, () => this.itemTip(temp));
       }
     };
 
@@ -717,8 +736,8 @@ export class UI {
       return;
     }
     if (d.kind === 'board') {
-      head('Доска поручений', 'Охота и заказы на мировых боссов', 'board');
-      for (const id of BOARD_QUESTS) {
+      head('Доска поручений', d.main ? 'Охота Большой земли' : 'Охота и заказы на мировых боссов', 'board');
+      for (const id of BOARD_QUESTS.filter((q) => !!QUESTS[q].main === !!d.main)) {
         const q = QUESTS[id], st = P.quests[id];
         const info = `<b>${q.name}</b> <span class="${P.level < q.level ? 'bad' : 'muted'}">с ур. ${q.level}</span><br><span class="small">${q.where}<br>Награда: ${rewardText(q.reward)}</span>`;
         if (!st) row(info, 'Взять', () => actions.questAccept(id), P.level < q.level);
@@ -728,7 +747,7 @@ export class UI {
       }
       return;
     }
-    const n = d.def;
+    const n = d.def, SH = n.at === 'harbor' ? SHOP_MAIN : SHOP;      // лавки гавани Большой земли продают вещи с 11 уровня
     head(n.name, n.title, SERVICE_ICONS[n.role] ?? 'talk');
     say(n.lines[0]);
     {                                                        // стартовая цепочка: взять и сдать у этого жителя
@@ -743,15 +762,16 @@ export class UI {
       else box.appendChild(el('p', 'muted', st.s === 'done' ? 'Ты уже бывал в городе. Костёр рядом: отдохни, если нужно.' : n.lines[1]));
     } else if (n.role === 'dungeon') {
       row('<b>Костяные чертоги</b><br><span class="small">Полигон для боя: сто скелетов в комнатах и коридорах, затем зал Повелителя костей. На время спуска открываются все умения класса. Сила врагов подстраивается под ваш уровень. Три сложности: обычная, героическая и кошмар.</span>', 'Выбрать сложность', () => actions.enterDungeon());
+      row('<b>Глубинные выработки</b><br><span class="small">Старые шахты под западными холмами: девяносто взбесившихся гномов и рудных огоньков, а в кузне — Владыка горна. Те же три сложности.</span>', 'Выбрать сложность', () => actions.enterDungeon());
     } else if (n.role === 'cartographer') {
       row('<b>Карта острова</b><br><span class="small">Дороги, районы охоты и их уровни</span>', 'Открыть карту', () => { this.closeDialog(); this.openWin('map'); });
     } else if (n.role === 'alchemist') {
       purse();
       row(`${art('hp', 'dialog-art')}<b>Зелье здоровья</b> <span class="muted">в сумке: ${P.hpPotions}</span><br><span class="small">Клавиша Z. Восстанавливает ${Math.round(CONFIG.potion.hp.heal * 100)}% здоровья.</span>`, `${SHOP.alchemist.hp} монет`, () => actions.buyPotion('hp'), P.coins < SHOP.alchemist.hp);
       row(`${art('mp', 'dialog-art')}<b>Зелье маны</b> <span class="muted">в сумке: ${P.mpPotions}</span><br><span class="small">Клавиша X. Восстанавливает ${Math.round(CONFIG.potion.mp.heal * 100)}% маны.</span>`, `${SHOP.alchemist.mp} монет`, () => actions.buyPotion('mp'), P.coins < SHOP.alchemist.mp);
-      section('Обереги и украшения'); shopList(SHOP.alchemist.items);
+      section('Обереги и украшения'); shopList(SH.alchemist.items);
     } else if (n.role === 'armorer') {
-      purse(); shopList(SHOP.armorer);
+      purse(); shopList(SH.armorer);
       box.appendChild(el('p', 'muted small', 'Купленная броня попадает в сумку. Надеть: рюкзак (I).'));
     } else if (n.role === 'smith') {
       purse();
@@ -772,7 +792,7 @@ export class UI {
         else row(`${art(nx, 'dialog-art')}<b>${w.name} → ${ITEMS[nx].name}</b><br><span class="small">Атака ${ITEMS[w.base].atk} → ${ITEMS[nx].atk} · с ур. ${rc.level} · обломков ${rc.shards}, есть ${have}${up ? ` · заточка станет +${Math.max(0, up - FORGE.reforge.keep)}` : ''}</span>`,
           `${rc.coins} монет`, () => actions.reforge(w), P.level < rc.level || P.coins < rc.coins || have < rc.shards);
       }
-      section('Оружие'); shopList(SHOP.smith);
+      section('Оружие'); shopList(SH.smith);
       section('Скупка добычи');
       const mats = Object.entries(P.mats).filter(([id]) => id !== 'shard');
       if (!mats.length && !P.bag.length) box.appendChild(el('p', 'muted small', 'Продавать пока нечего. Трофеи падают с монстров.'));
@@ -781,7 +801,7 @@ export class UI {
     } else if (n.role === 'mentor') {
       box.appendChild(el('p', 'muted small', `Очки умений (SP): ${P.sp}. Они копятся за охоту и поручения.`));
       for (const [id, s] of Object.entries(SKILLS)) {
-        if (!s.learn || s.learn.trial || (s.cls && s.cls !== P.clsId)) continue;
+        if (!s.learn || s.learn.trial || s.learn.prof || (s.cls && s.cls !== P.clsId)) continue;
         const known = P.skills.includes(id), l = s.learn;
         row(`${art(id, 'dialog-art')}<b>${s.name}</b> <span class="${P.level < l.level ? 'bad' : 'muted'}">ур. ${l.level}</span><br><span class="small">${s.desc}</span>`,
           known ? 'Изучено' : `${l.sp} SP`, () => actions.learn(id), known || P.level < l.level || P.sp < l.sp);
@@ -791,10 +811,13 @@ export class UI {
       const fifth = P.cls.slots[4];
       const info = `${art(fifth, 'dialog-art')}<b>${SKILLS[fifth].name}</b><br><span class="small">${q.where}<br>${SKILLS[fifth].desc}</span>`;
       if (P.skills.includes(fifth)) row(info + ' <span class="good small">пройдено</span>');
-      else if (P.level < MAX_LEVEL) row(info, `С ур. ${MAX_LEVEL}`, null, true);
+      else if (P.level < PROF_LEVELS[0]) row(info, `С ур. ${PROF_LEVELS[0]}`, null, true);
       else if (!st) row(info, 'Принять испытание', () => actions.questAccept('trial'));
       else if (st.s === 'active') row(info, `${st.n}/${q.goal.n}`, null, true);
       else row(info, 'Завершить испытание', () => actions.questClaim('trial'));
+      this.g.npcRole?.('mentor_prof')?.(n, { box, row, section, say, el, art, rerender: () => this.renderDialog() });      // профессия: js/professions.js
+    } else if (this.g.npcRole?.(n.role)) {
+      this.g.npcRole(n.role)(n, { box, row, section, say, purse, el, art, rerender: () => this.renderDialog() });      // жители из дополнений: капитан, магистр (js/mainland.js, js/professions.js)
     }
   }
 
@@ -806,22 +829,78 @@ export class UI {
     if (it.hp) out.push(`Здоровье +${Math.round(it.hp * k)}`);
     if (it.mp) out.push(`Мана +${Math.round(it.mp * k)}`);
     if (it.crit) out.push(`Шанс крита +${(it.crit * 100).toFixed(1)}%`);
+    for (const l of modLines(it)) out.push(`<span class="mod">${l}</span>`);
     if (it.cls) out.push(`Только ${CLASSES[it.cls].name.toLowerCase()}`);
     return out;
   }
+  // ----- сравнение с надетым ----------------------------------------------------------
+  // Что изменится у героя, если надеть вещь: свойства вещи против надетой и итог по герою
+  compareInfo(it) {
+    const { P } = this.g;
+    if (!this.g.previewEquip || Object.values(P.equip).includes(it)) return null;
+    const pv = this.g.previewEquip(it), worn = P.equip[pv.slot] ?? null;
+    const rel = (a) => (a[0] > 0 ? a[1] / a[0] - 1 : 0);
+    const dps = rel(pv.dps), ehp = rel(pv.ehp), mp = pv.now.maxMp > 0 ? pv.next.maxMp / pv.now.maxMp - 1 : 0;
+    const score = dps + 0.8 * ehp + 0.12 * mp;
+    const alien = it.cls && it.cls !== P.clsId, low = P.level < it.level;
+    const pos = [dps, ehp, mp].some((v) => v > 0.004), neg = [dps, ehp, mp].some((v) => v < -0.004);
+    const verdict = Math.abs(score) < 0.004 && !pos && !neg ? ['eq', 'Равноценно'] : pos && neg ? (score > 0 ? ['mix up', 'Скорее лучше'] : ['mix down', 'Скорее хуже']) : score > 0 ? ['up', worn ? 'Лучше надетого' : 'Ячейка пуста — стоит надеть'] : ['down', 'Хуже надетого'];
+    return { pv, worn, dps, ehp, mp, score, verdict, usable: !alien && !low, alien, low };
+  }
+  itemLinesVs(it, other) {
+    const k = (o) => 1 + CONFIG.upgrade.bonus * (o?.up || 0), out = [];
+    const keys = [['atk', 'Атака'], ['def', 'Защита'], ['hp', 'Здоровье'], ['mp', 'Мана'], ['crit', 'Шанс крита']];
+    for (const [key, name] of keys) {
+      const v = key === 'crit' ? it[key] || 0 : Math.round((it[key] || 0) * k(it)), o = other ? (key === 'crit' ? other[key] || 0 : Math.round((other[key] || 0) * k(other))) : 0;
+      if (!v && !o) continue;
+      const fmt = (x) => (key === 'crit' ? `${(x * 100).toFixed(1).replace('.', ',')}%` : x);
+      const d = v - o, dTxt = key === 'crit' ? `${(Math.abs(d) * 100).toFixed(1).replace('.', ',')}%` : Math.abs(d);
+      const delta = other && Math.abs(d) > 1e-6 ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${dTxt}</em>` : '';
+      out.push(`<span class="${v ? '' : 'muted'}">${name} ${v ? '+' + fmt(v) : '—'}</span>${delta}`);
+    }
+    return out;
+  }
+  cmpSummary(c) {
+    const { pv } = c, rows = [];
+    const pctTxt = (r) => `${r > 0 ? '▲' : '▼'} ${(Math.abs(r) * 100).toFixed(1).replace('.', ',')}%`;
+    const line = (name, a, b, fmt, r) => { if (Math.abs(b - a) < 1e-6) return; const d = r ?? (a ? b / a - 1 : 1); rows.push(`<div><span>${name}</span><span class="muted">${fmt(a)} → </span><b>${fmt(b)}</b><em class="${b > a ? 'up' : 'down'}">${pctTxt(d)}</em></div>`); };
+    const n = (x) => Math.round(x), p = (x) => `${Math.round(x * 100)}%`;
+    line('Урон в секунду', pv.dps[0], pv.dps[1], n, c.dps);
+    line('Живучесть', pv.ehp[0], pv.ehp[1], n, c.ehp);
+    line('Атака', pv.now.atk, pv.next.atk, n);
+    line('Здоровье', pv.now.maxHp, pv.next.maxHp, n);
+    line('Защита', pv.now.def, pv.next.def, n);
+    line('Мана', pv.now.maxMp, pv.next.maxMp, n);
+    line('Шанс крита', pv.now.crit, pv.next.crit, p, pv.next.crit - pv.now.crit);
+    return `<div class="cmp-sum"><div class="cmp-head">Если надеть${c.worn && (c.pv.slot === 'ring1' || c.pv.slot === 'ring2') ? ` (вместо ${c.pv.slot === 'ring1' ? 'первого' : 'второго'} кольца)` : ''}<span class="verdict ${c.verdict[0]}">${c.verdict[1]}</span></div>${rows.join('') || '<p class="muted">Показатели не изменятся.</p>'}</div>`;
+  }
+  itemCard(it, other, tag) {
+    const { P } = this.g, [rn, rc] = rarity(it), low = P.level < it.level;
+    const forge = it.slot === 'weapon' && (it.up || 0) >= 3 ? '<br>' + forgeLines(it).filter((l) => l.includes('good')).join('<br>') : '';
+    const mods = modLines(it);
+    return `<div class="cmp-card${tag ? ' worn' : ''}">${tag ? `<small class="cmp-tag">${tag}</small>` : ''}<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${it.baseName ? it.baseName + ' · ' : ''}${SLOT_NAMES[it.slot]}</i>`
+      + `<div class="cmp-lines">${this.itemLinesVs(it, other).join('<br>')}</div>${mods.length ? `<div class="cmp-mods">${mods.map((l) => `<span class="mod">${l}</span>`).join('<br>')}</div>` : ''}${it.cls ? `<span class="${it.cls === P.clsId ? 'muted' : 'bad'}">Только ${CLASSES[it.cls].name.toLowerCase()}</span><br>` : ''}${setHint(it, P.equip)}${forge}`
+      + `${low ? `<u>Требуется уровень ${it.level}.</u>` : `<span class="muted">Требуется уровень ${it.level}</span>`}</div>`;
+  }
   itemTip(it, worn) {
     const { P } = this.g, [rn, rc] = rarity(it), low = P.level < it.level;
-    let cmp = '';
-    const cur = P.equip[wornSlot(P, it)];
-    if (!worn && cur && cur !== it) {
-      const k = (o) => 1 + CONFIG.upgrade.bonus * (o.up || 0), stat = it.atk >= it.def ? 'atk' : 'def';
-      const d = Math.round(it[stat] * k(it)) - Math.round(cur[stat] * k(cur));
-      cmp = `<br><span class="${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}">${d > 0 ? '+' : ''}${d} ${stat === 'atk' ? 'к атаке' : 'к защите'} против надетого</span>`;
-    }
-    return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}${it.slot === 'weapon' && (it.up || 0) >= 3 ? '<br>' + forgeLines(it).filter((l) => l.includes('good')).join('<br>') : ''}${cmp}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
+    const c = worn ? null : this.compareInfo(it);
+    if (!c) return `<b style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</b><i>${rn} · ${it.baseName ? it.baseName + ' · ' : ''}${SLOT_NAMES[it.slot]}${worn ? ' · надето' : ''}</i>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}${it.slot === 'weapon' && (it.up || 0) >= 3 ? '<br>' + forgeLines(it).filter((l) => l.includes('good')).join('<br>') : ''}${low ? `<u>Требуется уровень ${it.level}.</u>` : `<br><span class="muted">Требуется уровень ${it.level}</span>`}`;
+    const cards = this.itemCard(it, c.worn) + (c.worn ? this.itemCard(c.worn, null, 'Надето') : `<div class="cmp-card worn empty"><small class="cmp-tag">Надето</small><p class="muted">${SLOT_NAMES[it.slot]}: ячейка пуста</p></div>`);
+    const why = c.alien ? `<p class="bad cmp-why">Надеть нельзя: вещь для класса «${CLASSES[it.cls].name}».</p>` : c.low ? `<p class="bad cmp-why">Надеть можно с ${it.level} уровня.</p>` : '';
+    return `<div class="cmp-wrap">${cards}</div>${this.cmpSummary(c)}${why}`;
   }
-  itemCell(it, onClick, selected) {
-    const e = el('button', 'cell has', `${itemArt(it)}${it.up ? `<span class="n">+${it.up}</span>` : ''}`);
+  // значок на ячейке рюкзака: ▲ лучше надетого, ▼ хуже, замок — пока нельзя надеть
+  cmpMark(it) {
+    const c = this.compareInfo(it);
+    if (!c) return '';
+    if (!c.usable) return '<span class="cmp-mark lock" title="Пока нельзя надеть">✕</span>';
+    if (c.verdict[0].startsWith('up') || c.verdict[0] === 'mix up') return '<span class="cmp-mark up" title="Лучше надетого">▲</span>';
+    if (c.verdict[0].startsWith('down') || c.verdict[0] === 'mix down') return '<span class="cmp-mark down" title="Хуже надетого">▼</span>';
+    return '';
+  }
+  itemCell(it, onClick, selected, mark = '') {
+    const e = el('button', 'cell has', `${itemArt(it)}${it.up ? `<span class="n">+${it.up}</span>` : ''}${mark}`);
     e.type = 'button';
     e.setAttribute('aria-label', it.name);
     e.style.setProperty('--rar', rarity(it)[1]);
@@ -854,8 +933,9 @@ export class UI {
       const pick = () => { this.sel = en.key; this.renderInv(); };
       let c;
       if (en.type === 'item') {
-        c = this.itemCell(en.it, pick, en === cur);
+        c = this.itemCell(en.it, pick, en === cur, this.cmpMark(en.it));
         c.addEventListener('dblclick', () => actions.equip(en.it));
+        c.addEventListener('contextmenu', (e) => { if (this.g.stash?.()?.isOpen()) { e.preventDefault(); this.g.stash().put(en.it); } });      // правый щелчок: в общий сундук (js/stash.js)
         this.tip(c, () => this.itemTip(en.it));
       } else {
         c = el('button', 'cell has', `${art(en.type === 'potion' ? en.kind : en.id)}<span class="n">${en.n}</span>`);
@@ -873,9 +953,11 @@ export class UI {
     const acts = el('div', 'acts'), btn = (label, fn, off, cls = 'btn gold') => { const b = el('button', cls, label); b.type = 'button'; b.disabled = !!off; b.onclick = fn; acts.appendChild(b); };
     if (cur.type === 'item') {
       const it = cur.it, [rn, rc] = rarity(it), low = P.level < it.level;
-      det.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="${low ? 'bad' : 'muted'} small">${rn} · ${SLOT_NAMES[it.slot]} · требуется ур. ${it.level}</p><p>${this.itemStats(it).join(' · ')}${setHint(it, P.equip)}</p>`;
+      const cmp = this.compareInfo(it);
+      det.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="${low ? 'bad' : 'muted'} small">${rn} · ${SLOT_NAMES[it.slot]} · требуется ур. ${it.level}</p><p>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}</p>${cmp ? this.cmpSummary(cmp) : ''}`;
       const alien = it.cls && it.cls !== P.clsId;
       btn(alien ? `Для класса ${CLASSES[it.cls].name}` : low ? `Нужен ур. ${it.level}` : 'Надеть', () => actions.equip(it), low || alien);
+      if (this.g.stash?.()?.isOpen()) btn('В сундук', () => { this.sel = null; this.g.stash().put(it); }, false, 'btn');
     } else if (cur.type === 'potion') {
       const hp = cur.kind === 'hp', c = CONFIG.potion[cur.kind];
       det.innerHTML = `<h4>${hp ? 'Зелье здоровья' : 'Зелье маны'} ×${cur.n}</h4><p class="muted small">Обычная · расходник · клавиша ${hp ? 'Z' : 'X'}</p><p>Восстанавливает ${Math.round(c.heal * 100)}% ${hp ? 'здоровья' : 'маны'}.</p>`;
@@ -912,7 +994,7 @@ export class UI {
     const acts = el('div', 'acts'), btn = (label, fn) => { const b = el('button', 'btn', label); b.type = 'button'; b.onclick = fn; acts.appendChild(b); };
     if (it) {
       const [rn, rc] = rarity(it);
-      d.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="muted small">${rn} · ${SLOT_NAMES[it.slot]}</p><p>${this.itemStats(it).join(' · ')}${setHint(it, P.equip)}</p>`;
+      d.innerHTML = `<h4 style="color:${rc}">${it.name}${it.up ? ` +${it.up}` : ''}</h4><p class="muted small">${rn} · ${SLOT_NAMES[it.slot]}</p><p>${this.itemStats(it).join('<br>')}${setHint(it, P.equip)}</p>`;
       btn('Снять', () => actions.unequip(this.csel));
     } else d.innerHTML = `<h4>${SLOT_NAMES[this.csel]}</h4><p class="muted">Ячейка пуста.</p>`;
     btn('Открыть рюкзак', () => this.openWin('inv'));
@@ -925,7 +1007,7 @@ export class UI {
     $('sk-sp').textContent = `Очки умений: ${P.sp}`;
     list.textContent = '';
     if (SKILLS[this.ssel].cls && SKILLS[this.ssel].cls !== P.clsId) this.ssel = P.cls.slots[0];
-    const ids = Object.keys(SKILLS).filter((k) => !SKILLS[k].cls || SKILLS[k].cls === P.clsId).sort((a, b) => (SKILLS[a].type === 'passive') - (SKILLS[b].type === 'passive'));
+    const ids = Object.keys(SKILLS).filter((k) => (!SKILLS[k].cls || SKILLS[k].cls === P.clsId) && (!SKILLS[k].learn?.prof || SKILLS[k].learn.prof === P.prof?.branch)).sort((a, b) => (SKILLS[a].type === 'passive') - (SKILLS[b].type === 'passive'));
     for (const id of ids) {
       const s = SKILLS[id], known = P.skills.includes(id), slot = P.bar.indexOf(id);
       const sub = s.type === 'passive' ? 'пассивное' : slot >= 0 && known ? `слот ${BAR_LABELS[slot]}` : 'активное';
@@ -938,7 +1020,7 @@ export class UI {
     det.innerHTML = `<h4>${s.name}</h4><p class="muted small">${passive ? 'Пассивное умение' : `Мана ${s.mp} · перезарядка ${s.cd} с`}</p><p>${s.desc}</p>`;
     if (!known) {
       const l = s.learn ?? {};
-      det.appendChild(el('p', 'bad', l.trial ? `Награда за испытание профессии у наставника (с ур. ${MAX_LEVEL}).` : `Не изучено. Наставник в городе: с ур. ${l.level}, ${l.sp} SP.`));
+      det.appendChild(el('p', 'bad', l.prof ? `Умение профессии: откроется на ступени ${l.rank} (ур. ${PROF_LEVELS[l.rank - 1]}).` : l.trial ? `Награда за испытание профессии у наставника (с ур. ${PROF_LEVELS[0]}).` : `Не изучено. Наставник в городе: с ур. ${l.level}, ${l.sp} SP.`));
     } else if (passive) det.appendChild(el('p', 'good', 'Изучено и действует постоянно.'));
     else {
       det.appendChild(el('h5', '', 'Быстрый слот'));
