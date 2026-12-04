@@ -23,6 +23,16 @@ const CUES = {
   bird: { gain: 0.25, files: ['AmbSound/ad_bird_04', 'AmbSound/ad_bird_08'] },
   gull: { gain: 0.20, files: ['AmbSound/h_seagull_01'] },
   drip: { gain: 0.28, files: ['AmbSound/d_water_drop_01'] },
+  // копыта, ломание бочек, появление босса, рог события, натяжение тетивы, древо талантов, молния
+  hoof: { gain: 0.3, files: ['ChrSound/dirt_run_01', 'ChrSound/dirt_run_02'], rate: 0.6 },
+  neigh: { gain: 0.3, files: ['AmbSound/sv_horse_01', 'AmbSound/fv_horse_01'] },
+  smash: { gain: 0.42, files: ['ItemSound/armor_wood_1', 'ItemSound/armor_wood_2', 'ItemSound/armor_wood_3', 'ItemSound/armor_wood_4'] },
+  bossintro: { gain: 0.36, files: ['ItemSound/quest_before_battle'] },
+  bossdown: { gain: 0.34, files: ['ItemSound/siege_end'] },
+  horn: { gain: 0.34, files: ['AmbSound/gf_horn_01', 'AmbSound/df_horn_01'] },
+  draw: { gain: 0.3, files: ['ItemSound/bowgun_draw_1', 'ItemSound/bowgun_draw_2', 'ItemSound/bowgun_draw_3'] },
+  talent: { gain: 0.34, files: ['ItemSound/itemequip_etc_crystal', 'ItemSound/itemequip_etc_jewel'] },
+  thunder: { gain: 0.3, files: ['AmbSound/lightning_01'] },
 };
 
 const FIELD_WIND = { file: 'AmbSound2/wind_light_loop_1', gain: 0.27 };
@@ -123,6 +133,7 @@ export class SFX {
     const c = this.ctx, source = c.createBufferSource(), gain = c.createGain();
     source.buffer = this.buffers.get(ready[Math.floor(Math.random() * ready.length)]);
     gain.gain.value = cue.gain;
+    if (cue.rate) source.playbackRate.value = cue.rate * (0.94 + Math.random() * 0.12);      // копыта: шаг ниже и тяжелее
     source.connect(gain).connect(this.master);
     source.start();
     return true;
@@ -154,6 +165,14 @@ export class SFX {
         case 'quest': [659, 880, 1175].forEach((f, i) => this.tone(f, 0.3, { vol: 0.18, delay: i * 0.09 })); break;
         case 'bell': this.tone(523, 1.6, { vol: 0.25 }); this.tone(1046, 1.2, { vol: 0.1 }); this.tone(784, 1.4, { vol: 0.08 }); break;
         case 'death': this.tone(196, 0.9, { type: 'sawtooth', vol: 0.25, to: 49 }); break;
+        case 'hoof': this.noise(0.07, { freq: 260, q: 1.4, vol: 0.32, type: 'lowpass' }); this.tone(85, 0.08, { type: 'triangle', vol: 0.28, to: 55 }); break;
+        case 'neigh': this.tone(680, 0.55, { type: 'sawtooth', vol: 0.08, to: 980 }); this.tone(900, 0.4, { type: 'triangle', vol: 0.06, to: 520, delay: 0.25 }); break;
+        case 'smash': this.noise(0.3, { freq: 900, to: 250, q: 0.8, vol: 0.45 }); this.tone(120, 0.2, { type: 'triangle', vol: 0.35, to: 60 }); for (let i = 0; i < 4; i++) this.noise(0.05, { freq: 2400, q: 2, vol: 0.18, delay: 0.06 + i * 0.05 }); break;
+        case 'bossintro': for (let i = 0; i < 8; i++) this.tone(70, 0.18, { type: 'sine', vol: 0.35 + i * 0.04, to: 45, delay: i * 0.11 }); this.tone(147, 1.4, { type: 'sawtooth', vol: 0.1, delay: 0.9 }); this.tone(220, 1.2, { type: 'sawtooth', vol: 0.07, delay: 0.9 }); break;
+        case 'horn': this.tone(220, 0.9, { type: 'sawtooth', vol: 0.12, to: 330 }); this.tone(330, 0.7, { type: 'triangle', vol: 0.08, delay: 0.5 }); break;
+        case 'draw': this.noise(0.28, { freq: 600, to: 1800, q: 6, vol: 0.12 }); break;
+        case 'talent': [880, 1175, 1568].forEach((f, i) => this.tone(f, 0.45, { vol: 0.12, delay: i * 0.05 })); this.noise(0.4, { freq: 6000, q: 4, vol: 0.06 }); break;
+        case 'thunder': this.noise(0.9, { freq: 700, to: 90, q: 0.5, vol: 0.5, type: 'lowpass' }); this.tone(55, 0.8, { vol: 0.4, to: 30 }); break;
         case 'bossdown': [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.6, { type: 'triangle', vol: 0.22, delay: i * 0.14 })); this.tone(60, 1, { vol: 0.5, to: 30 }); break;
       }
     } catch { /* звук не критичен */ }

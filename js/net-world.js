@@ -97,6 +97,7 @@ function start(W) {
         const o = others.get(m.id);
         if (o) { say(`<span class="who">${esc(o.info.name)}</span> покидает мир.`); hide(o); others.delete(m.id); }
       } else if (m.t === 'chat') say(`<span class="who">${esc(m.name)}:</span> ${esc(m.text)}`);
+      else if (m.t === 'room' || m.t === 'rm') W.coop?.onNet(m);      // совместная осада: js/coop.js
       else if (m.t === 'kick') { state.kicked = true; say('<span class="bad">Этот логин вошёл в игру с другого устройства. Общий мир здесь отключён.</span>'); }
     };
     ws.onclose = () => {
@@ -109,6 +110,7 @@ function start(W) {
     ws.onerror = () => { /* за ошибкой придёт onclose */ };
   }
   connect();
+  W.net = { send: (msg) => { if (ws?.readyState === 1 && state.connected) { ws.send(JSON.stringify(msg)); return true; } return false; }, get connected() { return state.connected; }, others, myId: () => state.id };
 
   // ----- своё место: десять раз в секунду, пока что-то меняется; иначе раз в секунду -----
   let px = P.pos.x, pz = P.pos.z;

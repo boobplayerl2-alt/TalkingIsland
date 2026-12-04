@@ -11,6 +11,7 @@ import { FILES, loadProp, Actor } from './assets.js';
 import { paintIcon, art } from './icons.js';
 import { CLASSES, QUALITY, CONFIG, rollGear } from './data.js';
 import { TIERS, tierById, tierOpen, markWon, applyTier, siegeScore, siegeGrade, GRADE_COLOR, rankOf, fmtTime, loadBoard, addRecord, bestOf } from './trials.js';
+import { online, boardGet, boardPost } from './net.js';
 
 // Роли бойцов (поле role у группы):
 //   ram     — таран: героя не замечает, идёт к рубежу и бьёт его втрое сильнее
@@ -88,13 +89,13 @@ export function initCastle(W) {
     const inst = new Map(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), E = new THREE.Euler(), M = new THREE.Matrix4();
     const mat4 = (x, z, ry, sx, sy, y) => new THREE.Matrix4().compose(V.set(X(x), y, Z(z)), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(sx, sy, sx));
     const put = (name, x, z, ry = 0, sx = 1, sy = sx, y = 0) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push(mat4(x, z, ry, sx, sy, y)); };
-    const block = (x, z, r) => world.obst.add(X(x), Z(z), r);
+    const block = (x, z, r) => world.obst.add(X(x), Z(z), r, true);
     const torch = (x, z, y = 0.6) => { put('torch_lit', x, z, 0, 1.7, 1.7, y); world.emitters.push({ kind: 'fire', x: X(x), z: Z(z) }); };
     const mk = (name, list) => {
       let node = null; for (const l of libs) { node = l.scene.getObjectByName(name); if (node) break; }
       const out = []; if (!node) { console.warn('Для замка нет детали', name); return out; }
       const inv = new THREE.Matrix4().copy(node.matrixWorld).invert(), rel = new THREE.Matrix4();
-      node.traverse((o) => { if (!o.isMesh) return; rel.multiplyMatrices(inv, o.matrixWorld); const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(m, rel))); im.castShadow = !name.startsWith('floor_'); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); out.push(im); });
+      node.traverse((o) => { if (!o.isMesh || (name === 'wall_straight_gate' && o.name.includes('_door_'))) return; rel.multiplyMatrices(inv, o.matrixWorld); const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(m, rel))); im.castShadow = !name.startsWith('floor_'); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); out.push(im); });
       return out;
     };
     // земля вокруг и мощение двора
@@ -187,7 +188,7 @@ export function initCastle(W) {
     vfx.pillar({ x: X(GATE.x), y: 0, z: Z(GATE.z) }, 2.6, 9, 0xffb070, 0.9);
   }
   function restoreGate() {
-    if (st.gateDown) st.gateObst = world.obst.add(X(GATE.x), Z(GATE.z), 2.6);
+    if (st.gateDown) st.gateObst = world.obst.add(X(GATE.x), Z(GATE.z), 2.6, true);
     st.gateDown = false; st.gate = 1; st.banner = 1;
     for (const m of st.gateMesh) m.visible = true;
     for (const m of st.rubble ?? []) m.visible = false;
@@ -198,7 +199,8 @@ export function initCastle(W) {
   function drive(e, dt) {                                      // поведение бойца штурма; состояния march, siege и cstrike движок не трогает
     if (!e.actor) return;
     if (e.scaleMul && !e.scaled) { e.actor.root.scale.multiplyScalar(e.scaleMul); e.scaled = true; }
-    const role = e.role, dH = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z), heroOk = !P.dead && st.phase === 'fight';
+    const F = W.coop?.foe?.(e) ?? P, hurtF = (a) => (F === P ? W.damagePlayer(a) : W.coop.hurt(F, a));      // совместная осада: ближайший из двух героев (js/coop.js)
+    const role = e.role, dH = Math.hypot(F.pos.x - e.pos.x, F.pos.z - e.pos.z), heroOk = !F.dead && st.phase === 'fight' && dH < 20 && !world.obst.blocksAttack(e.pos, F.pos);
     let lost = e.lastHp - e.hp;
     if (lost > 0.01 && role !== 'guard' && st.guards.some((g) => Math.hypot(g.pos.x - e.pos.x, g.pos.z - e.pos.z) < C.guard.radius)) {      // щитоносец рядом: половина урона возвращается
       e.hp = Math.min(e.st.hp, e.hp + lost * C.guard.block); if (Math.random() < 0.5) vfx.ring(e.pos, 0x7ab8ff, 0.5, 1.6, 0.3); lost *= 1 - C.guard.block;
@@ -226,7 +228,7 @@ export function initCastle(W) {
         e.strikeT -= dt;
         if (e.strikeT <= 0 && dH < C.chief.strikeRadius + 1.5) {                       // тяжёлый удар: заметный замах и красный круг
           e.state = 'cstrike'; e.castT = C.chief.strikeWindup; e.strikeT = C.chief.strikeEvery;
-          e.actor.attack(C.chief.strikeWindup); face(e, P.pos.x, P.pos.z);
+          e.actor.attack(C.chief.strikeWindup); face(e, F.pos.x, F.pos.z);
           vfx.ring(e.pos, 0xff3a2a, C.chief.strikeRadius, C.chief.strikeRadius * 0.96, C.chief.strikeWindup, 0.16, 3.2);
           vfx.ring(e.pos, 0xff8a4a, 0.4, C.chief.strikeRadius, C.chief.strikeWindup, 0.14, 2.2);
           sfx.play('roar');
@@ -239,7 +241,7 @@ export function initCastle(W) {
       if (e.castT <= 0) {
         e.state = 'chase';
         vfx.ring(e.pos, 0xffd0a0, 0.6, C.chief.strikeRadius + 0.6, 0.35); vfx.kick(0.6);
-        if (dH <= C.chief.strikeRadius + 0.5 && !P.dead) W.damagePlayer(e.st.atk * C.chief.strikePower);
+        if (dH <= C.chief.strikeRadius + 0.5 && heroOk) hurtF(e.st.atk * C.chief.strikePower);
       }
       return;
     }
@@ -279,7 +281,7 @@ export function initCastle(W) {
         if (e.fuse <= 0) {
           hitObjective(e, what, C.bomber.weight);
           vfx.burst?.(e.pos, { n: 40, y: 1, color: [2.4, 1.2, 0.4], speed: 8, up: 5, life: 0.7, size: 0.45, grav: 7, radius: 1 }); vfx.ring(e.pos, 0xffb060, 0.6, C.bomber.radius + 1, 0.4); vfx.kick(0.5); sfx.play('roar');
-          if (dH < C.bomber.radius && !P.dead) W.damagePlayer(e.st.atk * C.bomber.power);
+          if (dH < C.bomber.radius && heroOk) hurtF(e.st.atk * C.bomber.power);
           dieQuiet(e);
         }
         return;
@@ -303,16 +305,25 @@ export function initCastle(W) {
   const hud = document.createElement('div');
   hud.id = 'castle-hud'; hud.className = 'skin-panel siege-hud'; hud.style.display = 'none';
   hud.innerHTML = `
-    <div class="sh-top"><span class="sh-tier" data-tier></span><div class="sh-title"><b data-line></b><span data-wname></span></div><span class="sh-score"><small>Очки</small><b data-score>0</b></span></div>
+    <div class="sh-top"><span class="sh-tier" data-tier></span><div class="sh-title"><b data-line></b><span data-wname></span></div><span class="sh-score"><small>Очки</small><b data-score>0</b></span><button type="button" class="btn sh-toggle" aria-label="Свернуть статистику осады" aria-controls="castle-hud-details" aria-expanded="true">▴</button></div>
+    <div id="castle-hud-details">
     <ol class="sh-pips" data-pips></ol>
     <div class="sh-walls">
       <div class="sh-wall" data-gate>${art('gate')}<div><span><b>Ворота</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
       <div class="sh-wall keep" data-keep>${art('home')}<div><span><b>Замок</b><em></em></span><i class="sh-bar"><i></i></i></div></div>
     </div>
     <div class="sh-meta"><span>Врагов <b data-foes></b></span><span>Повержено <b data-kills></b></span><span>Время <b data-time></b></span></div>
-    <div class="sh-note" data-note></div>`;
+    <div class="sh-note" data-note></div></div>`;
   root.appendChild(hud);
   const q = (s) => hud.querySelector(s);
+  const toggleHud = q('.sh-toggle'), hudDetails = q('#castle-hud-details');
+  toggleHud.addEventListener('keydown', (ev) => { if (ev.code === 'Space') ev.stopPropagation(); });
+  toggleHud.onclick = () => {
+    hudDetails.hidden = !hudDetails.hidden;
+    toggleHud.setAttribute('aria-expanded', String(!hudDetails.hidden));
+    toggleHud.setAttribute('aria-label', hudDetails.hidden ? 'Развернуть статистику осады' : 'Свернуть статистику осады');
+    toggleHud.textContent = hudDetails.hidden ? '▾' : '▴';
+  };
   const hLine = q('[data-line]'), hWname = q('[data-wname]'), hTier = q('[data-tier]'), hScore = q('[data-score]'), hGate = q('[data-gate]'), hKeep = q('[data-keep]'), hFoes = q('[data-foes]'), hKills = q('[data-kills]'), hTime = q('[data-time]'), hNote = q('[data-note]');
   q('[data-pips]').innerHTML = C.waves.map((w, i) => `<li title="Волна ${i + 1}: ${esc(w.name)}"><span>${i + 1}</span></li>`).join('');
   const pips = [...q('[data-pips]').children];
@@ -395,7 +406,8 @@ export function initCastle(W) {
   const win = document.createElement('div');
   win.id = 'dungeons-win'; win.className = 'skin-panel riveted trials-win'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Подземелья');
   root.appendChild(win);
-  const pick = { castle: 'normal', dng: 'normal', tab: 'trials', filter: 'all' };
+  const pick = { castle: 'normal', dng: 'normal', mines: 'normal', chess: 'normal', tab: 'trials', filter: 'all', src: online ? 'server' : 'local' };
+  let serverBoard = null, boardLoading = false;               // общий рейтинг сервера (js/net.js, /api/board)
   function tierCards(mode) {
     const board = mode === 'castle' ? loadBoard().filter((r) => r.hero === P.name) : [];
     return `<div class="tier-cards" role="radiogroup" aria-label="Сложность">${TIERS.map((t, i) => {
@@ -406,32 +418,51 @@ export function initCastle(W) {
         + `<span class="tc-mark">${t.short}</span><b>${t.name}</b><small>${t.note}</small><em>${foot}</em></button>`;
     }).join('')}</div>`;
   }
+  // Совместная осада: комната на двоих через игровой сервер (js/coop.js)
+  function coopBlock() {
+    const co = W.coop;
+    if (!online) return '<p class="coop-note">Вдвоём можно играть, когда игра открыта через игровой сервер.</p>';
+    if (!co?.available()) return '<p class="coop-note">Совместная осада: нет связи с сервером.</p>';
+    if (co.paired()) return `<div class="coop-box on"><b>Вдвоём</b><span>Напарник: ${esc(co.mate.name)} · ${esc(CLASSES[co.mate.cls]?.name ?? '')}, ур. ${co.mate.level}. ${co.role === 'host' ? 'Вы хозяин комнаты.' : 'Хозяин комнаты начнёт оборону.'}</span><button type="button" class="btn" data-a="co-leave">Выйти из комнаты</button></div>`;
+    if (co.status === 'waiting') return `<div class="coop-box"><b>Код комнаты: <em>${esc(co.code)}</em></b><span>Передайте код другу и ждите, пока он войдёт.</span><button type="button" class="btn" data-a="co-leave">Отменить</button></div>`;
+    return `<div class="coop-box"><b>Вдвоём</b><span>Создайте комнату или войдите по коду друга.</span><button type="button" class="btn" data-a="co-create">Создать комнату</button><input id="co-code" maxlength="6" placeholder="Код" aria-label="Код комнаты" autocomplete="off"><button type="button" class="btn" data-a="co-join">Войти</button></div>`;
+  }
   function renderWin() {
     const here = inCity(), can = here && !!FILES.m_town && !!FILES.m_dungeon, canD = here && !!FILES.m_dungeon;
-    for (const m of ['castle', 'dng']) if (!tierOpen(P, m, pick[m])) pick[m] = 'normal';
+    for (const m of ['castle', 'dng', 'mines']) if (!tierOpen(P, m, pick[m])) pick[m] = 'normal';
     const why = here ? 'Нужны модели: игра запущена без них.' : 'Вход в городе: комендант в Причале Ветров или смотритель Прохор на площади.';
     const tabs = `<nav class="tabs trials-tabs"><button type="button" data-tab="trials" class="${pick.tab === 'trials' ? 'on' : ''}">Испытания</button><button type="button" data-tab="board" class="${pick.tab === 'board' ? 'on' : ''}">Рейтинг осады</button></nav>`;
     let body;
     if (pick.tab === 'board') {
-      const all = loadBoard(), rows = pick.filter === 'all' ? all : all.filter((r) => r.tier === pick.filter);
+      const useServer = online && pick.src === 'server';
+      if (useServer && !serverBoard && !boardLoading) { boardLoading = true; boardGet().then((b) => { serverBoard = (b ?? []).map((r, i) => ({ ...r, id: `s${i}`, hero: r.duo ? `${r.hero} и ${r.duo}` : r.hero })); boardLoading = false; if (win.style.display === 'flex' && pick.tab === 'board') renderWin(); }); }
+      const all = useServer ? serverBoard ?? [] : loadBoard(), rows = pick.filter === 'all' ? all : all.filter((r) => r.tier === pick.filter);
       body = `${rankBlock(bestOf(P.name))}
+        ${online ? `<div class="board-filter board-src" role="group" aria-label="Чей рейтинг"><button type="button" class="btn${pick.src === 'server' ? ' gold' : ''}" data-src="server">Все игроки сервера</button><button type="button" class="btn${pick.src === 'local' ? ' gold' : ''}" data-src="local">Этот компьютер</button></div>` : ''}
         <div class="board-filter" role="group" aria-label="Сложность">${[['all', 'Все'], ...TIERS.map((t) => [t.id, t.name])].map(([id, n]) => `<button type="button" class="btn${pick.filter === id ? ' gold' : ''}" data-f="${id}">${n}</button>`).join('')}</div>
         ${rows.length ? `<div class="board-scroll"><table class="siege-board">${boardHead}<tbody>${boardRows(rows.slice(0, 20))}</tbody></table></div>`
-          : '<p class="board-empty">Здесь пока пусто. Отбейте хотя бы одну волну в «Защите замка», и забег появится в таблице.</p>'}
-        <p class="board-foot">Очки: 100 за волну, 500 за победу, до 250 за целый замок, до 150 за целые ворота и до 300 за скорость. На героической сложности очки ×1,6, в кошмаре ×2,4. Таблица общая для всех героев на этом компьютере.</p>`;
+          : `<p class="board-empty">${online && pick.src === 'server' && boardLoading ? 'Загружаю общий рейтинг…' : 'Здесь пока пусто. Отбейте хотя бы одну волну в «Защите замка», и забег появится в таблице.'}</p>`}
+        <p class="board-foot">Очки: 100 за волну, 500 за победу, до 250 за целый замок, до 150 за целые ворота и до 300 за скорость. На героической сложности очки ×1,6, в кошмаре ×2,4. ${online ? 'Рейтинг сервера общий для всех игроков, забеги вдвоём записаны с именами обоих.' : 'Таблица общая для всех героев на этом компьютере. Общий рейтинг появится, когда игра открыта через игровой сервер.'}</p>`;
     } else {
       body = `<section class="skin-well trial">
           <header><h4>Защита замка</h4><span>${C.waves.length} волн · соло</span></header>
           <p>Отразите ${C.waves.length} волн и сохраните замок гарнизона. Ворота держат первый удар, лазутчики обходят стену с востока, последним приходит вождь орды.</p>
           ${tierCards('castle')}
-          <div class="trial-go"><button type="button" class="btn gold" data-a="solo" ${can ? '' : 'disabled'}>Начать: ${tierById(pick.castle).name}</button><span>${can ? '' : why}</span></div>
+          ${coopBlock()}
+          <div class="trial-go"><button type="button" class="btn gold" data-a="solo" ${can && W.coop?.role !== 'guest' ? '' : 'disabled'}>${W.coop?.paired() && W.coop.role === 'host' ? 'Начать вдвоём' : 'Начать'}: ${tierById(pick.castle).name}</button><span>${W.coop?.role === 'guest' && W.coop.paired() ? 'Оборону начинает хозяин комнаты' : can ? '' : why}</span></div>
         </section>
         <section class="skin-well trial">
           <header><h4>Костяные чертоги</h4><span>100 скелетов и босс</span></header>
           <p>Сто скелетов в залах и коридорах, затем Повелитель костей. На время спуска открыты все умения класса.</p>
           ${tierCards('dng')}
           <div class="trial-go"><button type="button" class="btn gold" data-a="dng" ${canD ? '' : 'disabled'}>Спуститься: ${tierById(pick.dng).name}</button><span>${canD ? '' : why}</span></div>
-        </section>`;
+        </section>
+        <section class="skin-well trial">
+          <header><h4>Глубинные выработки</h4><span>90 врагов и босс</span></header>
+          <p>Дробильня, рудный зал, плавильня и затопленный забой, полные взбесившихся гномов и рудных огоньков. В конце — Владыка горна в своей кузне: огненные лужи, удар по земле и искры-помощники.</p>
+          ${tierCards('mines')}
+          <div class="trial-go"><button type="button" class="btn gold" data-a="mines" ${canD ? '' : 'disabled'}>Спуститься: ${tierById(pick.mines).name}</button><span>${canD ? '' : why}</span></div>
+        </section>${W.chess?.card(pick.chess, here) ?? ''}${W.rift?.card(here, () => { if (win.style.display === 'flex' && pick.tab === 'trials') renderWin(); }) ?? ''}`;
     }
     win.innerHTML = `<header class="trials-head"><h3>Подземелья</h3><button type="button" class="x" data-a="close" aria-label="Закрыть">×</button></header>${tabs}<div class="trials-body">${body}</div>`;
   }
@@ -447,35 +478,50 @@ export function initCastle(W) {
     const a = b.dataset.a;
     if (b.dataset.tab) { pick.tab = b.dataset.tab; renderWin(); sfx.play('click'); }
     else if (b.dataset.f) { pick.filter = b.dataset.f; renderWin(); }
+    else if (b.dataset.src) { pick.src = b.dataset.src; serverBoard = null; renderWin(); }
+    else if (a === 'co-create') W.coop?.create();
+    else if (a === 'co-join') W.coop?.join(win.querySelector('#co-code')?.value);
+    else if (a === 'co-leave') { W.coop?.leave(); renderWin(); }
     else if (b.dataset.tier) { pick[b.dataset.mode] = b.dataset.tier; renderWin(); sfx.play('click'); }
     else if (a === 'close') closeWindow();
     else if (a === 'solo') { closeWindow(); enter(pick.castle); }
-    else if (a === 'dng') { closeWindow(); W.dungeon?.enter(pick.dng); }
+    else if (a === 'dng') { closeWindow(); W.dungeon?.enter(pick.dng, 'bones'); }
+    else if (a === 'mines') { closeWindow(); W.dungeon?.enter(pick.mines, 'mines'); }
+    else if (a === 'chess') { closeWindow(); W.chess?.enter(pick.chess); }
+    else if (a === 'rift') { closeWindow(); W.rift?.enter(); }
   });
   window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && win.style.display !== 'none' && win.style.display) { closeWindow(); ev.stopPropagation(); } }, true);
+  win.addEventListener('keydown', (ev) => { if (ev.target.id !== 'co-code') return; ev.stopPropagation(); if (ev.key === 'Enter') W.coop?.join(ev.target.value); });      // буквы кода не управляют героем
   { const menu = document.getElementById('menu'); if (menu) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Подземелья'; b.addEventListener('click', () => openWindow(false)); const help = menu.querySelector('[data-win="help"]'); menu.insertBefore(b, help ?? null); } }
 
   // ----- комендант у казармы -----
   const NPC = { x: 68.8, z: -27.6 };
   let npcActor = null;
   try { npcActor = new Actor('npc_knight'); npcActor.root.position.set(NPC.x, 0, NPC.z); npcActor.root.rotation.y = Math.atan2(-1, 0.35); scene.add(npcActor.root); } catch (err) { console.warn('Комендант не появился:', err); }
+  if (npcActor) world.cityNpcs.push({ ...NPC, actor: npcActor,
+    def: { id: 'ratmir', name: 'Комендант Ратмир', title: 'Защита замка', role: 'castle_npc' } });
   world.obst.add(NPC.x, NPC.z, 0.8);
   W.clickable({ kind: 'castle_npc', x: NPC.x, z: NPC.z, reach: 3.4 }, NPC.x, NPC.z, 1.3, 3);
 
   // ----- вход, старт, итог, повтор, выход -----
-  async function enter(tier) {
-    if (G.castle || G.dng || st.building) return;
-    if (tier && tierOpen(P, 'castle', tier)) st.tier = tier;
+  async function enter(tier, asGuest = false) {
+    if (G.castle || G.dng || G.chess || st.building) return;
+    if (asGuest) st.tier = tierById(tier).id;                 // напарник идёт на сложность хозяина, даже если сам её ещё не открыл
+    else if (tier && tierOpen(P, 'castle', tier)) st.tier = tier;
+    st.guest = !!asGuest;
     ui.closeAll?.();
     if (!st.built) { ui.banner('Гарнизон открывает ворота замка…'); st.building = build(); try { await st.building; } catch (err) { console.warn('Замок не собрался:', err); ui.log('Замок не загрузился.'); st.building = null; return; } st.building = null; }
     st.back = { x: P.pos.x, z: P.pos.z };
     G.castle = true;
     reset();
-    ui.refresh?.(); ui.banner(`Защита замка · ${curTier().name}`);
-    ui.log('Осмотрите двор и начните оборону у замка. Ворота на севере, калитка на востоке, выход в город за спиной.');
+    ui.refresh?.(); ui.banner(`Защита замка · ${curTier().name}${W.coop?.paired() ? ' · вдвоём' : ''}`);
+    if (st.guest) ui.log(`Совместная осада: оборону ведёт ${esc(W.coop?.mate?.name ?? 'хозяин')}. Враги общие, бейте любого — урон засчитывается.`);
+    else ui.log('Осмотрите двор и начните оборону у замка. Ворота на севере, калитка на востоке, выход в город за спиной.');
+    if (!st.guest) W.coop?.hostStart(st.tier);                 // напарника переносит в замок вместе с хозяином
   }
+  const enterGuest = (tier) => { if (G.castle) exit(true); enter(tier, true); };
   function reset() {
-    clearMobs(); restoreGate();
+    clearMobs(); restoreGate(); W.coop?.clearPuppets(); st.gateBroken = false;
     st.phase = 'ready'; st.wave = 0; st.t = 0; st.pending = []; st.rewarded = false; st.rewardNow = false; st.reached = 0; st.cleared = 0; st.kills = 0; st.time = 0;
     P.pos.set(X(START.x), 0, Z(START.z)); P.hasMove = false; P.target = null; P.interact = null;
     W.focus.copy(P.pos);                                     // камера сразу над двором, без пролёта через весь мир
@@ -484,10 +530,10 @@ export function initCastle(W) {
     lastOk.copy(P.pos);
     hud.style.display = 'block'; result.style.display = 'none'; showHud();
   }
-  function begin() { if (!G.castle || st.phase !== 'ready') return; startBtn.style.display = 'none'; startWave(0); }
+  function begin() { if (!G.castle || st.phase !== 'ready' || st.guest) return; startBtn.style.display = 'none'; startWave(0); }
   // Гарантированная вещь за победу на высокой сложности: в сумку, а если сумка полна, продаётся сразу
   function givePrize(q) {
-    const g = rollGear(Math.min(P.level + 1, 10), P.clsId); if (!g) return null;
+    const g = rollGear(Math.min(P.level + 1, 40), P.clsId); if (!g) return null;
     const it = W.makeItem(g.id, Math.max(q, g.q));
     if (P.bag.length >= CONFIG.bagSize) { const sold = 150 * (it.q + 1); P.coins += sold; return { name: it.name, q: it.q, sold }; }
     P.bag.push(it); return { name: it.name, q: it.q };
@@ -510,7 +556,10 @@ export function initCastle(W) {
     }
     const rec = { hero: P.name, cls: P.clsId, tier: t.id, waves: st.cleared, won, time: Math.round(st.time), kills: st.kills, keep: +st.banner.toFixed(2), gate: st.gateDown ? 0 : +st.gate.toFixed(2), date: Date.now() };
     rec.score = siegeScore(rec); rec.grade = siegeGrade({ ...rec, total: C.waves.length });
+    if (W.coop?.paired()) rec.duo = W.coop.mate.name;
     const res = st.cleared > 0 ? addRecord(rec) : { place: null, best: false, board: loadBoard(), id: null };
+    if (st.cleared > 0 && online) boardPost(rec).then((r) => { if (r?.place) ui.log(`Забег в общем рейтинге сервера: место ${r.place}.`); serverBoard = null; });
+    W.coop?.hostEnd(won, why, reward);
     W.daily?.track('castle_wave', st.cleared, true);
     if (won) W.daily?.track('castle_win', 1);
     W.save();
@@ -518,10 +567,11 @@ export function initCastle(W) {
     showHud(); showResult(won, why, { ...res, score: rec.score, grade: rec.grade, reward, bestRec: bestOf(P.name) });
     st.last = { rec, res, reward };
   }
-  function retry() { if (!G.castle) { enter(); return; } reset(); }
+  function retry() { if (st.guest) { leave(); return; } if (!G.castle) { enter(); return; } reset(); }
   function exit(silent) {
     if (!G.castle) return;
     G.castle = false;
+    if (st.guest) { st.guest = false; W.coop?.clearPuppets(); } else W.coop?.hostLeave();
     clearMobs(); st.phase = 'off'; st.pending = [];
     hud.style.display = 'none'; startBtn.style.display = 'none';
     if (!silent) { result.style.display = 'none'; if (P.dead) { P.dead = false; P.actor.revive?.(); P.hp = P.stats.maxHp; P.mp = P.stats.maxMp; } P.pos.set(st.back.x + 1.5, 0, st.back.z + 2); P.hasMove = false; P.target = null; P.interact = null; W.focus.copy(P.pos); ui.banner('Вы вернулись в город'); }
@@ -535,8 +585,15 @@ export function initCastle(W) {
   function update(dt) {
     if (npcActor && Math.abs(W.focus.x - NPC.x) < 70 && Math.abs(W.focus.z - NPC.z) < 70) npcActor.update(dt);
     if (!G.castle) return;
+    W.coop?.tick(dt);                                        // совместная осада: снимки и место напарника (js/coop.js)
+    const duo = W.coop?.paired() && (st.guest || W.coop.mateAlive());
+    if (duo && P.dead && P.respawnT < 0.4) {                 // вдвоём павший встаёт у замка, пока жив напарник
+      P.dead = false; P.respawnT = 0; P.actor.revive?.(); P.hp = P.stats.maxHp * 0.5; P.mp = P.stats.maxMp * 0.5;
+      P.pos.set(X(START.x), 0, Z(START.z)); lastOk.copy(P.pos); P.invuln = 2; ui.banner('Вы снова в строю');
+    }
     if (Math.hypot(P.pos.x - C.ox, P.pos.z - C.oz) > 300) { exit(true); return; }           // героя унесло (возрождение у костра, телепорт)
     if (allowed(P.pos.x, P.pos.z)) lastOk.copy(P.pos); else { P.pos.copy(lastOk); P.hasMove = false; }
+    if (st.guest) { startBtn.style.display = 'none'; if (++tick % 6 === 0) showHud(); return; }
     st.alive = alive(); st.guards = st.alive.filter((e) => e.role === 'guard'); st.fighters = st.alive.filter((e) => e.role !== 'healer' && e.role !== 'necro' && !e.owner2).length;
     for (const e of st.alive) drive(e, dt);
     startBtn.style.display = st.phase === 'ready' && Math.hypot(P.pos.x - X(BANNER.x), P.pos.z - Z(BANNER.z)) < 13 ? 'block' : 'none';
@@ -547,7 +604,7 @@ export function initCastle(W) {
         if (!g.done && st.t >= (g.delay || 0)) { g.done = true; spawnGroup(g); }
       }
       st.pending = st.pending.filter((g) => !g.done);
-      if (P.dead) finish(false, 'Герой пал в бою');
+      if (P.dead && !W.coop?.mateAlive()) finish(false, W.coop?.paired() ? 'Оба героя пали в бою' : 'Герой пал в бою');
       else if (!st.pending.length && !alive().length) {
         if (st.wave >= C.waves.length - 1) finish(true, `Все ${C.waves.length} волн отражены, замок гарнизона уцелел`);
         else {
@@ -559,7 +616,7 @@ export function initCastle(W) {
       }
     } else if (st.phase === 'pause') {
       st.t += dt;
-      if (P.dead) finish(false, 'Герой пал в бою');
+      if (P.dead && !W.coop?.mateAlive()) finish(false, W.coop?.paired() ? 'Оба героя пали в бою' : 'Герой пал в бою');
       else if (st.t >= C.pause) startWave(st.wave + 1);
     }
     if (st.phase === 'fight' || st.phase === 'pause') st.time += dt;
@@ -592,7 +649,28 @@ export function initCastle(W) {
     if (st.phase === 'ready') return { x: X(BANNER.x), z: Z(BANNER.z + KEEP.r + 1.5) };
     let best = null, bd = 1e9; for (const e of alive()) { const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e.pos; } } return best;
   }
-  api = { enter, exit, leave, update, begin, retry, finish, openWindow, onKill, target, drawMini, breakGate, spawn: spawnGroup, state: st, config: C };
+  // Итог у напарника: награда по сложности хозяина, своя запись в рейтинг
+  function guestEnd(won, why, waves, tier) {
+    if (!G.castle || !st.guest) return;
+    st.phase = won ? 'won' : 'lost'; st.cleared = waves; st.tier = tierById(tier).id;
+    const t = curTier(); let reward = null;
+    if (won) {
+      const r = C.reward, i = TIERS.indexOf(t);
+      reward = { coins: Math.round(r.coins * t.reward), xp: Math.round(r.xp * t.reward), sp: Math.round(r.sp * t.reward), item: t.prize >= 0 ? givePrize(t.prize) : null };
+      P.coins += reward.coins; W.gainXp(reward.xp, reward.sp);
+      if (markWon(P, 'castle', t.id) && TIERS[i + 1]) reward.unlock = TIERS[i + 1].name;
+      sfx.play('quest');
+    }
+    const rec = { hero: P.name, cls: P.clsId, tier: t.id, waves, won, time: Math.round(st.time), kills: st.kills, keep: +st.banner.toFixed(2), gate: st.gateDown ? 0 : +st.gate.toFixed(2), date: Date.now(), duo: W.coop?.mate?.name ?? null };
+    rec.score = siegeScore(rec); rec.grade = siegeGrade({ ...rec, total: C.waves.length });
+    const res = waves > 0 ? addRecord(rec) : { place: null, best: false, board: loadBoard(), id: null };
+    if (waves > 0 && online) boardPost(rec);
+    W.save();
+    ui.banner(won ? 'Замок выстоял' : 'Оборона пала');
+    showHud(); showResult(won, why || '', { ...res, score: rec.score, grade: rec.grade, reward, bestRec: bestOf(P.name) });
+  }
+  const coopChanged = () => { if (win.style.display === 'flex') renderWin(); };
+  api = { enter, enterGuest, guestEnd, coopChanged, exit, leave, update, begin, retry, finish, openWindow, onKill, target, drawMini, breakGate, spawn: spawnGroup, state: st, config: C };
   W.castle = api; W.castleUpdate = update;
   if (window.__game) window.__game.castle = api;             // для проверок из консоли и tools/smoke.mjs
   return api;

@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { makeSkillFx } from '../skillfx.js';
 import { CONFIG, SKILLS, islandR } from '../data.js';
+import { onMainland } from '../mainland-data.js';
+import { skillCost, paysHp, scaleSkill } from '../talents.js';
 
 export async function initHero(W) {
   const { rand, dist2, world, vfx, sfx, G, cls, P, recalc, fireById, inCity, inSafe, ui, inShape, telegraph, floatAt, damageEnemy, P_RADIUS } = W;
@@ -16,11 +18,14 @@ export async function initHero(W) {
 function damagePlayer(amount, quiet = false) {
   if (P.dead || inSafe(P.pos)) return;
   if (P.invuln > 0) { if (!quiet) floatAt(P.pos, 2.8, 'Уклонение', 'xp'); return; }
-  const dmg = Math.max(1, Math.round(amount * rand(0.9, 1.1) * 100 / (100 + P.stats.def)));
+  const T = P.stats.T ?? {};                                 // древо талантов: снижение урона и «Разум над телом»
+  let dmg = Math.max(1, Math.round(amount * rand(0.9, 1.1) * 100 / (100 + P.stats.def) * (1 - Math.min(0.6, T.dmgRed || 0))));
+  if (T.mindShield && P.mp > 0) { const m = Math.min(P.mp, dmg * T.mindShield); P.mp -= m; dmg = Math.max(1, Math.round(dmg - m)); }
+  dmg = W.agathions?.absorb(dmg) ?? dmg;
   P.hp -= dmg;
   P.combatT = 5; P.resting = null;
-  floatAt(P.pos, 2.8, `-${dmg}`, 'hurt');
-  if (!quiet) {
+  floatAt(P.pos, 2.8, dmg ? `-${dmg}` : 'Щит агатиона', dmg ? 'hurt' : 'xp');
+  if (!quiet && dmg) {
     P.actor.flash();
     vfx.burst(P.pos, { n: 8, y: 1.3, color: [2.4, 0.4, 0.3], speed: 4, up: 3, life: 0.35, size: 0.3 });
     vfx.kick(0.2); sfx.play('hurt'); ui.hurt();
@@ -32,6 +37,7 @@ function damagePlayer(amount, quiet = false) {
     sfx.play('death');
     ui.log('<span class="bad">Вы пали в бою.</span>');
   }
+  return dmg;
 }
 function respawn() {
   P.dead = false;
@@ -53,26 +59,37 @@ function aimDir() {
 const busy = () => P.dead || P.lock > 0 || P.dashT > 0;
 const hitAll = (shape, pos, d, mult, opts) => {
   W.breakables?.hit(shape, pos, d);                         // умение задевает бочки и ящики (js/breakables.js)
-  for (const e of G.enemies) if (e.actor && e.state !== 'dead' && inShape(shape, pos, d, e.pos, e.tpl.radius)) damageEnemy(e, mult, opts);
+  for (const e of G.enemies) if (e.actor && e.state !== 'dead' && inShape(shape, pos, d, e.pos, e.tpl.radius)) damageEnemy(e, mult, { skill: true, ...opts, from: pos });
 };
 
 function castSkill(id) {
-  const s = SKILLS[id];
+  const s = scaleSkill(P, SKILLS[id]), T = P.stats.T ?? {}, cost = skillCost(P, s), blood = paysHp(P);
   if (!P.skills.includes(id)) { ui.log(`Умение «${s.name}» ещё не изучено. Наставник в городе обучает за SP.`); return; }
-  if (busy() || (P.cds[id] || 0) > 0) return;
+  if (busy() && !P.dead) { if ((P.cds[id] || 0) <= 0.35) P.queued = { id, t: Math.max(0.4, P.lock + P.dashT + 0.25) }; return; }      // нажато во время замаха или кувырка: сработает сразу после
+  if ((P.cds[id] || 0) > 0) return;
+  P.queued = null;
   if (inCity(P.pos)) { floatAt(P.pos, 2.8, 'Мирная зона', 'xp'); return; }
-  if (P.mp < s.mp) { floatAt(P.pos, 2.8, 'Мало маны', 'xp'); return; }
+  if (blood ? P.hp <= cost + 1 : P.mp < cost) { floatAt(P.pos, 2.8, blood ? 'Мало здоровья' : 'Мало маны', 'xp'); return; }
+  let groundTarget;
+  if (s.type === 'ground') {
+    const dx = G.cursor.x - P.pos.x, dz = G.cursor.z - P.pos.z;
+    const k = Math.min(1, s.castRange / (Math.hypot(dx, dz) || 1));
+    groundTarget = { x: P.pos.x + dx * k, z: P.pos.z + dz * k };
+    if (world.obst.blocksAttack(P.pos, groundTarget)) { floatAt(P.pos, 2.8, 'Путь преграждён', 'xp'); return; }
+  }
   const dir = aimDir().clone();
-  P.mp -= s.mp;
-  P.cds[id] = s.cd;
+  if (blood) P.hp -= cost; else P.mp -= cost;
+  P.cds[id] = s.cd / Math.max(0.3, 1 + (T.cdr || 0));
+  (P.cdMax ??= {})[id] = P.cds[id];
   P.hasMove = false; P.resting = null; P.interact = null;
   if (s.type === 'cone') {
     const shape = { shape: 'cone', range: s.range, angle: s.angle }, at = { x: P.pos.x, z: P.pos.z };
     P.lock = 0.3;
     P.actor.attack(0.14);
-    sfx.play('swing');
+    sfx.play(P.actor.actions?.draw ? 'draw' : 'swing');
     G.timers.push({ t: 0.14, fn() {                           // звук, эффект и урон приходят в момент удара
       if (!skillFx('cone', s, at, dir)) { vfx.slash(at, dir, s.range, s.angle, s.color ?? 0xffa53a, 0.32); vfx.slash(at, dir, s.range * 0.8, s.angle * 0.8, 0xfff0c0, 0.24, 1.5); vfx.kick(0.15); }
+      if (P.actor.actions?.draw) sfx.play('shoot');
       hitAll(shape, at, dir, s.mult, { stun: s.stun });
     } });
   } else if (s.type === 'charge') {
@@ -91,11 +108,10 @@ function castSkill(id) {
     P.actor.attack(s.hits * s.interval * 0.45, 'spin');
   } else if (s.type === 'ground') {
     const shape = { shape: 'circle', radius: s.radius };
-    const dx = G.cursor.x - P.pos.x, dz = G.cursor.z - P.pos.z, d = Math.hypot(dx, dz);
-    const k = d > s.castRange ? s.castRange / d : 1, at = { x: P.pos.x + dx * k, z: P.pos.z + dz * k };
+    const at = groundTarget;
     P.lock = 0.45;
     P.actor.attack(s.delay * 0.7, 'smash');
-    sfx.play('swing');
+    sfx.play(P.actor.actions?.draw ? 'draw' : 'swing');
     skillFx('groundcast', s, at);
     telegraph(shape, at, null, s.delay, s.color ?? 0xffc45a, (t) => {
 if (!skillFx('ground', s, t.pos)) {
@@ -117,18 +133,19 @@ if (!skillFx('ground', s, t.pos)) {
 }
 
 function dash() {
-  if (busy() || P.dashCd > 0) return;
+  if (P.dead || P.dashT > 0 || P.dashCd > 0) return;            // кувырок прерывает замах умения и обычный удар
+  if (P.lock > 0) { P.lock = 0; P.actor.endAttack?.(); }
   const dir = aimDir(), c = CONFIG.dash;
   P.dashDir.copy(dir); P.dashT = c.time; P.dashSpeed = c.distance / c.time;
   P.invuln = Math.max(P.invuln, c.time + 0.14);
-  P.dashCd = c.cd;
+  P.dashCd = c.cd * Math.max(0.3, 1 - (P.stats.T?.dashCd || 0)); P.dashCdMax = P.dashCd;
   P.hasMove = false; P.resting = null; P.interact = null; P.pending = null;
   P.actor.attack(c.time * 0.5, 'dodge');
   sfx.play('dash');      // след рывка: пыль из js/look.js и js/roll.js
 }
 
 function usePotion(kind = 'hp') {
-  const c = CONFIG.potion[kind], hp = kind === 'hp';
+  const c0 = CONFIG.potion[kind], hp = kind === 'hp', c = { ...c0, heal: c0.heal * (1 + (P.stats.T?.potion || 0)) };
   if (P.dead || (hp ? P.hpPotions < 1 || P.potionCd > 0 || P.hp >= P.stats.maxHp : P.mpPotions < 1 || P.mpPotionCd > 0 || P.mp >= P.stats.maxMp)) return;
   if (hp) { P.hpPotions--; P.potionCd = c.cd; const v = Math.round(P.stats.maxHp * c.heal); P.hp = Math.min(P.stats.maxHp, P.hp + v); floatAt(P.pos, 2.8, `+${v}`, 'heal'); }
   else { P.mpPotions--; P.mpPotionCd = c.cd; const v = Math.round(P.stats.maxMp * c.heal); P.mp = Math.min(P.stats.maxMp, P.mp + v); floatAt(P.pos, 2.8, `+${v} маны`, 'xp'); }
@@ -140,7 +157,7 @@ function usePotion(kind = 'hp') {
 function stepPlayer(target, dt) {
   const dx = target.x - P.pos.x, dz = target.z - P.pos.z, d = Math.hypot(dx, dz);
   if (d < 0.01) return false;
-  const step = Math.min(P.stats.speed * dt, d);
+  const step = Math.min(P.stats.speed * (P.slowT > 0 ? 0.6 : 1) * dt, d);      // ледяная элита замедляет (js/elites.js)
   P.pos.x += (dx / d) * step; P.pos.z += (dz / d) * step;
   P.actor.root.rotation.y = Math.atan2(dx, dz);
   return true;
@@ -152,7 +169,9 @@ function updatePlayer(dt) {
   P.dashCd = Math.max(0, P.dashCd - dt);
   P.potionCd = Math.max(0, P.potionCd - dt); P.mpPotionCd = Math.max(0, P.mpPotionCd - dt);
   P.invuln = Math.max(0, P.invuln - dt);
+  if (P.slowT > 0) { P.slowT -= dt; if (Math.random() < 0.3) vfx.emit(P.pos.x + rand(-0.5, 0.5), rand(0.2, 1.8), P.pos.z + rand(-0.5, 0.5), 0, -0.4, 0, 0.6, 0.25, 1.2, 2.0, 2.6); }
   P.lock = Math.max(0, P.lock - dt);
+  if (P.queued) { P.queued.t -= dt; if (P.queued.t <= 0) P.queued = null; else if (!busy() && (P.cds[P.queued.id] || 0) <= 0) { const id = P.queued.id; P.queued = null; castSkill(id); } }
   P.combatT = Math.max(0, P.combatT - dt);
   P.atkTimer -= dt;
   if (P.rageT > 0) { P.rageT -= dt; if (P.rageT <= 0) recalc(); else if (Math.random() < 0.4) vfx.emit(P.pos.x + rand(-0.5, 0.5), rand(0.3, 2), P.pos.z + rand(-0.5, 0.5), 0, 2, 0, 0.5, 0.3, 2.6, 0.5, 0.2); }
@@ -165,7 +184,8 @@ function updatePlayer(dt) {
   }
 
   // восстановление: мана всегда, здоровье медленно вне боя; у костра по выбору «Отдохнуть»
-  P.mp = Math.min(s.maxMp, P.mp + 2.5 * dt);
+  P.mp = Math.min(s.maxMp, P.mp + (2.5 + (s.T?.mpRegen || 0)) * dt);
+  if (s.T?.hpRegen) P.hp = Math.min(s.maxHp, P.hp + s.maxHp * s.T.hpRegen * dt);      // древо талантов: заживление и в бою
   if (P.resting) {
     const f = fireById(P.resting);
     if (dist2(P.pos, f) > CONFIG.rest.radius || P.combatT > 0) { P.resting = null; ui.log('Отдых прерван.'); }
@@ -174,7 +194,7 @@ function updatePlayer(dt) {
       if (Math.random() < 0.25) vfx.emit(P.pos.x + rand(-0.6, 0.6), 0.2, P.pos.z + rand(-0.6, 0.6), 0, 1.6, 0, 0.9, 0.25, 0.6, 2.2, 0.8);
       if (P.hp >= s.maxHp && P.mp >= s.maxMp) { P.resting = null; ui.log('Вы полностью отдохнули.'); }
     }
-  } else if (P.combatT <= 0) P.hp = Math.min(s.maxHp, P.hp + s.maxHp * 0.006 * dt);
+  } else if (P.combatT <= 0 && !s.T?.noRegen) P.hp = Math.min(s.maxHp, P.hp + s.maxHp * 0.006 * dt);
 
   if (P.channel) {
     const c = P.channel, sk = c.skill;
@@ -194,10 +214,11 @@ function updatePlayer(dt) {
     if (P.pending.t <= 0) {
       const t = P.pending.target;
       P.pending = null;
-      if (t.state !== 'dead' && dist2(P.pos, t.pos) <= s.range + t.tpl.radius + 1.2) {
+      if (t.state !== 'dead' && dist2(P.pos, t.pos) <= s.range + t.tpl.radius + 1.2 && !world.obst.blocksAttack(P.pos, t.pos)) {
         { const dx = t.pos.x - P.pos.x, dz = t.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; aim.set(dx / d, 0, dz / d);
           if (cls.ranged) vfx.streak(P.pos, aim, d, 0.35, cls.ranged, 0.22); else vfx.slash(P.pos, aim, s.range + 1, 1.5, 0xfff0d0, 0.16); }      // след обычного удара
-        damageEnemy(t, 1);
+        if (P.actor.actions?.draw) sfx.play('shoot');           // тетива спущена
+        damageEnemy(t, 1, { basic: true });
         if (!cls.ranged) W.breakables?.hit({ shape: 'cone', range: s.range + 1, angle: 1.5 }, P.pos, aim);      // обычный удар ломает предметы рядом
       }
     }
@@ -206,7 +227,11 @@ function updatePlayer(dt) {
   let moving = false;
   if (P.dashT > 0) {
     P.dashT -= dt;
-    P.pos.x += P.dashDir.x * P.dashSpeed * dt; P.pos.z += P.dashDir.z * P.dashSpeed * dt;
+    const dx = P.dashDir.x * P.dashSpeed * dt, dz = P.dashDir.z * P.dashSpeed * dt;
+    const cover = world.obst.firstCover(P.pos, { x: P.pos.x + dx, z: P.pos.z + dz });
+    const step = cover < 1 ? Math.max(0, cover - .02) : 1;
+    if (cover < 1) P.dashT = 0;
+    P.pos.x += dx * step; P.pos.z += dz * step;
     moving = true;
   } else if (P.lock <= 0) {
     if (P.path) {                                            // автопроход по точкам (проверочный замер пути)
@@ -219,16 +244,17 @@ function updatePlayer(dt) {
       const d = dist2(P.pos, t.pos), reach = s.range + t.tpl.radius;
       if (t.state === 'dead' || !t.actor) P.attackTarget = null;
       else if (d > reach) moving = stepPlayer(t.pos, dt);
+      else if (world.obst.blocksAttack(P.pos, t.pos)) { P.attackTarget = null; floatAt(P.pos, 2.8, 'Цель за преградой', 'xp'); }
       else {
         if (!P.channel) P.actor.root.rotation.y = Math.atan2(t.pos.x - P.pos.x, t.pos.z - P.pos.z);
         if (P.atkTimer <= 0 && !P.pending) {
           if (inCity(P.pos)) { P.attackTarget = null; floatAt(P.pos, 2.8, 'Мирная зона', 'xp'); }
-          else { P.atkTimer = s.attackInterval; P.actor.attack(s.hitDelay); sfx.play('swing'); P.pending = { t: s.hitDelay, target: t }; }
+          else { P.atkTimer = s.attackInterval; P.actor.attack(s.hitDelay); sfx.play(P.actor.actions?.draw ? 'draw' : cls.ranged ? 'cast' : 'swing'); P.pending = { t: s.hitDelay, target: t }; }
         }
       }
     } else if (it) {
       if (dist2(P.pos, it) > it.reach) moving = stepPlayer(it, dt);
-      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else if (it.kind === 'tport') W.portalUse(it.portal); else if (it.kind === 'castle_npc') W.castle.openWindow(true); else if (it.kind === 'castle_exit') W.castle.leave(); else if (it.kind === 'castle_banner') W.castle.begin(); else if (it.kind === 'stable') W.mount?.atStable(); else if (it.kind === 'breakable') W.breakables?.smash(it); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
+      else { P.interact = null; P.hasMove = false; P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); if (it.kind === 'node') W.startGather(it); else if (it.kind === 'portal') W.dungeon.exit(); else if (it.kind === 'tport') W.portalUse(it.portal); else if (it.kind === 'castle_npc') W.castle.openWindow(true); else if (it.kind === 'castle_exit') W.castle.leave(); else if (it.kind === 'castle_banner') W.castle.begin(); else if (it.kind === 'stable') W.mount?.atStable(); else if (it.kind === 'stash') { W.stash?.open(); sfx.play('click'); } else if (it.kind === 'chapter') it.use?.(); else if (it.kind === 'breakable') W.breakables?.smash(it); else { ui.openDialog(it); sfx.play('click'); W.storyTalk(it); } }
     } else if (P.hasMove) {
       if (dist2(P.pos, P.move) < 0.25) P.hasMove = false;
       else moving = stepPlayer(P.move, dt);
@@ -238,9 +264,11 @@ function updatePlayer(dt) {
 
   world.obst.push(P.pos, P_RADIUS);
   const lim = islandR(Math.atan2(P.pos.z, P.pos.x)) - 4, r = Math.hypot(P.pos.x, P.pos.z);
-  if (r > lim && !G.dng && !G.castle) { P.pos.x *= lim / r; P.pos.z *= lim / r; }
+  if (P.pos.x < -4500) {                                   // Большая земля: не дальше её берега (js/mainland-data.js)
+    if (onMainland(P.pos.x, P.pos.z, 6)) (W.lastMainPos ??= P.pos.clone()).copy(P.pos); else if (W.lastMainPos) P.pos.copy(W.lastMainPos);
+  } else if (r > lim && !G.dng && !G.castle && !G.chess) { P.pos.x *= lim / r; P.pos.z *= lim / r; }
 
-  P.actor.setState(moving ? 'run' : 'idle');
+  P.actor.setState(moving ? 'run' : P.combatT > 0 && P.actor.actions?.aim ? 'aim' : 'idle');      // лучник в бою стоит с поднятым луком
   P.actor.update(dt);
 }
 }

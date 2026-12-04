@@ -1,6 +1,6 @@
 // ============================================================================
 //  ЛОШАДЬ. Конюшня на западе города, у воза с сеном. Подойти к лошади у коновязи, нажать F — герой садится верхом.
-//  После первой поездки конюх отдаёт лошадь герою: дальше её можно позвать и отпустить клавишей H где угодно на острове.
+//  Коня одалживают для поручения дозора. После доставки донесения Харальд отдаёт лошадь герою.
 //  Верхом герой бежит в полтора раза быстрее. Спешивается сам: в бою (ударил, получил удар, применил умение, рывок),
 //  в подземелье и в «Защите замка», при телепорте, отдыхе у костра, промысле и гибели.
 //
@@ -17,6 +17,7 @@ import { CONFIG } from './data.js';
 
 export const MOUNT = { speed: 1.5, scale: 5.2, seat: 2.18, file: 'art/mount-demo/horse.glb' };
 export const STABLE = { x: -40, z: 31, ry: Math.PI / 2 };     // лошадь у коновязи смотрит на восток, к дорожке
+const canRecallHorse = (P) => P.horse || (P.quests.city_courier?.s === 'active' && P.quests.city_courier.n >= 1);
 
 // ----- лошадь: скелет из кода -----
 function makeHorse(src) {
@@ -83,7 +84,9 @@ function start(W) {
     h.group.position.set(STABLE.x, 0, STABLE.z); h.group.rotation.y = STABLE.ry;
     scene.add(h.group); st.stableHorse = h;
     world.obst.add(STABLE.x, STABLE.z, 1.3);
-    W.clickable({ kind: 'stable', x: STABLE.x, z: STABLE.z, reach: 3.6, get mounted() { return st.mounted; }, get owned() { return !!P.horse; } }, STABLE.x, STABLE.z, 1.6, 2.6);
+    const stable = { kind: 'stable', x: STABLE.x, z: STABLE.z, reach: 3.6, get mounted() { return st.mounted; }, get owned() { return !!canRecallHorse(P); } };
+    W.storyNpc.stable = stable;
+    W.clickable(stable, STABLE.x, STABLE.z, 1.6, 2.6);
     // реквизит из города: сено и жердь коновязи, если набор города есть
     try {
       const town = (await loadProp('models/m_town.glb').catch(() => null))?.scene;
@@ -132,6 +135,8 @@ function start(W) {
   const can = () => !G.dng && !G.castle && !P.dead && P.combatT <= 0 && !P.channel;
   function mount(fromStable) {
     if (st.mounted || !st.lib) return false;
+    const courier = P.quests.city_courier;
+    if (!canRecallHorse(P) && !(fromStable && courier?.s === 'active')) return false;
     if (!can()) { ui.log(P.combatT > 0 ? 'В бою на лошадь не сесть.' : 'Здесь на лошадь не сесть.'); return false; }
     const model = P.actor.model, skel = model && skelOf(model);
     if (!skel) return false;
@@ -144,8 +149,12 @@ function start(W) {
     st.seatY = MOUNT.seat - ((hips ? hips.getWorldPosition(V2).y : 1.0) - rootY);
     st.mounted = true; P.mounted = true; st.last.copy(P.pos); st.amp = 0;
     P.attackTarget = null; P.resting = null; P.gather = null;
-    if (fromStable && !P.horse) { P.horse = true; ui.log('Конюх: «Лошадь теперь твоя. Позови её клавишей <b>H</b> где угодно на острове».'); W.save(); }
-    puff(); sfx.play('pick'); ui.banner('Верхом · скорость ×1,5');
+    if (fromStable && courier?.s === 'active' && courier.n < 1) {
+      courier.n = 1;
+      ui.log('Конюх: «Доставь донесение Харальду на Южную заставу. Если спешишься, позови коня клавишей H».');
+      W.save(); ui.refresh();
+    }
+    puff(); sfx.play('neigh'); ui.banner('Верхом · скорость ×1,5');
     return true;
   }
   function dismount(why) {
@@ -162,7 +171,7 @@ function start(W) {
   const puff = () => vfx.burst(P.pos, { n: 14, y: 0.2, color: [0.62, 0.52, 0.4], speed: 3, up: 1.2, life: 0.8, size: 0.6, grav: -0.2, radius: 1.2 });
   function toggle() {
     if (st.mounted) { dismount(''); return; }
-    if (!P.horse) { ui.log('Своей лошади пока нет. Конюшня — на западе города, у воза с сеном.'); return; }
+    if (!canRecallHorse(P)) { ui.log('Возьмите коня для поручения у коновязи на западе Причала Ветров.'); return; }
     mount(false);
   }
   function atStable() {
@@ -195,10 +204,12 @@ function start(W) {
     if (fight) return dismount('Вы спешились, чтобы сражаться.');
     if (P.resting || P.gather) return dismount('');
     // скорость и поза
-    P.stats.speed = CONFIG.heroSpeed * MOUNT.speed;
+    P.stats.speed = (P.stats.runSpeed ?? CONFIG.heroSpeed) * MOUNT.speed;
     const speed = dt > 0 ? moved / dt : 0, target = Math.min(1, speed / (CONFIG.heroSpeed * MOUNT.speed * 0.8));
     st.amp += (target - st.amp) * Math.min(1, dt * 6);
+    const ph0 = st.phase;
     st.phase += dt * Math.PI * 2 * (0.6 + 1.32 * st.amp);
+    if (st.amp > 0.25 && Math.floor(st.phase / Math.PI) !== Math.floor(ph0 / Math.PI)) sfx.play('hoof');      // стук копыт на каждый полушаг
     st.ride.animate(st.phase, st.amp, st.t);
     const bob = Math.sin(st.phase - 0.5) * 0.15 * st.amp;
     st.ride.seat.position.y = 0.16 * st.amp + bob;

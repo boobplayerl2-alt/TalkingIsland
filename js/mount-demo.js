@@ -3,6 +3,7 @@ import { loadProp } from './assets.js';
 import { TRAIL } from './data.js';
 import { groundH, heroU, windU } from './terrain.js';
 import { buildWorld, makeSkyEnvironment } from './world.js';
+import { createHeroNameplate } from './hero-nameplate.js';
 
 const canvas = document.querySelector('canvas'), status = document.getElementById('status');
 const tau = Math.PI * 2;
@@ -131,6 +132,7 @@ async function playDemo() {
     reins.push({ side, line, hand: rider.getObjectByName(side > 0 ? 'handl' : 'handr') });
   }
   const camera = new THREE.PerspectiveCamera(33, 1, .2, 180);
+  const updateNameplate = createHeroNameplate(canvas, camera);
   const route = new THREE.CatmullRomCurve3(TRAIL.slice(4, 16).map(([x, z]) => new THREE.Vector3(x, 0, z)));
   const point = new THREE.Vector3(), ahead = new THREE.Vector3(), view = new THREE.Vector3();
   const grip = new THREE.Vector3(), bit = new THREE.Vector3(), diff = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -174,15 +176,16 @@ async function playDemo() {
       line.scale.y = diff.length();
     }
     const zoom = Math.max(1, .91 / camera.aspect);
-    view.set(wide ? 10 : 8.3 * zoom, wide ? 15 : 3.9 * zoom, wide ? 12 : 5.2 * zoom).applyAxisAngle(up, yaw);
+    view.set(wide ? 10 : 9.5 * zoom, wide ? 15 : 4.1 * zoom, wide ? 12 : 6 * zoom).applyAxisAngle(up, yaw);
     camera.position.copy(point).add(view);
     camera.position.y += y;
-    camera.lookAt(point.x, y + (wide ? 1 : 1.68), point.z + .16);
+    camera.lookAt(point.x, y + (wide ? 1 : 2.25), point.z + .16);
     sun.position.set(point.x + 14, y + 22, point.z + 11);
     sun.target.position.set(point.x, y, point.z);
     heroU.value.set(point.x, y, point.z);
     windU.value = time;
     renderer.render(scene, camera);
+    updateNameplate({ body: saddle, figure: rider, nickname: 'Дозорный', profession: 'Берсерк', level: 3, headroom: 1.55 });
     if (!status.hidden) { canvas.dataset.ready = 'true'; status.hidden = true; }
   });
 }

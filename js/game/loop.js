@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { groundH, heroU, windU } from '../terrain.js';
 import { CONFIG, ZONES, TRAIL, CAMP, SPAWN, LAIRS, zoneAt } from '../data.js';
 import { createDungeon } from '../dungeon.js';
+import { createHeroNameplate } from '../hero-nameplate.js';
 
 export async function initLoop(W) {
   const { rand, dist2, city, renderer, scene, camera, sun, world, vfx, sfx, G, makeItem, P, recalc, save, loaded, inCity, inCamp, questDone, preview, actions,
@@ -22,6 +23,9 @@ targetRing.visible = false;
 scene.add(targetRing);
 
 const focus = new THREE.Vector3().copy(P.pos); W.focus = focus;
+const prompt = document.getElementById('prompt');
+const updateHeroNameplate = createHeroNameplate(renderer.domElement, camera, prompt);
+const cityNameplates = new Map(), nameplateBounds = [];
 
 // Время суток: полный круг за 14 минут. Большую часть круга стоит ранний вечер, затем короткие сумерки и синий час.
 const DAY = [
@@ -131,10 +135,13 @@ function step(dt) {
   for (let i = G.projectiles.length - 1; i >= 0; i--) {
     const p = G.projectiles[i];
     p.life -= dt;
-    p.obj.position.x += p.dx * p.speed * dt; p.obj.position.z += p.dz * p.speed * dt;
+    const from = p.obj.position, dx = p.dx * p.speed * dt, dz = p.dz * p.speed * dt;
+    const cover = world.obst.firstCover(from, { x: from.x + dx, z: from.z + dz });
+    from.x += dx * Math.min(cover, 1); from.z += dz * Math.min(cover, 1);
     if (!p.solid) vfx.emit(p.obj.position.x, 1.5, p.obj.position.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), 0.35, 0.6, p.color[0], p.color[1], p.color[2]);
-    const hit = !P.dead && dist2(p.obj.position, P.pos) < 0.95;
-    const fizzle = inCity(p.obj.position);                   // снаряды гаснут на границе мирной зоны
+    const hit = !P.dead && dist2(p.obj.position, P.pos) < 0.95 && !world.obst.blocksAttack(p.obj.position, P.pos);
+    const fizzle = cover < 1 || inCity(p.obj.position);     // снаряды гаснут у преграды и на границе мирной зоны
+    if (!hit && !fizzle && G.castle && W.coop?.mateHit?.(p.obj.position)) { W.coop.hurt({ isMate: true }, p.dmg); G.projectiles.splice(i, 1); disposeObj(p.obj); continue; }      // снаряд попал в напарника
     if (hit && !fizzle) { damagePlayer(p.dmg); if (p.poison) P.poisonT = 3; vfx.burst(p.obj.position, { n: p.solid ? 5 : 14, y: 1.4, color: p.color, speed: 5, up: 2, life: 0.4, size: 0.4 }); }
     if (fizzle) vfx.burst(p.obj.position, { n: 8, y: 1.4, color: [1.6, 1.6, 1.6], speed: 2, up: 2, life: 0.4, size: 0.3 });
     if (hit || fizzle || p.life <= 0) { G.projectiles.splice(i, 1); disposeObj(p.obj); }
@@ -145,8 +152,8 @@ function step(dt) {
     const p = G.pools[i];
     p.life -= dt;
     p.obj.userData.mat.opacity = 0.4 * Math.min(1, p.life);
-    if (Math.random() < 0.2) vfx.emit(p.x + rand(-p.r, p.r) * 0.7, 0.2, p.z + rand(-p.r, p.r) * 0.7, 0, 1.2, 0, 0.8, 0.4, 0.5, 2, 0.3);
-    if (!P.dead && dist2(P.pos, p) < p.r && frame % 20 === 0) damagePlayer(p.dps * (20 / 60), true);
+    if (Math.random() < 0.2) { const c = p.fx ?? [0.5, 2, 0.3]; vfx.emit(p.x + rand(-p.r, p.r) * 0.7, 0.2, p.z + rand(-p.r, p.r) * 0.7, 0, 1.2, 0, 0.8, 0.4, c[0], c[1], c[2]); }
+    if (!P.dead && dist2(P.pos, p) < p.r && frame % 20 === 0 && !world.obst.blocksAttack(p, P.pos)) damagePlayer(p.dps * (20 / 60), true);
     if (p.life <= 0) { G.pools.splice(i, 1); disposeObj(p.obj); }
   }
   for (let i = G.webs.length - 1; i >= 0; i--) {
@@ -160,7 +167,7 @@ function step(dt) {
     w.r += w.speed * dt;
     w.obj.scale.setScalar(w.r);
     w.obj.material.opacity = 0.9 * (1 - (w.r / w.reach) * 0.7);
-    if (!w.hit && !P.dead && Math.abs(dist2(P.pos, w) - w.r) < 1.2) { if (P.invuln > 0) floatAt(P.pos, 2.8, 'Уклонение', 'xp'); else damagePlayer(w.dmg); w.hit = true; }
+    if (!w.hit && !P.dead && Math.abs(dist2(P.pos, w) - w.r) < 1.2 && !world.obst.blocksAttack(w, P.pos)) { if (P.invuln > 0) floatAt(P.pos, 2.8, 'Уклонение', 'xp'); else damagePlayer(w.dmg); w.hit = true; }
     if (w.r >= w.reach) { G.waves.splice(i, 1); disposeObj(w.obj); }
   }
   for (let i = G.fx.length - 1; i >= 0; i--) {
@@ -226,11 +233,13 @@ function step(dt) {
   updateWalkers(dt);
   updateSky(dt, G.dng ? 'thicket' : inCamp(P.pos) ? 'field' : ZONES[zoneAt(P.pos.x, P.pos.z)].amb, G.dng || inCamp(P.pos) ? 'base' : zoneAt(P.pos.x, P.pos.z));
   dungeon.update(dt);
+  W.events?.update(dt);                                     // мировые события: js/events.js
+  if (W.ticks) for (const f of W.ticks) f(dt);              // дополнения: сундук, питомец, разломы, подписи добычи
   W.portalsUpdate?.(dt);
   W.castleUpdate?.(dt);
 
   // район, мирная зона, поручение «дойти до площади»
-  const zid = G.dng ? 'dng' : G.castle ? 'castle' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
+  const zid = G.dng ? (G.dngZone ?? 'dng') : G.castle ? 'castle' : G.chess ? 'chess' : zoneAt(P.pos.x, P.pos.z), nowCity = zid === 'city';
   G.zoneId = zid;
   G.zone = inCamp(P.pos) ? 'Лагерь дозора' : ZONES[zid].name;
   const zoneKey = inCamp(P.pos) ? 'camp' : zid;
@@ -246,6 +255,10 @@ function step(dt) {
   wasCity = nowCity;
   if (P.quests.arrive?.s === 'active' && Math.hypot(P.pos.x - city.x, P.pos.z - city.z) < 20) questDone('arrive');
   if (P.quests.st8?.s === 'active' && Math.hypot(P.pos.x - city.x, P.pos.z - city.z) < 20) questDone('st8');
+  if (nowCity && !P.quests.city_courier) {
+    actions.questAccept('city_courier');
+    ui.banner('Поручение дозора · конюшня на западе');
+  }
   updateGuide(dt); updateGather(dt);
   if (P.target && dist2(P.target.pos, P.pos) > 60) P.target = null;      // цель осталась далеко позади: полоса босса и подпись убираются
   if (ui.dialog && dist2(P.pos, ui.dialog) > ui.dialog.reach + 3) ui.closeDialog();
@@ -262,17 +275,29 @@ function tick() {
   pf?.add('мир и бой', performance.now() - t0);
   for (let i = 1; i < (G.fast || 1); i++) step(0.05);       // ускоренная прокрутка для проверочных прогонов
   W.mountUpdate?.(dt);                                       // лошадь: поза всадника поверх анимации, скорость, спешивание (js/mount.js)
+  W.agathions?.tick(dt);
   const sh = vfx.shake;
   focus.lerp(W.camFocus ?? P.pos, 1 - Math.exp(-raw * (W.camFocus ? 3.2 : 9) * (G.fast || 1)));      // камера: за героем или на боссе при его появлении
   heroU.value.set(P.pos.x, groundH(P.pos.x, P.pos.z), P.pos.z); windU.value = G.time;
   const fh = groundH(focus.x, focus.z);                      // камера и солнце поднимаются вместе с землёй под героем
   camera.position.set(focus.x + rand(-sh, sh), fh + 27 * W.zoom + rand(-sh, sh), focus.z + 20 * W.zoom + rand(-sh, sh));
   camera.lookAt(focus.x, fh + 1, focus.z);
+  W.camOverride?.(camera, raw);                              // своя камера испытания: облёт и вид на доску «Короля шахмат» (js/chess.js)
   camera.updateMatrixWorld();
   sun.position.set(focus.x + Math.sin(sunAz) * 30, fh + 34, focus.z + Math.cos(sunAz) * 22);
   sun.target.position.set(focus.x, fh, focus.z);
 
   ui.update();
+  nameplateBounds.length = 0;
+  const cityView = !G.dng && !G.castle && inCity(P.pos);
+  updateHeroNameplate({ body: P.actor.body, figure: P.actor.model, nickname: P.name, profession: W.prof?.title() ?? P.cls.name,
+    level: P.level, headroom: P.clsId === 'druid' ? .74 : .52, hidden: P.dead, occupied: cityView ? nameplateBounds : null });
+  for (const { def, actor, x, z } of world.cityNpcs) {
+    const hidden = !cityView || Math.hypot(x - focus.x, z - focus.z) > 46;
+    if (!hidden && !cityNameplates.has(def.id)) cityNameplates.set(def.id, createHeroNameplate(renderer.domElement, camera, prompt, def.id));
+    cityNameplates.get(def.id)?.({ body: actor.body, figure: actor.model, nickname: def.name,
+      profession: def.title, headroom: .62, hidden, occupied: nameplateBounds });
+  }
   if (frame % 6 === 0) ui.drawMinimap();
   if (ui.isOpen('char')) preview.render(dt);
   countFrame();

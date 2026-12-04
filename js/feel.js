@@ -194,7 +194,7 @@ function start(W) {
     intro = { e, t0: now, dur: STILL ? 1800 : CFG.introMs };
     plate.innerHTML = `<small>${TITLES[e.type] ?? 'Хозяин этих мест'}</small><b>${e.tpl.name}</b><i>ур. ${e.level}</i>`;
     root.classList.add('cine-on'); plate.classList.remove('out'); plate.classList.add('on');
-    sfx.play('roar'); vfx.kick(0.5); vfx.ring(e.pos, 0xff6a3a, 1, 10, 0.9); vfx.flashAt(e.pos, 0xff6a3a, 40);
+    sfx.play('bossintro'); sfx.play('roar'); vfx.kick(0.5); vfx.ring(e.pos, 0xff6a3a, 1, 10, 0.9); vfx.flashAt(e.pos, 0xff6a3a, 40);
     if (!STILL) { W.slowT = intro.dur / 1000 * 0.75; W.slowK = 0.3; }
     W.camFocus = new THREE.Vector3();
     return true;

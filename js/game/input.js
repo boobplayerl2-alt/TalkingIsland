@@ -86,6 +86,12 @@ window.addEventListener('keydown', (ev) => {
   else if (c === 'KeyI' || c === 'KeyB') ui.toggleWin('inv');
   else if (c === 'KeyP' || c === 'KeyC') ui.toggleWin('char');
   else if (c === 'KeyK') ui.toggleWin('skills');
+  else if (c === 'KeyU' && W.agathions) ui.toggleWin('agathions');
+  else if (c === 'KeyV' && W.agathions?.active()?.generation === 2) {
+    const reason = W.agathions.cast();
+    if (reason) ui.log(reason);
+  }
+  else if (c === 'KeyT') ui.toggleWin('talents');
   else if (c === 'KeyM') ui.toggleWin('map');
   else if (c === 'KeyJ' || c === 'KeyL') ui.toggleWin('quests');
   else if (c === 'Enter' || c === 'NumpadEnter') { ev.preventDefault(); ui.openChat(); }

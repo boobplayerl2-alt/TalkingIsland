@@ -24,6 +24,7 @@ import { buildDetails } from './world/details.js';
 import { buildPortals } from './world/portals.js';
 import { buildLibrary } from './world/library.js';
 import { buildLairs } from './world/lairs.js';
+import { buildMainland } from './world/mainland.js';
 export { MAP_VIEW, paintWeb } from './world/paint.js';
 
 // ---------------------------------------------------------------------------
@@ -31,8 +32,8 @@ export { MAP_VIEW, paintWeb } from './world/paint.js';
 // ---------------------------------------------------------------------------
 export class Obstacles {
   constructor(cell = 16) { this.cell = cell; this.map = new Map(); }
-  add(x, z, r) {
-    const o = { x, z, r, keys: [] }, c = this.cell;
+  add(x, z, r, cover = false) {
+    const o = { x, z, r, cover, keys: [] }, c = this.cell;
     const m = r + 1.5;                                       // запас на радиус того, кого выталкиваем
     for (let i = Math.floor((x - m) / c); i <= Math.floor((x + m) / c); i++) for (let j = Math.floor((z - m) / c); j <= Math.floor((z + m) / c); j++) {
       const k = `${i},${j}`;
@@ -43,6 +44,26 @@ export class Obstacles {
     return o;
   }
   remove(o) { for (const k of o.keys) { const list = this.map.get(k), i = list.indexOf(o); if (i >= 0) list.splice(i, 1); } }
+  // Доля отрезка до первой сплошной преграды. Мелкий реквизит и жители могут мешать ходьбе, но не закрывают бой.
+  firstCover(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz, c = this.cell;
+    if (len2 < 1e-8) return Infinity;
+    let first = Infinity;
+    for (let i = Math.floor(Math.min(a.x, b.x) / c); i <= Math.floor(Math.max(a.x, b.x) / c); i++) {
+      for (let j = Math.floor(Math.min(a.z, b.z) / c); j <= Math.floor(Math.max(a.z, b.z) / c); j++) {
+        for (const o of this.map.get(`${i},${j}`) ?? []) {
+          if (!o.cover) continue;
+          const x = o.x - a.x, z = o.z - a.z, along = x * dx + z * dz;
+          const discriminant = along ** 2 - len2 * (x * x + z * z - o.r * o.r);
+          if (discriminant <= 0) continue;
+          const root = Math.sqrt(discriminant), enter = (along - root) / len2, leave = (along + root) / len2;
+          if (leave > 0 && enter < 1) first = Math.min(first, Math.max(0, enter));
+        }
+      }
+    }
+    return first;
+  }
+  blocksAttack(a, b) { return this.firstCover(a, b) !== Infinity; }
   // Выталкивает точку pos (THREE.Vector3) из всех кругов поблизости
   push(pos, radius) {
     const cx = Math.floor(pos.x / this.cell), cz = Math.floor(pos.z / this.cell);
@@ -93,6 +114,7 @@ export function buildWorld(scene, rng, packs) {
   buildTrail(W);
   buildCircus(W);
   buildZones(W);
+  buildMainland(W);                                      // Большая земля за морем (уровни 11–40)
   buildNodes(W);
   if (FILES.m_camp) buildCamp(W);
   buildPortals(W);                                       // каменные арки порталов у дорог

@@ -1,0 +1,59 @@
+#game #agathionwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(63em, 95vw); max-height: 92dvh; overflow: auto }
+#game #agathionwin > header .x { display: grid; place-items: center; padding: 0 }
+#game #agathionwin > header .x .game-icon { width: .9em; height: .9em }
+#game .ag-tabs { display: flex }
+#game .ag-tabs button { width: 9em; padding: .5em .75em; font-size: .92em }
+.ag-layout { display: grid; grid-template-columns: minmax(9.2em,.62fr) minmax(11em,1.22fr) minmax(14em,1fr); gap: .75em; padding: .8em }
+.ag-roster, .ag-details { min-width: 0; padding: .8em; background: rgba(15,9,5,.36); box-shadow: var(--sunk); border-radius: .35em }
+.ag-stage[hidden] + .ag-details { grid-column: 2 / -1 }
+.ag-pets, .ag-options { display: grid; gap: .4em }
+#game .ag-pets button, #game .ag-options button { width: 100%; padding: .35em .45em; text-align: left; color: var(--ivory) }
+.ag-pets button { display: flex; align-items: center; gap: .5em }
+.ag-pets b, .ag-pets small, .ag-options small { display: block }
+.ag-pets small, .ag-options small { color: #d3c09d }
+.ag-ico { width: 2.45em; flex: none; display: block; border: 1px solid var(--brass-lo); border-radius: .25em; background: #100a07 }
+.ag-ico .game-icon { width: 100%; display: block }
+.ag-stage { --ag-color: #ffa249; position: relative; min-height: 24em; isolation: isolate; overflow: hidden; border-radius: 6.4em 6.4em .4em .4em;
+  background: radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--ag-color) 20%,transparent),transparent 64%),linear-gradient(#1c140d,#100a07);
+  box-shadow: inset 0 .4em 1.4em #000, 0 0 0 1px var(--brass-lo), 0 0 0 .16em var(--wood-lo), 0 0 0 calc(.16em + 1px) var(--edge);
+}
+.ag-title { position: relative; z-index: 1; text-align: center; margin: .9em .6em 0; text-shadow: 0 1px 2px #000; pointer-events: none }
+.ag-title small { color: var(--ag-color); text-transform: uppercase; letter-spacing: .12em }
+#game .ag-title h3 { font: 2.2em/1.05 var(--display); padding: .1em 0 }
+.ag-title span { color: #d7c4a0; font-size: .9em }
+.ag-stage canvas { position: absolute; width: 100%; height: calc(100% - 6.4em); inset: 4.7em 0 auto; touch-action: none; cursor: grab }
+.ag-stage canvas:active { cursor: grabbing }
+.ag-orbit { position: absolute; z-index: -1; width: 72%; height: 15%; left: 14%; bottom: 18%; border: 1px solid color-mix(in srgb,var(--ag-color) 42%,transparent);
+  border-radius: 50%; box-shadow: inset 0 0 1.7em color-mix(in srgb,var(--ag-color) 12%,transparent) }
+.ag-fx { position: absolute; inset: 0; pointer-events: none }
+.ag-stage[data-effects="false"] .ag-fx { display: none }
+.ag-fx i { position: absolute; left: var(--x); top: var(--y); width: .18em; height: .18em; border-radius: 50%;
+  background: var(--ag-color); box-shadow: 0 0 .65em var(--ag-color); opacity: 0; animation: ag-ember 2s var(--d) infinite }
+.ag-stage[data-form="stone"] .ag-fx i { border-radius: 0; width: .22em; height: .22em; animation-name: ag-rock }
+.ag-stage[data-form="dew"] .ag-fx i { width: .11em; height: .48em; animation-name: ag-rain }
+@keyframes ag-ember { 0%,100% { opacity:0; transform:translateY(.8em) } 40% { opacity:.76 } 85% { opacity:.12; transform:translate(1em,-2em) } }
+@keyframes ag-rock { 0%,100% { opacity:.13; transform:translateX(-1em) rotate(0) } 50% { opacity:.68; transform:translateX(1em) rotate(66deg) } }
+@keyframes ag-rain { 0%,100% { opacity:0; transform:translateY(-1em) } 40% { opacity:.65 } 85% { opacity:.18; transform:translateY(2em) } }
+@media (prefers-reduced-motion: reduce) { .ag-fx i { animation: none; opacity: .35 } }
+.ag-stage-foot { position: absolute; inset: auto .75em .55em; display: flex; align-items: center; justify-content: space-between; gap: .3em; font-size: .78em; color: var(--muted) }
+.ag-details p { margin: 0 0 .6em }
+.ag-line { display: flex; align-items: baseline; justify-content: space-between; gap: .55em; margin: .3em 0 }
+.ag-line b { color: #ead4a6; text-align: right }
+.ag-details .sh-bar { margin-bottom: .67em }
+#game .ag-energy > i { background: linear-gradient(#a0edf2,#459fbd 50%,#24597a); box-shadow: 0 0 .45em #71aee277 }
+.ag-ranks { display: flex; justify-content: space-between; gap: .3em; border-bottom: 1px solid var(--edge); padding-bottom: .6em }
+#game .ag-ranks .tier-mini.done { --tc: #ffe3a3; background: radial-gradient(circle,#785524,#2a1c0c) padding-box,var(--brass-fill) border-box }
+.ag-section + .ag-section, .ag-section + .ag-skill, .ag-options + .ag-section { margin-top: .8em }
+.ag-buttons { display: flex; gap: .5em; flex-wrap: wrap }
+.ag-skill { border: 1px solid var(--brass-lo); box-shadow: var(--sunk); background: #22150d; padding: .65em; border-radius: .35em }
+.ag-skill .game-icon { width: 1.7em }
+.ag-skill small { color: #dac38e; display: block; margin-bottom: .55em }
+#game .ag-details .btn.gold { width: 100%; white-space: normal }
+.ag-status { color: #dbc9a7; padding: .45em 1em; border-top: 1px solid var(--ink); min-height: 2em; font-size: .88em }
+@media (max-width: 700px) {
+  #game #agathionwin { width: 96vw; font-size: max(13px, 1em) }
+  .ag-layout { grid-template-columns: minmax(0,1fr) }
+  .ag-stage { min-height: 19em }
+  .ag-stage[hidden] + .ag-details { grid-column: auto }
+  .ag-pets { grid-template-columns: repeat(auto-fit,minmax(7.5em,1fr)) }
+}

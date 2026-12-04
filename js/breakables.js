@@ -62,7 +62,7 @@ export function initBreakables(W) {
       });
     }
     vfx.burst(p, { n: 16, y: 0.4, color: [r * 1.1, g * 1.1, b * 1.1], speed: 3, up: 1.6, life: 0.9, size: 0.7, grav: -0.2, radius: 0.6 });
-    vfx.kick(0.12); sfx.play('hit');
+    vfx.kick(0.12); sfx.play('smash');
     // добыча
     const roll = Math.random();
     if (roll < 0.35) W.spawnDrop('coins', p, Math.round(rand(4, 12) * (1 + P.level * 0.3)));
@@ -74,7 +74,7 @@ export function initBreakables(W) {
     if (!lib || G.dng || G.castle) return;
     for (const it of items) {
       if (!it.alive || Math.abs(it.x - pos.x) > 16 || Math.abs(it.z - pos.z) > 16) continue;
-      if (W.inShape(shape, pos, dir, it, it.kind.r)) smashItem(it, dir);
+      if (W.inShape(shape, pos, dir, it, it.kind.r) && !world.obst.blocksAttack(pos, it)) smashItem(it, dir);
     }
   }
   // Щелчок по предмету: герой подошёл (js/game/hero.js) — замах и удар
@@ -83,7 +83,9 @@ export function initBreakables(W) {
     P.actor.root.rotation.y = Math.atan2(it.x - P.pos.x, it.z - P.pos.z);
     P.actor.attack(0.2); sfx.play('swing');
     const d = Math.hypot(it.x - P.pos.x, it.z - P.pos.z) || 1;
-    G.timers.push({ t: 0.2, fn: () => smashItem(it, { x: (it.x - P.pos.x) / d, z: (it.z - P.pos.z) / d }) });
+    G.timers.push({ t: 0.2, fn: () => {
+      if (!world.obst.blocksAttack(P.pos, it)) smashItem(it, { x: (it.x - P.pos.x) / d, z: (it.z - P.pos.z) / d });
+    } });
   }
   // Возвращаются на место, когда герой далеко
   setInterval(() => {

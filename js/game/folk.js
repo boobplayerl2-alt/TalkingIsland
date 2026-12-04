@@ -3,6 +3,7 @@
 // то, что создано раньше, часть берёт в начале; то, что создаётся позже или меняется на ходу, читается как W.имя.
 import * as THREE from 'three';
 import { MATS, NPCS, CITY_SPOTS, QUESTS, CAMP, CAMPSITES, STEADS, CIRCUS, STORY, CRAFTS, craftNeed, CRAFT_MAX, NODE_RESPAWN } from '../data.js';
+import { HARBOR } from '../mainland-data.js';
 import { Actor } from '../assets.js';
 
 export async function initFolk(W) {
@@ -31,6 +32,7 @@ function clickable(obj, x, z, r, h) {
   clickables.push(m);
 }
 const npcs = []; W.npcs = npcs;
+const cityNpcs = []; world.cityNpcs = cityNpcs;
 // Подписи над воротами и заметными зданиями города.
 for (const t of world.townLabels ?? []) {
   const sign = townLabel(t.text);
@@ -39,13 +41,14 @@ for (const t of world.townLabels ?? []) {
   scene.add(sign);
 }
 for (const def of NPCS) {
-  const ox = def.at === 'camp' ? CAMP.x : city.x, oz = def.at === 'camp' ? CAMP.z : city.z;
+  const O = def.at === 'camp' ? CAMP : def.at === 'harbor' ? HARBOR : city, ox = O.x, oz = O.z;      // harbor: гавань Большой земли (js/mainland-data.js)
   const actor = new Actor(def.model), n = { kind: 'npc', def, actor, x: ox + def.x, z: oz + def.z, reach: 3.4 };
   actor.root.position.set(n.x, 0, n.z); actor.root.rotation.y = def.ry;
   scene.add(actor.root);
   world.obst.add(n.x, n.z, 0.9);
   clickable(n, n.x, n.z, 1.3, 3);
   npcs.push(n);
+  if (def.at === 'city' || def.at === 'harbor') cityNpcs.push(n);
 }
 // Прохожие: ходят по сети улиц (площадь, главные улицы, кольцевая), с ними нельзя говорить.
 // Узлы сети заданы от центра города; прохожий идёт от узла к соседнему, иногда останавливается.
@@ -69,9 +72,26 @@ for (const n of npcs) if (STORY.some((id) => [QUESTS[id].from, QUESTS[id].to, QU
 const nearestIdx = (list, p) => list.reduce((b, q, i) => (dist2(q, p) < dist2(list[b], p) ? i : b), 0);
 const haltI = nearestIdx(CAMPSITES, CAMP), steadI = nearestIdx(STEADS, { x: (CAMPSITES[haltI].x + CIRCUS.x) / 2, z: (CAMPSITES[haltI].z + CIRCUS.z) / 2 });
 const STORY_KEYS = { [`halt${haltI}`]: 'halt', [`stead${steadI}`]: 'stead' };
-const storyStep = () => STORY.find((id) => P.quests[id]?.s !== 'done') ?? null; W.storyStep = storyStep;
+const storyStep = () => {
+  if (P.quests.st9?.s === 'done' && P.quests.st_forge?.s !== 'done') return 'st_forge';
+  if (P.quests.st9?.s === 'active' || P.quests.st9?.s === 'ready') return 'st9';
+  if (P.quests.city_courier?.s === 'active') return 'city_courier';
+  return STORY.find((id) => P.quests[id]?.s !== 'done') ?? null;
+}; W.storyStep = storyStep;
+W.forgeQuestProgress = (level) => {
+  const st = P.quests.st_forge, goal = QUESTS.st_forge.goal.forge;
+  if (st?.s !== 'active') return;
+  st.n = Math.max(st.n, Math.min(level, goal));
+  if (st.n >= goal) { st.s = 'ready'; ui.log('Оружие достигло +4. Получите награду у кузнеца Бьорна.'); }
+};
 function storyTalk(it) {                                    // задание «поговорить» засчитывается самим разговором
   if (it.kind !== 'npc') return;
+  const courier = P.quests.city_courier;
+  if (courier?.s === 'active' && courier.n >= 1 && QUESTS.city_courier.goal.courier === it.def.id) {
+    questDone('city_courier');
+    ui.banner('Лошадь теперь ваша · призыв H');
+    return;
+  }
   const id = storyStep(), q = id && QUESTS[id], st = id && P.quests[id];
   if (q && st?.s === 'active' && q.goal.talk && q.goal.talk === it.def.id) { questDone(id); ui.refresh(); }
 }
@@ -91,11 +111,13 @@ function updateGuide(dt) {
     if (!q) tg = null;
     else if (!st) tg = storyNpc[q.from];
     else if (st.s === 'ready') tg = q.to ? storyNpc[q.to] : null;
+    else if (q.goal.courier) tg = storyNpc[st.n >= 1 ? q.goal.courier : 'stable'];
+    else if (q.goal.forge) tg = storyNpc[q.from];
     else if (q.goal.talk) tg = storyNpc[q.goal.talk];
     else if (q.goal.boss) tg = q.at ? storyNpc[q.at] : CIRCUS;
     else if (q.goal.reach) tg = { x: city.x, z: city.z + city.r };
     else if (q.goal.zone) { let bd = 1e9; for (const e of G.enemies) { if (e.boss || e.zone !== q.goal.zone || e.state === 'dead' || e.level > P.level + 2) continue; const d = dist2(e.spawn, P.pos); if (d < bd) { bd = d; tg = e.spawn; } } }
-    guide.target = G.dng ? W.dungeon.target() : G.castle ? W.castle.target() : tg;
+    guide.target = G.dng ? W.dungeon.target() : G.castle ? W.castle.target() : G.chess ? null : tg;
   }
   const tg = guide.target, d = tg ? Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) : 0, show = !!tg && d > 5 && !P.dead;
   guide.dots.visible = show;
@@ -129,6 +151,7 @@ function updateGather(dt) {
   P.gather = null; nd.ready = false; nd.t = NODE_RESPAWN; nd.mesh.visible = false;
   addMat(c.mat, n);
   W.daily?.track('gather', n);
+  W.agathions?.gather(n);
   floatAt(P.pos, 3, `+${n} ${MATS[c.mat].name}`, 'gold');
   if (cr.lv < CRAFT_MAX) { cr.xp += 10; if (cr.xp >= craftNeed(cr.lv)) { cr.xp -= craftNeed(cr.lv); cr.lv++; ui.banner(`${c.name}: уровень ${cr.lv}`); sfx.play('level'); } }
   ui.log(`${c.name}: ${MATS[c.mat].name} ×${n}`);

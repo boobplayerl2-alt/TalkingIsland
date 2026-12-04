@@ -1,0 +1,13 @@
+.hero-nameplate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  color: #ffe8ad;
+  font: 600 15px/1.05 var(--body, system-ui, sans-serif);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: -1px -1px 1px #111, 1px 1px 1px #111, 0 2px 3px #111, 0 0 5px #111;
+}
+.hero-nameplate strong, .hero-nameplate span { display: block; }
+.hero-nameplate span { margin-top: 2px; color: #efebe0; font-size: 12px; }

@@ -18,6 +18,7 @@ import { initPortals } from './game/portals.js';
 import { initInput } from './game/input.js';
 import { initLoop } from './game/loop.js';
 import { initCastle } from './castle.js';                 // испытание «Защита замка» и окно «Подземелья»
+import { initChess } from './chess.js';                   // подземелье «Король шахмат»
 import { initDaily } from './daily.js';                   // награды за вход и задания дня
 import { initLook } from './look.js';
 import { initJuice } from './juice.js';
@@ -30,6 +31,17 @@ import { initPerf } from './perf.js';                     // панель про
 import { initWorldNet } from './net-world.js';            // общий мир: чужие герои и чат (только через игровой сервер)
 import { initSaveFile } from './savefile.js';
 import { initAchievements } from './achievements.js';
+import { initTalents } from './talents.js';                 // древо талантов (T)
+import { initEvents } from './events.js';                   // мировые события: набег, вожак, упавшая звезда
+import { initCoop } from './coop.js';                       // совместная осада вдвоём через игровой сервер
+import { initStash } from './stash.js';                     // общий сундук в городе
+import { initLootLabels } from './lootlabels.js';           // подписи добычи (Alt) и фильтр добычи (G)
+import { initPet } from './pet.js';                         // питомец подбирает монеты и материалы
+import { initRifts } from './rifts.js';                     // разломы: бесконечный спуск с рейтингом
+import { initProfessions } from './professions.js';         // профессии на 10, 20 и 40 уровнях
+import { initMainland } from './mainland.js';               // Большая земля: корабль, доска гавани, карты
+import { initChapter } from './chapter.js';                 // глава «Пограничье»: цепочка коменданта гавани
+import { initAgathions } from './agathions.js';
 
 // Движок разрезан на части в js/game/. Каждая получает общий объект W и запускается по порядку:
 // то, что создано раньше, следующая часть берёт из W; то, что появляется позже или меняется на ходу, читается как W.имя.
@@ -56,6 +68,7 @@ await initInput(W);
 initPerf(W);
 await initLoop(W);
 try { initCastle(W); } catch (err) { console.warn('Испытание «Защита замка» не запустилось:', err); }
+try { initChess(W); } catch (err) { console.warn('Подземелье «Король шахмат» не запустилось:', err); }
 try { initDaily(W); } catch (err) { console.warn('Ежедневные задания не запустились:', err); }
 if (W.daily) initAchievements(W);
 initLook(W);
@@ -65,6 +78,17 @@ initFeel(W);
 try { initBreakables(W); } catch (err) { console.warn('Ломающиеся предметы не подключились:', err); }
 try { initGearLook(W); } catch (err) { console.warn('Вид снаряжения не подключился:', err); }
 try { initReflect(W); } catch (err) { console.warn('Отражения в воде не подключились:', err); }
+try { initTalents(W); } catch (err) { console.warn('Древо талантов не подключилось:', err); }
+try { initEvents(W); } catch (err) { console.warn('Мировые события не подключились:', err); }
+try { initCoop(W); } catch (err) { console.warn('Совместная осада не подключилась:', err); }
+try { initStash(W); } catch (err) { console.warn('Общий сундук не подключился:', err); }
+try { initLootLabels(W); } catch (err) { console.warn('Подписи добычи не подключились:', err); }
+try { initPet(W); } catch (err) { console.warn('Питомец не подключился:', err); }
+try { initRifts(W); } catch (err) { console.warn('Разломы не подключились:', err); }
+try { initProfessions(W); } catch (err) { console.warn('Профессии не подключились:', err); }
+try { initMainland(W); } catch (err) { console.warn('Большая земля не подключилась:', err); }
+try { initChapter(W); } catch (err) { console.warn('Глава «Пограничье» не подключилась:', err); }
 initWorldNet(W);
+initAgathions(W);
 initSaveFile(W);
 if (window.__game) window.__game.W = W;                   // общий объект движка для проверок (tools/check-all.mjs) и консоли

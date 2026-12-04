@@ -28,12 +28,12 @@ export const FORGE = {
     mace: { name: 'Гром', color: 0xffe36a, text: 'удар грома', stun: 0.6 },
     totem: { name: 'Шипы', color: 0x8fe07a, text: 'терновый шип' },
   },
-  reforge: { coins: [150, 420, 900, 1800], shards: [6, 12, 20, 32], keep: 2 },      // цена перехода на ранг 2…5; keep — сколько уровней заточки теряется
+  reforge: { coins: [150, 420, 900, 1800, 3000, 4500, 6500, 9000, 12000, 16000, 21000, 27000], shards: [6, 12, 20, 32, 45, 60, 78, 98, 120, 145, 172, 200], keep: 2 },      // цена перехода на ранг 2…5; keep — сколько уровней заточки теряется
 };
 
 // Лестница рангов: оружие класса по возрастанию уровня, без трофеев боссов (у них чётный уровень)
 const LADDERS = {};
-for (const [id, it] of Object.entries(ITEMS)) if (it.slot === 'weapon' && it.level % 2 === 1) (LADDERS[it.cls] ??= []).push(id);
+for (const [id, it] of Object.entries(ITEMS)) if (it.slot === 'weapon' && it.level % 2 === 1 && (it.price > 0 || it.level === 1)) (LADDERS[it.cls] ??= []).push(id);
 for (const list of Object.values(LADDERS)) list.sort((a, b) => ITEMS[a].level - ITEMS[b].level);
 export const ladderOf = (cls) => LADDERS[cls] ?? [];
 export const rankOf = (it) => ladderOf(it.cls).indexOf(it.base) + 1;                 // 1…5, 0 — трофей вне лестницы

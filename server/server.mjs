@@ -29,6 +29,7 @@ const LONG = new Set(['.glb', '.wav', '.ogg', '.mp3', '.png', '.jpg', '.webp', '
 // ----- сессии: живут в памяти сервера, после перезапуска игроки входят заново -----
 const SESSION_MS = 12 * 3600 * 1000;
 const sessions = new Map();                                  // токен → { name, until }
+const boardAt = new Map();                                   // логин → время последней записи в общий рейтинг
 const sessionOf = (req) => {
   const token = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization || '')?.[1], s = token && sessions.get(token);
   if (!s) return null;
@@ -54,7 +55,7 @@ setInterval(() => {
 }, 60000).unref();
 
 // ----- сохранения игрока: набор строк localStorage, разрешены только ключи списка героев и сохранений -----
-const KEY_OK = /^talking-island-(roster-v1|save-v1(:[a-z0-9]{1,16})?)$/;
+const KEY_OK = /^talking-island-(roster-v1|stash-v1|save-v1(:[a-z0-9]{1,16})?)$/;
 const MAX_STATE = 600 * 1024, MAX_KEYS = 12;
 const saveFile = (name) => path.join(SAVES, `${name}.json`);
 function readState(name) {
@@ -71,6 +72,42 @@ function writeState(name, keys) {
   fs.writeFileSync(tmp, JSON.stringify(next));
   fs.renameSync(tmp, file);                                  // запись целиком или никак
   return next.rev;
+}
+
+// ----- общий рейтинг осады: лучшие забеги всех игроков сервера (server/data/board.json) -----
+const BOARD = path.join(DATA, 'board.json'), BOARD_MAX = 300;
+const TIER_IDS = new Set(['normal', 'heroic', 'nightmare']), TIER_K = { normal: 1, heroic: 1.6, nightmare: 2.4 };
+function readBoard() { try { const d = JSON.parse(fs.readFileSync(BOARD, 'utf8')); return Array.isArray(d) ? d : []; } catch { return []; } }
+function addBoard(login, r) {
+  const tier = TIER_IDS.has(r.tier) ? r.tier : 'normal';
+  const rec = {
+    login, hero: String(r.hero ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || login,
+    cls: /^[a-z_]{1,20}$/.test(r.cls || '') ? r.cls : 'berserker', tier,
+    waves: Math.max(0, Math.min(10, r.waves | 0)), won: !!r.won, time: Math.max(0, Math.min(36000, r.time | 0)), kills: Math.max(0, Math.min(2000, r.kills | 0)),
+    keep: Math.max(0, Math.min(1, +r.keep || 0)), gate: Math.max(0, Math.min(1, +r.gate || 0)), grade: /^[SABCD]$/.test(r.grade) ? r.grade : 'D',
+    score: Math.max(0, Math.min(Math.round(2000 * TIER_K[tier]), r.score | 0)), duo: r.duo ? String(r.duo).slice(0, 16) : null, date: Date.now(),
+  };
+  if (!rec.waves) return { place: null };
+  const list = readBoard(); list.push(rec); list.sort((a, b) => b.score - a.score || a.time - b.time);
+  const top = list.slice(0, BOARD_MAX), place = top.indexOf(rec);
+  const tmp = `${BOARD}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(top)); fs.renameSync(tmp, BOARD);
+  return { place: place >= 0 ? place + 1 : null, total: top.length };
+}
+
+// ----- рейтинг разломов: самый глубокий пройденный уровень (server/data/rifts.json) -----
+const RIFTS = path.join(DATA, 'rifts.json'), riftAt = new Map();
+function readRifts() { try { const d = JSON.parse(fs.readFileSync(RIFTS, 'utf8')); return Array.isArray(d) ? d : []; } catch { return []; } }
+function addRift(login, r) {
+  const rec = {
+    login, hero: String(r.hero ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || login,
+    cls: /^[a-z_]{1,20}$/.test(r.cls || '') ? r.cls : 'berserker', hlv: Math.max(1, Math.min(99, r.hlv | 0)),
+    level: Math.max(0, Math.min(200, r.level | 0)), time: Math.max(0, Math.min(36000, r.time | 0)), date: Date.now(),
+  };
+  if (!rec.level) return { place: null };
+  const list = readRifts(); list.push(rec); list.sort((a, b) => b.level - a.level || a.time - b.time);
+  const top = list.slice(0, BOARD_MAX), place = top.indexOf(rec);
+  const tmp = `${RIFTS}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(top)); fs.renameSync(tmp, RIFTS);
+  return { place: place >= 0 ? place + 1 : null, total: top.length };
 }
 
 const send = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
@@ -104,6 +141,20 @@ async function api(req, res, url) {
     return send(res, 200, { rev: writeState(who.name, keys) });
   }
   if (url === '/api/logout' && req.method === 'POST') { sessions.delete(who.token); return send(res, 200, {}); }
+  if (url === '/api/board' && req.method === 'GET') return send(res, 200, { board: readBoard().slice(0, 100).map(({ login, ...r }) => r) });
+  if (url === '/api/board' && req.method === 'POST') {
+    const now = Date.now(), last = boardAt.get(who.name) || 0;
+    if (now - last < 20000) return send(res, 429, { error: 'Слишком часто' });          // забег длится минуты: чаще раза в 20 секунд не бывает
+    boardAt.set(who.name, now);
+    return send(res, 200, addBoard(who.name, await readBody(req, 4096)));
+  }
+  if (url === '/api/rifts' && req.method === 'GET') return send(res, 200, { board: readRifts().slice(0, 100).map(({ login, ...r }) => r) });
+  if (url === '/api/rifts' && req.method === 'POST') {
+    const now = Date.now(), last = riftAt.get(who.name) || 0;
+    if (now - last < 20000) return send(res, 429, { error: 'Слишком часто' });
+    riftAt.set(who.name, now);
+    return send(res, 200, addRift(who.name, await readBody(req, 2048)));
+  }
   return send(res, 404, { error: 'Нет такого запроса' });
 }
 
@@ -139,11 +190,13 @@ const server = http.createServer((req, res) => {
 //  ОБЩИЙ МИР (шаг 2). Свой разбор WebSocket: только короткие текстовые сообщения в JSON.
 //  От игрока:  hello { token, name, cls, level } · p { x, z, r, s, d } (место, поворот, состояние, d=1 в подземелье)
 //              me { level } · chat { text }
+//              room { op: create | join | leave, code } · rm { d } — комната на двоих для совместной осады: d уходит напарнику как есть
 //  Игроку:     welcome { id, players } · join { player } · leave { id } · snap { p: [[id, x, z, r, s], …] } десять раз в секунду
 //              chat { id, name, text } · kick (тот же логин вошёл с другого устройства)
+//              room { op: created | joined | left | error, code, host, guest, text } · rm { d } — от напарника
 //  Место игрока пока сообщает сам клиент; сервер проверяет только формат. Движение и бой переедут на сервер на шаге 3.
 // ============================================================================
-const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', MAX_FRAME = 4096;
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', MAX_FRAME = 16384;      // снимок совместной осады с сорока врагами — около 2 КБ
 const players = new Map();                                   // id → игрок
 let nextId = 1;
 const STATES = new Set(['i', 'r', 'a', 'd']);                // стоит, бежит, бьёт, пал
@@ -160,8 +213,36 @@ function broadcast(msg, except) { const f = frame(JSON.stringify(msg)); for (con
 function drop(c, why) {
   if (c.closed) return;
   c.closed = true;
+  if (c.player) leaveRoom(c.player);
   if (c.player && players.get(c.player.id) === c.player) { players.delete(c.player.id); broadcast({ t: 'leave', id: c.player.id }); console.log(new Date().toISOString(), 'вышел из мира:', c.player.login, why || ''); }
   c.socket.destroy();
+}
+
+// ----- комнаты на двоих: хозяин ведёт бой, сервер только пересылает сообщения напарнику -----
+const rooms = new Map();                                      // код → { code, host, guest }
+const ROOM_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function leaveRoom(p) {
+  const r = p.room && rooms.get(p.room);
+  p.room = null;
+  if (!r) return;
+  const mate = r.host === p ? r.guest : r.host;
+  if (mate) { mate.room = null; sendTo(mate.conn, { t: 'room', op: 'left', code: r.code }); }
+  rooms.delete(r.code);
+}
+function onRoom(p, m) {
+  if (m.op === 'create') {
+    leaveRoom(p);
+    let code; do { code = Array.from({ length: 4 }, () => ROOM_ABC[crypto.randomInt(ROOM_ABC.length)]).join(''); } while (rooms.has(code));
+    rooms.set(code, { code, host: p, guest: null }); p.room = code;
+    sendTo(p.conn, { t: 'room', op: 'created', code });
+  } else if (m.op === 'join') {
+    const code = String(m.code || '').toUpperCase().slice(0, 6), r = rooms.get(code);
+    if (!r || r.guest || r.host === p) return sendTo(p.conn, { t: 'room', op: 'error', text: !r ? 'Комнаты с таким кодом нет' : 'Комната уже занята' });
+    leaveRoom(p);
+    r.guest = p; p.room = code;
+    const msg = { t: 'room', op: 'joined', code, host: publicOf(r.host), guest: publicOf(p) };
+    sendTo(r.host.conn, { ...msg, me: 'host' }); sendTo(p.conn, { ...msg, me: 'guest' });
+  } else if (m.op === 'leave') leaveRoom(p);
 }
 
 function onMessage(c, text) {
@@ -190,6 +271,10 @@ function onMessage(c, text) {
   } else if (m.t === 'me') {
     p.level = Math.max(1, Math.min(99, m.level | 0));
     broadcast({ t: 'join', player: publicOf(p) }, p);        // то же сообщение обновляет сведения об игроке
+  } else if (m.t === 'room') onRoom(p, m);
+  else if (m.t === 'rm') {
+    const r = p.room && rooms.get(p.room), mate = r && (r.host === p ? r.guest : r.host);
+    if (mate && m.d && typeof m.d === 'object') sendTo(mate.conn, { t: 'rm', d: m.d });
   } else if (m.t === 'chat') {
     const text = clean(m.text, 200), now = Date.now();
     if (!text || now - p.chatAt < 700) return;
