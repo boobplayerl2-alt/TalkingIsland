@@ -10,7 +10,8 @@ const detailBatches = new WeakMap();
 const matrix = new THREE.Matrix4();
 const tint = new THREE.Color(0xa87a4a);
 const cameraWorld = new THREE.Vector3();
-const small = /(?:barrel|barricade|bench|box_|bucket|crate|flower|haybale|keg|lamp|log_|mug|pottery|torch|weaponrack)/i;
+const small = /(?:barrel|barricade|bench|box_|bucket|crate|flower|haybale|keg|lamp|log_|mug|pottery|torch|weaponrack|mushroom|bush_|pumpkin|wood_log|basket|sack|food_)/i;
+const BIG_TILE = 96;                                       // крупный реквизит (телеги, заборы, фонари, постройки) режется на участки, чтобы невидимое не рисовалось
 
 function registerDetail(scene, mesh) {
   let list = detailBatches.get(scene);
@@ -35,11 +36,11 @@ function registerDetail(scene, mesh) {
 
 export function addPropInstances(scene, name, geometry, material, placements, relative) {
   const floor = name.startsWith('floor_'), detail = small.test(name);
-  const tile = floor ? FLOOR_TILE : DETAIL_TILE;
+  const tile = floor ? FLOOR_TILE : detail ? DETAIL_TILE : BIG_TILE;
   const byTile = new Map();
   for (const placement of placements) {
     const v = placement.elements;
-    const key = floor || detail ? `${Math.floor(v[12] / tile)},${Math.floor(v[14] / tile)}` : '';
+    const key = `${Math.floor(v[12] / tile)},${Math.floor(v[14] / tile)}`;
     if (!byTile.has(key)) byTile.set(key, []);
     byTile.get(key).push(placement);
   }

@@ -250,13 +250,24 @@ function start(W) {
 
   // ----- враги: вздрагивают от удара, растворяются после гибели -----
   const seen = new WeakMap();                               // враг → { hp, punch, faded }
+  // Растворение без пересборки шейдера. Раньше в начале растворения материал становился прозрачным, и three.js собирал для него
+  // новый вариант шейдера прямо посреди боя: 0,3–0,5 с на каждый вид материала, при гибели стаи кадр замирал на 1–2 с.
+  // Теперь материал врага с самого начала рисуется со смешиванием по прозрачности (пока она равна 1, картинка та же),
+  // вариант шейдера у него один на всю жизнь, и растворение только меняет opacity.
+  function blendReady(m) {
+    if (m.userData.lookBlend) return true;
+    if (m.transparent || m.blending !== THREE.NormalBlending) return false;
+    m.blending = THREE.CustomBlending; m.forceSinglePass = true; m.userData.lookBlend = true; m.needsUpdate = true;      // forceSinglePass: иначе прозрачный двусторонний материал рисуется в два прохода, и на каждый собирается ещё по шейдеру
+    return true;
+  }
+  const prep = (actor) => actor.root.traverse((o) => { if (o.isMesh && !o.userData.enemy && !o.isSprite) for (const m of [].concat(o.material)) blendReady(m); });
   function fade(actor, k) {                                 // k: 1 — видна полностью, 0 — исчезла
     actor.root.traverse((o) => {
       if (!o.isMesh || o.userData.enemy) return;
       for (const m of [].concat(o.material)) {
         if (m.userData.lookOpacity === undefined) { m.userData.lookOpacity = m.opacity; m.userData.lookTransparent = m.transparent; }
         const clear = k < 1 ? true : m.userData.lookTransparent;
-        if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; }
+        if (m.transparent !== clear) { if (!blendReady(m)) m.needsUpdate = true; m.transparent = clear; }      // после blendReady шейдер тот же, пересборка не нужна
         m.opacity = m.userData.lookOpacity * Math.min(1, k);
       }
     });
@@ -267,7 +278,8 @@ function start(W) {
       if (!a) continue;
       let s = seen.get(e);
       if (!s) { s = { hp: e.hp, punch: 0, faded: false, actor: a }; seen.set(e, s); }
-      if (s.actor !== a) { s.actor = a; s.faded = false; s.punch = 0; }      // врага собрали заново
+      if (s.actor !== a) { s.actor = a; s.faded = false; s.punch = 0; s.prepT = 0; }      // врага собрали заново
+      if ((s.prepT = (s.prepT ?? 0) - dt) <= 0) { s.prepT = 0.4; prep(a); }      // не один раз: модель и оружие догружаются позже
       if (e.state === 'dead') {
         if (e.deadT > 1.3) { fade(a, Math.max(0, 1 - (e.deadT - 1.3) / 1.0)); s.faded = true; }
         a.body.scale.setScalar(1);

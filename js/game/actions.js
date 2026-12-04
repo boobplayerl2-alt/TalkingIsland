@@ -265,6 +265,7 @@ function countFrame() {
   if (fpsEl) fpsEl.textContent = `${fps} к/с`;
   // если кадров мало несколько секунд подряд, качество снижается само, один раз за шаг
   fpsLow = fps < 24 && document.visibilityState === 'visible' ? fpsLow + 1 : 0;
+  if (W.holdLoading || performance.now() < (W.loadedAt ?? 0) + 8000) fpsLow = 0;      // под экраном загрузки и сразу после него кадров мало из-за прогрева (js/preload.js), это не слабый компьютер
   if (fpsLow >= 6 && W.quality > 0 && !navigator.webdriver) { fpsLow = 0; applyQuality(W.quality - 1); ui.log(`Мало кадров: графика переключена на «${QUALITY_NAMES[W.quality]}». Вернуть можно в меню.`); }
 }
 const ui = new UI({ previewEquip: (it, slot) => W.previewEquip(it, slot), dungeonDef: () => W.dungeon?.def, eventMarks: () => W.events?.marks() ?? [], stash: () => W.stash, npcRole: (r) => W.npcRoles?.[r], mainland: () => W.mainland, chapterMarks: () => W.chapter?.marks() ?? [], P, G, actions, world, inCity, inSafe, sfx, screenOf, nearInteract, preview, storyStep: () => W.storyStep(), storyTarget: () => W.guide.target, storyNpc: (k) => W.storyNpc[k] }); W.ui = ui;

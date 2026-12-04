@@ -81,6 +81,18 @@ export class VFX {
     this.light = new THREE.PointLight(0xffb060, 0, 34, 1.6);
     scene.add(this.light);
     this.initParticles();
+    // Якоря шейдеров дуги удара и светового столба. У каждой дуги свой материал, он удаляется вместе с ней, и three.js забывал шейдер:
+    // следующий взмах собирал его заново (рывок кадра). Пока в сцене лежит хоть один материал с тем же кодом, шейдер остаётся собранным.
+    // Якорь — треугольник нулевой площади, на экране его нет.
+    const anchorGeo = new THREE.BufferGeometry();
+    anchorGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    anchorGeo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(6), 2));
+    for (const [vertexShader, fragmentShader, uniforms] of [
+      [ARC_VERT, ARC_FRAG, { uColor: { value: new THREE.Color(0, 0, 0) }, uP: { value: 0 }, uHalf: { value: 1 }, uR0: { value: 0 }, uR1: { value: 1 }, uFade: { value: 0 }, uSpin: { value: 0 } }],
+      [UV_VERT, PILLAR_FRAG, { uColor: { value: new THREE.Color(0, 0, 0) }, uFade: { value: 0 } }]]) {
+      const m = new THREE.Mesh(anchorGeo, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
+      m.frustumCulled = false; scene.add(m);
+    }
   }
 
   // ----- частицы: один буфер на все искры, огонь и пыль ---------------------

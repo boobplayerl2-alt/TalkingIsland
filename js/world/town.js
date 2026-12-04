@@ -97,11 +97,19 @@ export function buildTown(W) {
   put('barrel', 24, 7.6, 0, 6, 0.7); put('crate_A_big', 25.2, 9.2, 0.5, 6, 0.8); put('haybale', -18, -17, 0.6, 1.3, 1.2); put('wagon_hay', -44, 22, 0.5, 1.2, 3);
 
   // --- уровни города: на главных улицах лестницы, вдоль остальной кромки ограда поверху и непроходимый травяной откос ---
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0x6f7582, roughness: 0.9, flatShading: true }); cheekMat.defines = { NO_TERRAIN: '' };
   for (const [top, low, baseY] of BANDS) {
     const mid = (top + low) / 2, depth = low - top;
     for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       // у модели лестницы начало координат на верхней кромке, ступени спускаются вдоль её +Z: верх ставим на верх ската, +Z разворачиваем наружу
       put('stairs_wide', ax * (top - 0.6), az * (top - 0.6), face(ax, az), [13.4 / 7, (LV.step + 0.15) / 5.1, (depth + 2.0) / 4], 0, baseY + 0.3);      // чуть выше ската, иначе земля закрывает ступени
+      // боковые щёки из камня под перилами: у растянутой модели сбоку торчали зубцы ступеней и просвечивала земля
+      for (const sd of [-1, 1]) {
+        const L = depth + 2, sh = new THREE.Shape([new THREE.Vector2(0, -0.6), new THREE.Vector2(0, LV.step + 0.2), new THREE.Vector2(L, 0.15), new THREE.Vector2(L, -0.6)]);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 0.55, bevelEnabled: false }); g.rotateY(-PI / 2); g.translate(0.275, 0, 0);      // профиль в плоскости (z вниз по лестнице, y вверх)
+        const m = new THREE.Mesh(g, cheekMat); m.castShadow = m.receiveShadow = true;
+        m.position.set(C.x + ax * (top - 0.6) - az * sd * 6.45, baseY + 0.3, C.z + az * (top - 0.6) + ax * sd * 6.45); m.rotation.y = face(ax, az); scene.add(m);
+      }
       for (const sd of [-1, 1]) { put('pillar', ax * (top - 0.4) - az * sd * 7.4, az * (top - 0.4) + ax * sd * 7.4, 0, 1.1, 0.9); put('pillar', ax * (low + 0.4) - az * sd * 7.4, az * (low + 0.4) + ax * sd * 7.4, 0, 1.1, 0.9); }
     }
     // площадки у лестниц: ровный ряд плит сверху и снизу на всю ширину ступеней, без травяных щелей между улицей и лестницей
